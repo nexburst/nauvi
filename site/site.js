@@ -76,10 +76,12 @@
   // The app views: tabs over the real screenshots.
   var views = Array.prototype.slice.call(document.querySelectorAll(".views [role='tab']"));
   var shot = document.querySelector("#view-panel img");
+  // The screenshot of each tab, kept here rather than read from the markup.
+  var srcs = { "v-overview": "img/overview-dark.png", "v-pods": "img/pods-dark.png", "v-logs": "img/logs-dark.png", "v-env": "img/pod-env-dark.png", "v-term": "img/terminal-dark.png" };
   if (views.length && shot) {
     views.forEach(function (v) {
       var img = new Image();
-      img.src = v.getAttribute("data-src");
+      img.src = srcs[v.id];
     });
     var pick = function (tab, focus) {
       views.forEach(function (v) {
@@ -90,7 +92,7 @@
       document.getElementById("view-panel").setAttribute("aria-labelledby", tab.id);
       shot.classList.add("swap");
       setTimeout(function () {
-        shot.src = tab.getAttribute("data-src");
+        shot.src = srcs[tab.id];
         shot.alt = tab.getAttribute("data-alt");
         shot.classList.remove("swap");
       }, 140);

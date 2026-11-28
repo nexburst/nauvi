@@ -67,11 +67,11 @@
       <h2 id="product-title">One window for the cluster you are paged about.</h2>
       <p>What is wrong first: problem pods, failed scheduling, back-offs. Then the tables, the logs and a shell, without leaving the app or retyping a pod name.</p>
       <div class="views" role="tablist" aria-label="App views">
-        <button type="button" role="tab" id="v-overview" aria-controls="view-panel" aria-selected="true" data-src="img/overview-dark.png" data-alt="The Overview of a kind cluster: one pod needs a look, problem pods, warning events and pods per namespace.">Overview</button>
-        <button type="button" role="tab" id="v-pods" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-src="img/pods-dark.png" data-alt="The Pods table of the demo namespace with a square per container and the crash-looping pod marked red.">Pods</button>
-        <button type="button" role="tab" id="v-logs" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-src="img/logs-dark.png" data-alt="A pod's logs streaming in a dock tab under the table, with search highlighting.">Logs</button>
-        <button type="button" role="tab" id="v-env" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-src="img/pod-env-dark.png" data-alt="A pod's detail panel with its environment: literal values, ConfigMap values with their source, Secret values hidden.">Pod detail</button>
-        <button type="button" role="tab" id="v-term" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-src="img/terminal-dark.png" data-alt="A shell in a pod's container, open in a dock tab.">Terminal</button>
+        <button type="button" role="tab" id="v-overview" aria-controls="view-panel" aria-selected="true" data-alt="The Overview of a kind cluster: one pod needs a look, problem pods, warning events and pods per namespace.">Overview</button>
+        <button type="button" role="tab" id="v-pods" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-alt="The Pods table of the demo namespace with a square per container and the crash-looping pod marked red.">Pods</button>
+        <button type="button" role="tab" id="v-logs" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-alt="A pod's logs streaming in a dock tab under the table, with search highlighting.">Logs</button>
+        <button type="button" role="tab" id="v-env" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-alt="A pod's detail panel with its environment: literal values, ConfigMap values with their source, Secret values hidden.">Pod detail</button>
+        <button type="button" role="tab" id="v-term" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-alt="A shell in a pod's container, open in a dock tab.">Terminal</button>
       </div>
     </div>
     <div class="app-frame" id="view-panel" role="tabpanel" aria-labelledby="v-overview">
