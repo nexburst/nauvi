@@ -1,137 +1,252 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-type="software">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>nauvi: a fast Kubernetes IDE in Rust</title>
-<meta name="description" content="nauvi is a Kubernetes IDE written in Rust: a desktop app and a CLI on one core. Live watches of every resource type, logs, terminals, port forwards, YAML with server-side apply, Helm and several clusters at once.">
-<meta name="color-scheme" content="light dark">
+<meta name="description" content="nauvi is a Kubernetes IDE written in Rust: a desktop app and a CLI on one core. Live watches of every resource type, CRDs included, logs, terminals, port forwards, YAML with server-side apply, Helm and many clusters at once.">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0e14">
+<meta property="og:title" content="nauvi: a fast Kubernetes IDE in Rust">
+<meta property="og:description" content="A desktop app and a CLI on one Rust core. Live watches, logs, terminals, port forwards, server-side apply, Helm, many clusters at once.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://nexburst.github.io/nauvi/">
+<meta property="og:image" content="https://nexburst.github.io/nauvi/img/overview-dark.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="tokens.css">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add("js")</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="hero.js"></script>
 <script src="site.js" defer></script>
 </head>
 <body>
+<!-- Deal: software page, brand palette (ink #0b0e14, teal #5cd6c6, brass #d8ab63, from the logo and the app's Night Watch theme), Archivo wide/normal, sharp radius (developer tool), one WebGL scene in the hero (the cluster as a container yard), one dealt moment (the live pods table), one light band (the numbers). -->
 <a class="skip" href="#install">Skip to install</a>
 <header class="top">
-  <a class="brand" href="./" aria-label="nauvi home">
-    <svg class="mark" viewBox="0 0 1024 1024" aria-hidden="true"><rect x="48" y="48" width="928" height="928" rx="212" fill="#0f131a"/><rect x="136" y="232" width="76" height="560" rx="38" fill="#5cd6c6"/><path d="M368 716 V492 a152 152 0 0 1 304 0 V716" fill="none" stroke="#e3e8f0" stroke-width="124" stroke-linecap="round" stroke-linejoin="round"/><rect x="738" y="730" width="116" height="116" rx="14" transform="rotate(45 796 788)" fill="#d8ab63"/></svg>
-    <span>nauvi</span>
-  </a>
-  <nav aria-label="Site">
-    <a href="docs/">Docs</a>
-    <a href="#install">Install</a>
-    <a href="https://github.com/nexburst/nauvi">GitHub</a>
-  </nav>
+  <div class="wrap top-row">
+    <a class="brand" href="./" aria-label="nauvi home">
+      <svg class="mark" viewBox="0 0 1024 1024" aria-hidden="true"><rect x="48" y="48" width="928" height="928" rx="212" fill="#151a23"/><rect x="136" y="232" width="76" height="560" rx="38" fill="#5cd6c6"/><path d="M368 716 V492 a152 152 0 0 1 304 0 V716" fill="none" stroke="#e3e8f0" stroke-width="124" stroke-linecap="round" stroke-linejoin="round"/><rect x="738" y="730" width="116" height="116" rx="14" transform="rotate(45 796 788)" fill="#d8ab63"/></svg>
+      <span>nauvi</span>
+    </a>
+    <nav class="nav" aria-label="Site">
+      <a href="#product">Product</a>
+      <a href="#agents">Agents</a>
+      <a href="#cli">CLI</a>
+      <a href="docs/">Docs</a>
+      <a href="https://github.com/nexburst/nauvi">GitHub</a>
+    </nav>
+    <a class="btn btn-solid btn-small" href="#install">Install</a>
+  </div>
 </header>
 
 <main>
-<section class="hero">
-  <div class="hero-text">
-    <p class="eyebrow">Kubernetes IDE · desktop app + CLI</p>
-    <h1>Keep the watch on your clusters, without the wait.</h1>
-    <p class="pitch">nauvi is a fast Kubernetes IDE written in Rust. The desktop app and the <code>nauvi</code> CLI share one core: live watches of every resource type, logs, terminals, port forwards and YAML editing, on Linux, macOS and Windows.</p>
-    <p class="cta">
-      <a class="button primary" href="#install">Install nauvi</a>
-      <a class="button" href="docs/">Read the docs</a>
-    </p>
-    <p class="meta">
-      <a href="https://github.com/nexburst/nauvi/releases/latest">Latest release</a>
-      <span aria-hidden="true">·</span>
-      <a href="https://github.com/nexburst/nauvi">Source on GitHub</a>
-      <span aria-hidden="true">·</span>
-      <a href="https://github.com/nexburst/nauvi/blob/main/LICENSE">MIT licence</a>
-    </p>
+<section class="hero" data-enter aria-labelledby="hero-title">
+  <div class="hero-stage" aria-hidden="true">
+    <img class="hero-still" src="media/yard.jpg" width="893" height="836" alt="">
+    <canvas id="yard"></canvas>
   </div>
-  <figure class="hero-shot">
-    <picture>
-      <source srcset="img/overview-dark.png" media="(prefers-color-scheme: dark)">
-      <img src="img/overview-light.png" width="1280" height="800" alt="The nauvi window on the Overview of a test cluster: pod counts, problem pods, CPU and memory against requests, and the newest warning events.">
-    </picture>
-  </figure>
+  <div class="wrap hero-copy">
+    <h1 id="hero-title">The Kubernetes IDE that keeps up with your&nbsp;clusters.</h1>
+    <p class="hero-lede">A desktop app and a CLI on one Rust core, for managed and self-hosted clusters alike. Every resource type, CRDs included, kept current by Kubernetes watches. Logs, shells, port forwards, server-side apply, and your own coding agent pointed at the cluster on screen.</p>
+    <div class="hero-actions">
+      <a class="btn btn-solid" href="#install">Install nauvi</a>
+      <a class="btn btn-line" href="docs/">Read the docs</a>
+    </div>
+    <p class="hero-fact">Open source, MIT. About 234&nbsp;MB idle for the whole app, measured in CI.</p>
+  </div>
+</section>
+
+<section id="product" class="product" aria-labelledby="product-title">
+  <div class="wrap product-grid">
+    <div class="product-head">
+      <h2 id="product-title">One window for the cluster you are paged about.</h2>
+      <p>What is wrong first: problem pods, failed scheduling, back-offs. Then the tables, the logs and a shell, without leaving the app or retyping a pod name.</p>
+      <div class="views" role="tablist" aria-label="App views">
+        <button type="button" role="tab" id="v-overview" aria-controls="view-panel" aria-selected="true" data-src="img/overview-dark.png" data-alt="The Overview of a kind cluster: one pod needs a look, problem pods, warning events and pods per namespace.">Overview</button>
+        <button type="button" role="tab" id="v-pods" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-src="img/pods-dark.png" data-alt="The Pods table of the demo namespace with a square per container and the crash-looping pod marked red.">Pods</button>
+        <button type="button" role="tab" id="v-logs" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-src="img/logs-dark.png" data-alt="A pod's logs streaming in a dock tab under the table, with search highlighting.">Logs</button>
+        <button type="button" role="tab" id="v-env" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-src="img/pod-env-dark.png" data-alt="A pod's detail panel with its environment: literal values, ConfigMap values with their source, Secret values hidden.">Pod detail</button>
+        <button type="button" role="tab" id="v-term" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-src="img/terminal-dark.png" data-alt="A shell in a pod's container, open in a dock tab.">Terminal</button>
+      </div>
+    </div>
+    <div class="app-frame" id="view-panel" role="tabpanel" aria-labelledby="v-overview">
+      <img src="img/overview-dark.png" width="1280" height="800" alt="The Overview of a kind cluster: one pod needs a look, problem pods, warning events and pods per namespace." fetchpriority="low">
+    </div>
+  </div>
+</section>
+
+<section class="watch" aria-labelledby="watch-title">
+  <div class="wrap watch-grid">
+    <div class="watch-copy">
+      <h2 id="watch-title">Watches, not polling.</h2>
+      <p>nauvi finds every kind through API discovery and opens a Kubernetes watch for what is on screen. A restart shows up the moment the API server sends the event.</p>
+      <ul class="facts">
+        <li><strong>CRDs are first-class.</strong> <code>certificates.cert-manager.io</code> gets the same live table as Pods.</li>
+        <li><strong>Thousands of rows stay smooth.</strong> A 5,016-row table grows the app process by about 10&nbsp;MB.</li>
+        <li><strong>RBAC decides the buttons.</strong> An action you may not run is greyed out with the reason, before you click.</li>
+      </ul>
+    </div>
+    <div class="table-card" aria-label="A live pods table, updated by watch events">
+      <div class="tc-head">
+        <span class="tc-title">Pods <span class="tc-ns">demo</span></span>
+        <span class="tc-live"><span class="tc-dot" aria-hidden="true"></span>Watching</span>
+        <button type="button" class="tc-pause" aria-pressed="false">Pause</button>
+      </div>
+      <table class="tc">
+        <thead><tr><th scope="col">Name</th><th scope="col">Ready</th><th scope="col">Status</th><th scope="col" class="num">Restarts</th><th scope="col" class="num">Age</th></tr></thead>
+        <tbody>
+          <tr data-row="crashed"><td><span class="nm">crashed</span></td><td>0/1</td><td><span class="st st-bad">CrashLoopBackOff</span></td><td class="num" data-restarts>4</td><td class="num">12m</td></tr>
+          <tr><td><span class="nm">logger-6c9f7b5d4-q2xkp</span></td><td>1/1</td><td><span class="st st-ok">Running</span></td><td class="num">0</td><td class="num">12m</td></tr>
+          <tr data-row="web"><td><span class="nm">web-7d4b9c8f6-8rlzn</span></td><td>1/1</td><td><span class="st st-ok">Running</span></td><td class="num">0</td><td class="num">12m</td></tr>
+          <tr><td><span class="nm">multi-5f8d6c7b9-vwm4t</span></td><td>2/2</td><td><span class="st st-ok">Running</span></td><td class="num">0</td><td class="num">12m</td></tr>
+          <tr data-row="hungry"><td><span class="nm">hungry</span></td><td>0/1</td><td><span class="st st-wait">Pending</span></td><td class="num">0</td><td class="num">12m</td></tr>
+        </tbody>
+      </table>
+      <p class="tc-event" aria-live="off"><span class="tc-kind">MODIFIED</span> <span data-event>pod/crashed: Back-off restarting failed container app</span></p>
+    </div>
+  </div>
+</section>
+
+<section class="numbers" aria-labelledby="numbers-title">
+  <div class="wrap">
+    <div class="numbers-head">
+      <h2 id="numbers-title">Budgets that fail the build.</h2>
+      <p>Measured on Linux in CI, on release builds. A change that breaks a budget does not merge. <a href="docs/latest/explanations/memory.html">How these are measured</a></p>
+    </div>
+    <dl class="figures">
+      <div><dt>&le;&nbsp;5&nbsp;MB</dt><dd>backend memory per extra connected, idle cluster</dd></div>
+      <div><dt>&le;&nbsp;1.5&nbsp;s</dt><dd>until the cluster tree shows with 50 contexts, 49 of them unreachable</dd></div>
+      <div><dt>16&nbsp;ms</dt><dd>median to open a connection through a port forward on kind</dd></div>
+      <div><dt>8.8&nbsp;MB</dt><dd>the Windows installer; the Linux <code>.deb</code> is 15.6&nbsp;MB</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="fleet" aria-labelledby="fleet-title">
+  <img class="fleet-photo" src="media/terminal.jpg" width="2400" height="1350" alt="A container terminal at night seen from above, rows of stacked containers under floodlights." loading="lazy" decoding="async">
+  <div class="wrap fleet-copy">
+    <h2 id="fleet-title">EKS in prod, k3s at the edge, kind on your laptop. One tree.</h2>
+    <p>Anything your kubeconfig reaches. Cloud clusters log in through their own commands (<code>aws eks get-token</code>, <code>gke-gcloud-auth-plugin</code>, <code>kubelogin</code>), run only after you approve them. Mark prod read-only and the backend refuses writes; mark staging protected and it asks first.</p>
+    <ul class="flavours" aria-label="Cluster types">
+      <li><img src="icons/aws-eks.svg" width="40" height="40" alt="">EKS</li>
+      <li><img src="icons/google-cloud.svg" width="40" height="32" alt="">GKE</li>
+      <li><img src="icons/azure.svg" width="40" height="38" alt="">AKS</li>
+      <li><img src="icons/kubernetes.svg" width="40" height="39" alt="">kubeadm</li>
+      <li><img src="icons/k3s.svg" width="40" height="33" alt="" class="ic-mono">k3s</li>
+      <li><span class="fl-txt" aria-hidden="true">kind</span>kind, minikube</li>
+    </ul>
+    <div class="ctx" role="group" aria-label="The cluster tree with three contexts">
+      <p class="ctx-head">Clusters</p>
+      <ul>
+        <li><span class="ctx-sw" style="--c:#f0646c" aria-hidden="true"></span><span class="ctx-name">eks-prod-eu-west</span><span class="ctx-mode ctx-ro">Read-only</span></li>
+        <li><span class="ctx-sw" style="--c:#d8ab63" aria-hidden="true"></span><span class="ctx-name">gke-staging</span><span class="ctx-mode">Protected</span></li>
+        <li class="ctx-on"><span class="ctx-sw" style="--c:#5cd6c6" aria-hidden="true"></span><span class="ctx-name">kind-nauvi-test</span><span class="ctx-state">Connected</span></li>
+        <li><span class="ctx-sw" style="--c:#7d8a99" aria-hidden="true"></span><span class="ctx-name">k3s-edge</span><span class="ctx-state">Idle, disconnected</span></li>
+      </ul>
+      <p class="ctx-ask"><strong>Scale deploy/web in gke-staging?</strong> gke-staging is protected: nauvi asks before every write.</p>
+    </div>
+  </div>
+</section>
+
+<section id="agents" class="agents" aria-labelledby="agents-title">
+  <div class="wrap agents-grid">
+    <div class="agents-copy">
+      <h2 id="agents-title">Your coding agent, pointed at the pod that is failing.</h2>
+      <p>Ask AI opens the agent you already use in a dock terminal, with <code>kubectl</code> and <code>nauvi</code> set to that pod's cluster and namespace. nauvi has no model of its own and stores no API key; your agent's approval prompts decide what runs.</p>
+      <ul class="facts">
+        <li><strong>A skill, not a guess.</strong> The <code>nauvi</code> skill teaches the agent to start with <code>nauvi problems</code>, read the describe and the logs, and ask before it changes anything.</li>
+        <li><strong>Read-only stays read-only.</strong> A read-only context refuses Ask AI; a protected one asks for its name first.</li>
+        <li><strong>MCP for everything else.</strong> <code>nauvi mcp</code> gives any MCP client 8 read tools; scale, restart, delete and apply only with <code>--allow-writes</code>.</li>
+      </ul>
+    </div>
+    <div class="ask" role="group" aria-label="The Ask AI dialog and the agent's first commands">
+      <div class="ask-dialog">
+        <p class="ask-title">Ask AI about <span class="ask-obj">demo/crashed</span> <span class="ask-ctx">kind-nauvi-test</span></p>
+        <div class="ask-agents" role="radiogroup" aria-label="Agent">
+          <span role="radio" aria-checked="true" class="on"><img src="icons/claude-code.svg" width="40" height="25" alt="">Claude Code</span>
+          <span role="radio" aria-checked="false"><img src="icons/openai.svg" width="39" height="40" alt="" class="ic-ink">Codex</span>
+          <span role="radio" aria-checked="false"><img src="icons/gemini.svg" width="40" height="40" alt="">Gemini CLI</span>
+        </div>
+        <p class="ask-prompt">Pod demo/crashed in namespace demo on kind-nauvi-test is in CrashLoopBackOff. Find out why and tell me the fix. Ask before you change anything.</p>
+      </div>
+      <div class="ask-term" aria-label="Commands the agent runs first">
+<pre><code><span class="p">$</span> nauvi problems -n demo
+<span class="p">$</span> nauvi describe pod/crashed -n demo
+<span class="p">$</span> nauvi logs crashed -n demo --previous</code></pre>
+      </div>
+      <div class="mcp-row">
+        <span class="mcp-lbl">nauvi mcp works with</span>
+        <span class="mcp-icons">
+          <img src="icons/claude-code.svg" width="40" height="25" alt="Claude Code">
+          <img src="icons/openai.svg" width="39" height="40" alt="Codex" class="ic-ink">
+          <img src="icons/cursor.svg" width="35" height="40" alt="Cursor" class="ic-ink">
+          <img src="icons/visual-studio-code.svg" width="40" height="40" alt="VS Code">
+          <img src="icons/gemini.svg" width="40" height="40" alt="Gemini CLI">
+          <img src="icons/windsurf.svg" width="40" height="24" alt="Windsurf" class="ic-ink">
+        </span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="cli" class="cli" aria-labelledby="cli-title">
+  <div class="wrap cli-grid">
+    <div class="cli-copy">
+      <h2 id="cli-title">The same core in your shell.</h2>
+      <p>The <code>nauvi</code> CLI is built on the app's Rust core, with output made for scripts and for agents. It reads the same kubeconfig, runs the same login commands and keeps the same RBAC checks as the app.</p>
+      <a class="btn btn-line" href="docs/latest/reference/cli/index.html">CLI reference</a>
+    </div>
+    <div class="shell" role="group" aria-label="nauvi CLI commands">
+<pre><code><span class="c"># only what is wrong, and why</span>
+<span class="p">$</span> nauvi problems -n shop
+
+<span class="c"># merge the logs of every pod of a Deployment</span>
+<span class="p">$</span> nauvi logs deploy/web -f
+
+<span class="c"># any kind, CRDs included, like kubectl get</span>
+<span class="p">$</span> nauvi get certificates.cert-manager.io -A
+
+<span class="c"># stream live changes until Ctrl-C</span>
+<span class="p">$</span> nauvi watch pods -n demo
+
+<span class="c"># register the MCP server with Claude Code</span>
+<span class="p">$</span> claude mcp add nauvi -- nauvi mcp</code></pre>
+    </div>
+  </div>
 </section>
 
 <section id="install" class="install" aria-labelledby="install-title">
-  <h2 id="install-title"><span class="knot" aria-hidden="true"></span>Install</h2>
-  <p class="lead">The desktop app and the CLI install separately. Every release is checked against its <code>SHA256SUMS</code> before anything is installed. <a href="docs/latest/how-to/install.html">All install options</a>.</p>
+  <div class="wrap install-grid">
+    <div class="install-copy">
+      <h2 id="install-title">Install in one line.</h2>
+      <p>The desktop app and the CLI install separately. Every release is checked against its <code>SHA256SUMS</code> before anything is written. <a href="docs/latest/how-to/install.html">All install options</a></p>
+    </div>
+    <div class="install-box">
 {{install}}
-</section>
-
-<section class="shots" aria-labelledby="shots-title">
-  <h2 id="shots-title"><span class="knot" aria-hidden="true"></span>What it looks like</h2>
-  <div class="gallery">
-    <figure>
-      <picture>
-        <source srcset="img/pods-dark.png" media="(prefers-color-scheme: dark)">
-        <img src="img/pods-light.png" width="1280" height="800" loading="lazy" alt="The Pods table of the demo namespace, with a square per container and the crash-looping pod marked red.">
-      </picture>
-      <figcaption>Live tables, kept current by watches, with a square per container.</figcaption>
-    </figure>
-    <figure>
-      <picture>
-        <source srcset="img/logs-dark.png" media="(prefers-color-scheme: dark)">
-        <img src="img/logs-light.png" width="1280" height="800" loading="lazy" alt="A pod's logs streaming in a dock tab below the table, with search highlighting.">
-      </picture>
-      <figcaption>Logs of a pod or a whole workload, with search, Exclude and Context.</figcaption>
-    </figure>
-    <figure>
-      <picture>
-        <source srcset="img/pod-env-dark.png" media="(prefers-color-scheme: dark)">
-        <img src="img/pod-env-light.png" width="1280" height="800" loading="lazy" alt="A pod's detail panel with its Environment list: literal values, ConfigMap values with their source, and Secret values hidden until revealed.">
-      </picture>
-      <figcaption>The pod detail: what is wrong first, then containers, env values and mounts. Secret values stay hidden until you reveal one.</figcaption>
-    </figure>
-    <figure>
-      <picture>
-        <source srcset="img/terminal-dark.png" media="(prefers-color-scheme: dark)">
-        <img src="img/terminal-light.png" width="1280" height="800" loading="lazy" alt="A shell in a pod's container, open in a dock tab.">
-      </picture>
-      <figcaption>Terminals in the dock: shells in pods, debug containers, node shells and your own local shell.</figcaption>
-    </figure>
+    </div>
   </div>
-</section>
-
-<section class="features" aria-labelledby="features-title">
-  <h2 id="features-title"><span class="knot" aria-hidden="true"></span>What it does</h2>
-  <ul class="grid">
-    <li><h3>Every resource type, live</h3><p>Built-in kinds and CRDs, found through API discovery and kept current by Kubernetes watches, not polling. Smooth with thousands of rows.</p></li>
-    <li><h3>Pod and workload logs</h3><p>Follow one container, the crashed previous one, or every pod of a Deployment in one stream, through rollouts.</p></li>
-    <li><h3>Terminals and port forwards</h3><p>Shells in pods, ephemeral debug containers, node shells and saved port forwards to pods, Services and workloads.</p></li>
-    <li><h3>YAML with server-side apply</h3><p>Edit any object; nauvi tells you which fields it took over from other managers. Create from YAML with a dry run first.</p></li>
-    <li><h3>Actions that ask first</h3><p>Scale, restart, cordon, drain, evict, trigger and delete, greyed out when RBAC says no, with the exact objects listed before anything changes.</p></li>
-    <li><h3>Helm</h3><p>Releases read straight from the cluster, values and manifests, a diff between revisions, install and upgrade with a dry run.</p></li>
-    <li><h3>Many clusters at once</h3><p>A tree of every kubeconfig context, each in its own colour. Read-only and protected modes, enforced by the backend.</p></li>
-    <li><h3>Ask AI</h3><p>Open your own AI coding CLI, pointed at the cluster or object on screen, with the <code>nauvi</code> skill that teaches it how to look at a cluster.</p></li>
-    <li><h3>The CLI</h3><p><code>nauvi get</code>, <code>logs</code>, <code>exec</code>, <code>port-forward</code>, <code>drain</code> and more, built on the same core, with output made for scripts.</p></li>
-  </ul>
-</section>
-
-<section class="perf" aria-labelledby="perf-title">
-  <h2 id="perf-title"><span class="knot" aria-hidden="true"></span>Measured, not promised</h2>
-  <p class="lead">Numbers from CI runs on Linux. Budgets are checked on release builds, so a change that breaks one fails.</p>
-  <dl class="numbers">
-    <div><dt>234 MB</dt><dd>idle memory of the whole app (PSS), on the Overview of a kind cluster</dd></div>
-    <div><dt>≤ 5 MB</dt><dd>backend memory per extra connected, idle cluster (budget)</dd></div>
-    <div><dt>≤ 1.5 s</dt><dd>until the cluster tree shows, with 50 contexts and 49 of them unreachable (budget)</dd></div>
-    <div><dt>+10 MB</dt><dd>app process growth with a 5,016-row table open</dd></div>
-    <div><dt>8.8 MB</dt><dd>the Windows installer; the Linux <code>.deb</code> is 15.6 MB</dd></div>
-    <div><dt>16 ms</dt><dd>to open a new connection through a port forward on kind (median)</dd></div>
-  </dl>
-  <p><a href="docs/latest/explanations/memory.html">How these are measured</a></p>
 </section>
 </main>
 
-<footer class="bottom">
-  <nav aria-label="More">
-    <a href="docs/">Docs</a>
-    <a href="https://github.com/nexburst/nauvi/releases">Releases</a>
-    <a href="https://github.com/nexburst/nauvi/issues/24">Roadmap</a>
-    <a href="https://github.com/nexburst/nauvi/issues">Issues</a>
-    <a href="https://github.com/nexburst/nauvi/blob/main/LICENSE">MIT licence</a>
-  </nav>
-  <p>nauvi is open source. This page has no trackers, cookies or third-party scripts.</p>
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-row">
+      <nav aria-label="More">
+        <a href="docs/">Docs</a>
+        <a href="https://github.com/nexburst/nauvi/releases">Releases</a>
+        <a href="https://github.com/nexburst/nauvi/issues/24">Roadmap</a>
+        <a href="https://github.com/nexburst/nauvi/issues">Issues</a>
+        <a href="https://github.com/nexburst/nauvi/blob/main/LICENSE">MIT licence</a>
+      </nav>
+      <p class="foot-note">No trackers, cookies or third-party requests. three.js and Archivo are served from this site. Container terminal photograph made with Codex. Product names and logos are trademarks of their owners.</p>
+    </div>
+    <p class="foot-word" aria-hidden="true">nauvi</p>
+  </div>
 </footer>
 </body>
 </html>

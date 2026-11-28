@@ -44,7 +44,9 @@ BOOK = ROOT / "docs" / "user"
 SITE_URL = "https://nexburst.github.io/nauvi/"
 SITE_PATH = "/nauvi/"
 VERSION_RE = re.compile(r"^(dev|v\d+\.\d+\.\d+(-\d+)?)$")
-LANDING_FILES = ["style.css", "site.js", "favicon.svg", "apple-touch-icon.png", "404.html"]
+LANDING_FILES = ["style.css", "site.js", "hero.js", "favicon.svg", "apple-touch-icon.png", "404.html"]
+# Served from the site itself: no third-party requests (three.js, Archivo, photographs).
+LANDING_DIRS = ["vendor", "fonts", "media", "icons"]
 
 
 def fail(msg: str) -> None:
@@ -106,6 +108,8 @@ def build_landing(out: Path) -> None:
     (out / "index.html").write_text(page.replace("{{install}}", install_html(tabs)))
     for name in LANDING_FILES:
         shutil.copy2(SITE / name, out / name)
+    for name in LANDING_DIRS:
+        shutil.copytree(SITE / name, out / name, dirs_exist_ok=True)
     shutil.copy2(BOOK / "theme" / "tokens.css", out / "tokens.css")
     # The screenshots live with the docs (docs/user/src/img/, made by the
     # site-screenshots QA scenario); the landing page uses the same files.
