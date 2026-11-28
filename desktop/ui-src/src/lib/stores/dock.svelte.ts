@@ -70,3 +70,9 @@ export function toggleMaximized() {
   dock.maximized = !dock.maximized;
   if (dock.maximized) dock.expanded = true;
 }
+
+/**
+ * What each tab is attached to, in words (`dockContext.ts`), by tab id: the
+ * tab's tooltip (#616). Its pane keeps it up to date with the log options.
+ */
+export const dockTabContext = $state<Record<string, string>>({});

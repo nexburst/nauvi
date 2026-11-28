@@ -16,14 +16,14 @@ import type { DockTab, DockTabSpec } from "./dock";
 describe("local shells", () => {
   const local = (seq: number, namespace: string): DockTabSpec => ({ type: "localShell", seq, context: "kind-dev", namespace });
 
-  it("are titled `<context> · <namespace>` and each gets its own tab", () => {
+  it("are titled `Terminal · <context>/<namespace>` and each gets its own tab", () => {
     const a = openTab([], local(1, "demo"));
     const b = openTab(a.tabs, local(2, "demo"));
     expect(b.tabs.map((t) => [t.id, t.title])).toEqual([
-      ["local:1", "kind-dev · demo"],
-      ["local:2", "kind-dev · demo"],
+      ["local:1", "Terminal · kind-dev/demo"],
+      ["local:2", "Terminal · kind-dev/demo"],
     ]);
-    expect(localShellTitle("", "default")).toBe("Local shell");
+    expect(localShellTitle("", "default")).toBe("Terminal");
   });
 
   it("use the first selected namespace, else the context's, else default", () => {

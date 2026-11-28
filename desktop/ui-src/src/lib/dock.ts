@@ -110,9 +110,9 @@ export function tabTitle(spec: DockTabSpec): string {
   }
 }
 
-/** `<context> · <namespace>`, or "Local shell" without a context. */
+/** `Terminal · <context>/<namespace>` (#616), or "Terminal" without a context. */
 export function localShellTitle(context: string, namespace: string): string {
-  return context ? `${context} · ${namespace}` : "Local shell";
+  return context ? `Terminal · ${context}/${namespace}` : "Terminal";
 }
 
 /**

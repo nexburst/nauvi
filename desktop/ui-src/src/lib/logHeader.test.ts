@@ -81,6 +81,10 @@ describe("filterSummary", () => {
     ).toBe('match "x" (text, ignore case), 1 line of context');
   });
 
+  it("Level ≥ warn (#616)", () => {
+    expect(filterSummary({ ...base, warnOnly: true })).toBe("level warn or higher");
+  });
+
   it("highlight mode has no context; an exclude alone names its toggles", () => {
     expect(
       filterSummary({
