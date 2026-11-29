@@ -17,6 +17,7 @@ import { By } from "selenium-webdriver";
 import { byTestId, xq } from "../lib/app.mjs";
 import { deleteNamespace, kubectl, podNames, tempNamespace } from "../lib/cluster.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
+import { panelAction } from "../lib/panels.mjs";
 import { bannerText, tableData } from "../lib/table.mjs";
 
 const T = { timeout: 180_000 };
@@ -160,10 +161,8 @@ async function saveYaml(app, text) {
 
 /** Delete the object in the panel through its Delete action. */
 async function deleteFromPanel(app) {
-  const del = await app.find(
-    By.xpath("//*[@data-testid='detail-panel']//*[@role='toolbar']//button[starts-with(normalize-space(),'Delete')]"),
-  );
-  await del.click();
+  // In the panel's More, by its name (#615).
+  await panelAction(app, "delete");
   const confirm = await app.find(byTestId("action-confirm"));
   await app.waitFor(() => confirm.isEnabled(), { message: "the Delete confirm button" });
   await confirm.click();

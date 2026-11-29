@@ -95,6 +95,7 @@ changed, and no browser opens. The login shell environment import is off
 | command palette | `app.palette(query, option)` | `local-shell` |
 | the table's rows by column, the error banner, the namespace picker | `tableData`, `bannerText`, `pickNamespaces`, `openNamespacePicker`, `namespaceOptions`, `namespaceChips`, `namespaceLabel` (`lib/table.mjs`) | `area-1-tables`, `area-1-namespaces` |
 | the light or dark theme before a screenshot (sets `data-theme`, then waits for the attribute, the body's background colour and two painted frames; after clicking Settings > Theme yourself, call `waitTheme`) | `setTheme(app, "dark" \| "light" \| null)`, `waitTheme(app, theme)`, `backgroundLuminance(app)` (`lib/theme.mjs`; `setTheme` is also exported by `lib/panels.mjs`) | `history`, `detail-actions`, `errors`, most |
+| the detail panel's actions: its bar's buttons and the More menu (#615) | `panelAction(app, id)` (by `data-action`, from the bar or More), `panelActionLabels(app)`, `openPanelMore(app)`, `closePanelMore(app)`, `panelTitle(app)` (`lib/panels.mjs`) | `detail-actions`, `evict`, `rbac-actions` |
 | after the webview has drawn what a change renders (and the scroll events it causes) | `app.frames(n = 2)` (`lib/app.mjs`) | `log-search` |
 | memory of the app's processes (RSS and PSS by kind, the biggest mappings) | `measure(pid)`, `topMappings(pid, n)` (`lib/memory.mjs`) | `idle-memory` |
 | temp objects | `tempNamespace(prefix, yaml)`, `deleteNamespace`, `httpPodYaml`, `loggerPodYaml`, `waitPodReady`, `contexts()` (`lib/cluster.mjs`) | most |

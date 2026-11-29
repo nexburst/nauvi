@@ -113,7 +113,7 @@ test("the usage source is one uncut line; Details has why and how far back", asy
   const m = await line.evaluate((e) => ({ h: e.getBoundingClientRect().height, cut: e.scrollWidth > e.clientWidth }));
   expect(m.h).toBeLessThan(20);
   expect(m.cut).toBe(false);
-  await expect(panel(page).getByTestId("usage-details")).toHaveCount(0);
+  await expect(panel(page).getByTestId("usage-details")).toBeHidden();
   await source.getByRole("button", { name: "Details" }).click();
   await expect(source.getByRole("button", { name: "Details" })).toHaveAttribute("aria-expanded", "true");
   const details = panel(page).getByTestId("usage-details");

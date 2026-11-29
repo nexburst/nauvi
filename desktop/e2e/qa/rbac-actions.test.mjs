@@ -19,6 +19,7 @@ import { By, Key } from "selenium-webdriver";
 import { byTestId } from "../lib/app.mjs";
 import { deleteNamespace, kubectl, tempNamespace } from "../lib/cluster.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
+import { closePanelMore, openPanelMore } from "../lib/panels.mjs";
 import { closeNamespacePicker, openNamespacePicker } from "../lib/table.mjs";
 import { setTheme } from "../lib/theme.mjs";
 import { resizeWindow } from "../lib/window.mjs";
@@ -124,21 +125,27 @@ describe("actions follow RBAC (limited user)", { timeout: 12 * 60_000, skip }, (
     await setTheme(app, "light");
   });
 
-  it("the detail panel greys out the same, with the reason in the tooltip", T, async () => {
+  it("the detail panel greys out the same, with the reason under the item in More", T, async () => {
     const { app } = s;
     await closeMenu(app);
     await app.clickRow(DEPLOYMENT, ns);
-    const del = await app.find(By.css('[data-testid="detail-panel"] [role="toolbar"] button[data-action="delete"]'));
-    await app.waitFor(async () => (await del.getAttribute("aria-disabled")) === "true", {
-      message: "Delete greyed in the panel",
-    });
-    await app.driver.actions().move({ origin: del }).perform();
-    const tip = await app.waitFor(
-      () => app.js(`return document.querySelector('[data-testid="action-tip"]')?.innerText ?? null`),
-      { message: "the tooltip" },
+    // Delete is in the panel's More (#615): greyed there, the reason under it.
+    const reason = await app.waitFor(
+      async () => {
+        await openPanelMore(app);
+        const r = await app.js(
+          `const b = document.querySelector('[data-testid="context-menu"] [data-action="delete"]');
+           return b?.disabled ? document.getElementById(b.getAttribute('aria-describedby'))?.textContent.trim() ?? null : null;`,
+        );
+        if (!r) await closePanelMore(app);
+        return r;
+      },
+      { message: "Delete greyed in the panel's More" },
     );
-    console.log(`panel tooltip: ${tip}`);
-    assert.match(tip, new RegExp(`you can't delete deployments.apps in namespace ${ns}`));
+    console.log(`panel reason: ${reason}`);
+    assert.match(reason, new RegExp(`you can't delete deployments.apps in namespace ${ns}`));
+    await app.shot("panel-more-denied");
+    await closePanelMore(app);
   });
 
   it("the bulk bar's Delete is refused with the reason", T, async () => {

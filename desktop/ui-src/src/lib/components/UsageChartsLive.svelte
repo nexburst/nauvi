@@ -85,8 +85,9 @@
         >
       {/if}
     </div>
-    {#if details && source.details.length > 0}
-      <div class="details muted" id="usage-details" data-testid="usage-details">
+    {#if source.details.length > 0}
+      <!-- In the page while closed, so its text is there to read. -->
+      <div class="details muted" id="usage-details" data-testid="usage-details" hidden={!details}>
         {#each source.details as d, i (d)}
           <p data-testid={i === 0 && data.note ? "usage-note" : undefined}>{d}</p>
         {/each}

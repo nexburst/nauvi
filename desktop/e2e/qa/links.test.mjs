@@ -17,12 +17,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { By } from "selenium-webdriver";
 import { ARTIFACTS, CONTEXT, launch } from "../lib/app.mjs";
 import { hookClipboard, waitForClipboard } from "../lib/clipboard.mjs";
 import { deleteNamespace, tempNamespace } from "../lib/cluster.mjs";
 import { aliasKubeconfig, appPid } from "../lib/dock.mjs";
-import { setTheme, waitPanelTitle } from "../lib/panels.mjs";
+import { panelAction, setTheme, waitPanelTitle } from "../lib/panels.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
 import { appPids, cannotLaunchTwice, launchDirect, startBus } from "../lib/second-launch.mjs";
 import { switchTo, windowHandles, x11Windows } from "../lib/window.mjs";
@@ -110,7 +109,7 @@ describe("#299: nauvi:// links", { timeout: 15 * 60_000, skip: cannotLaunchTwice
   it("Copy link in the detail panel copies the same link", T, async () => {
     const { app } = s;
     await hookClipboard(app);
-    await (await app.find(By.css('[data-testid="detail-panel"] [data-action="link"]'))).click();
+    await panelAction(app, "link");
     await waitNotice(app, /Copied the link to ConfigMap linked/);
     const { source } = await waitForClipboard(app, linkTo(CONTEXT, "", "v1", "ConfigMap", namespace, "linked"));
     console.log(`clipboard read from: ${source}`);

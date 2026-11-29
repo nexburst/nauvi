@@ -3,6 +3,7 @@
 
 import { By, Key } from "selenium-webdriver";
 import { byTestId, xq } from "../lib/app.mjs";
+import { panelActionLabels } from "../lib/panels.mjs";
 import { namespaceLabel } from "../lib/table.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -66,12 +67,9 @@ export async function closeMenu(app) {
   });
 }
 
-/** Labels of the detail panel's action buttons. */
+/** Labels of the detail panel's actions: its bar's buttons, then More's items (#615). */
 export function actionBarLabels(app) {
-  return app.js(
-    `return Array.from(document.querySelectorAll('[data-testid="detail-panel"] [role="toolbar"][aria-label="Actions"] button'),
-       (b) => b.getAttribute("aria-label") || b.textContent.trim());`,
-  );
+  return panelActionLabels(app);
 }
 
 /** innerText of the open action dialog, or null. */

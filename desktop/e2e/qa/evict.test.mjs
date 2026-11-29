@@ -10,9 +10,9 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { By } from "selenium-webdriver";
-import { byTestId, xq } from "../lib/app.mjs";
+import { byTestId } from "../lib/app.mjs";
 import { deleteNamespace, kubectl, runningPodNames, tempNamespace, waitPodReady } from "../lib/cluster.mjs";
+import { panelAction } from "../lib/panels.mjs";
 import { setTheme } from "../lib/theme.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
 import { resizeWindow } from "../lib/window.mjs";
@@ -143,10 +143,8 @@ describe("evict a pod", { timeout: 15 * 60_000 }, () => {
     );
     console.log(`action bar: ${JSON.stringify(labels)}`);
     await bothThemes(app, "action-bar");
-    const btn = await app.find(
-      By.xpath(`//*[@data-testid='detail-panel']//*[@role='toolbar']//button[normalize-space()=${xq("Evict")}]`),
-    );
-    await btn.click();
+    // In the panel's More, by its name (#615).
+    await panelAction(app, "evict");
     await app.waitFor(() => actionDialogText(app), { message: "the evict dialog" });
     await (await dialogButton(app, "Evict")).click();
     await waitActionDialogClosed(app, 30_000);

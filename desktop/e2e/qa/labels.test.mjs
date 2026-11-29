@@ -21,6 +21,7 @@ import { By, Key } from "selenium-webdriver";
 import { deleteNamespace, tempNamespace } from "../lib/cluster.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
 import { setTheme } from "../lib/theme.mjs";
+import { closePanelMore, openPanelMore } from "../lib/panels.mjs";
 import { pickNamespaces } from "../lib/table.mjs";
 import { resizeWindow } from "../lib/window.mjs";
 
@@ -147,21 +148,21 @@ describe("labels and the problem pill (#483, #491)", { timeout: 15 * 60_000 }, (
     assert.equal(await app.js(`return document.querySelectorAll('[data-testid="watch-panel"]').length`), 0);
   });
 
-  it("the detail panel names Logs, Shell and Edit; the rest show their name on hover", T, async () => {
+  it("the detail panel names Logs, Shell and Edit; the rest are in More, by name", T, async () => {
     const { app } = s;
     const words = await app.js(
       `return Array.from(document.querySelectorAll('[data-testid="detail-panel"] [role="toolbar"] .word'), (w) => w.textContent.trim())`,
     );
     console.log(`labelled actions: ${words.join(", ")}`);
-    assert.deepEqual(words, ["Logs", "Shell", "Edit YAML"]);
+    // Every button has its name, and More (#615); Ask AI too when an AI CLI is found.
+    assert.deepEqual(words.filter((w) => w !== "Ask AI"), ["Logs", "Shell", "Edit YAML", "More"]);
     const show = async () => {
-      const b = await app.find(By.css('[data-testid="detail-panel"] [data-action="link"]'));
-      await app.driver.actions().move({ x: 2, y: 400 }).perform();
-      await app.driver.actions().move({ origin: b }).perform();
-      await app.waitFor(() => app.js(`return !!document.querySelector('[data-testid="action-tip"]')`), { message: "Copy link's tip" });
+      const items = await openPanelMore(app);
+      assert.ok(items.includes("Copy link"), `More has Copy link: ${items.join(", ")}`);
     };
     await show();
     await shots(app, "detail-actions", show);
+    await closePanelMore(app);
     assert.deepEqual(await unlabelled(app), [], "every button of the pod's detail is labelled");
   });
 

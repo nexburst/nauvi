@@ -12,9 +12,9 @@ export function panelText(app) {
   return app.js(`return document.querySelector('${PANEL}')?.innerText ?? ""`);
 }
 
-/** The panel's title line, e.g. "Deployment demo/web". */
+/** The panel's title line, e.g. "Deployment demo/web" (the kind, then the object, #615). */
 export function panelTitle(app) {
-  return app.js(`return document.querySelector('${PANEL} .title')?.textContent.trim() ?? ""`);
+  return app.js(`return document.querySelector('${PANEL} h2.name')?.textContent.replace(/\\s+/g, ' ').trim() ?? ""`);
 }
 
 /** Wait until the panel's title contains `text`. */
@@ -140,9 +140,11 @@ export function usageCharts(app) {
       };
     };
     const text = (id) => c.querySelector('[data-testid="' + id + '"]')?.textContent.trim() ?? '';
+    // One line (#615): "From metrics-server since 10:42 (...)." or "From Prometheus (...)".
+    const line = c.querySelector('[data-testid="usage-source"] .line')?.textContent.trim() ?? '';
     return {
-      source: text('usage-source'),
-      since: text('usage-since'),
+      source: line,
+      since: line.startsWith('From metrics-server since') ? line : '',
       empty: text('usage-empty'),
       note: text('usage-note'),
       ranges: Array.from(c.querySelectorAll('.ranges button'), (b) => ({
@@ -181,6 +183,51 @@ export function scrollPanelTo(app, css) {
 
 // The theme: set it and wait until it shows (lib/theme.mjs, #276).
 export { setTheme } from "./theme.mjs";
+
+const BAR = `${PANEL} [role="toolbar"][aria-label="Actions"]`;
+const MENU = '[data-testid="context-menu"]';
+
+/** Open the panel's More menu (#615); returns its items' labels. */
+export async function openPanelMore(app) {
+  if (!(await app.js(`return !!document.querySelector('${MENU}')`))) {
+    await (await app.find(By.css(`${BAR} button[data-action="more"]`))).click();
+    await app.find(byTestId("context-menu"));
+  }
+  return app.js(`return Array.from(document.querySelectorAll('${MENU} [role="menuitem"]'), (b) => b.textContent.trim())`);
+}
+
+/** Close the context menu, if one is open. */
+export async function closePanelMore(app) {
+  await app.js(`document.querySelector('${MENU}')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await app.waitFor(async () => !(await app.js(`return !!document.querySelector('${MENU}')`)), {
+    message: "the More menu to close",
+  });
+}
+
+/** The element of a panel action by id (`data-action`): its button on the
+ *  bar, or (after opening More) its item in the menu (#615). */
+export async function panelActionElement(app, id) {
+  const onBar = await app.driver.findElements(By.css(`${BAR} button[data-action="${id}"]`));
+  if (onBar.length) return onBar[0];
+  await openPanelMore(app);
+  return app.find(By.css(`${MENU} [data-action="${id}"]`));
+}
+
+/** Run a panel action by id, from the bar or from More. */
+export async function panelAction(app, id) {
+  await (await panelActionElement(app, id)).click();
+}
+
+/** Every action of the panel by name: the bar's buttons (without More), then More's items. */
+export async function panelActionLabels(app) {
+  const bar = await app.js(
+    `return Array.from(document.querySelectorAll('${BAR} button:not([data-action="more"])'), (b) => b.getAttribute('aria-label') || b.textContent.trim())`,
+  );
+  if (!(await app.js(`return !!document.querySelector('${BAR} button[data-action="more"]')`))) return bar;
+  const more = await openPanelMore(app);
+  await closePanelMore(app);
+  return [...bar, ...more];
+}
 
 /** Whether the action buttons at the top of the panel are all disabled. */
 export function actionButtons(app) {
