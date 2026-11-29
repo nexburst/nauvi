@@ -85,8 +85,8 @@ Enter. The table updates by itself as
 pods change. Press `Z`, or click the warning mark in the toolbar, to keep
 only the rows that need attention.
 
-<img class="shot-light" src="img/pods-light.png" alt="The Pods table, with the crash-looping pod in red">
-<img class="shot-dark" src="img/pods-dark.png" alt="The Pods table, with the crash-looping pod in red">
+<img class="shot-light" src="img/pods-light.png" alt="The Pods table, with a red stripe on the crash-looping pod">
+<img class="shot-dark" src="img/pods-dark.png" alt="The Pods table, with a red stripe on the crash-looping pod">
 
 A stripe on the left of a row shows that it needs attention: red for an
 error, amber for a pod that is waiting or not ready. The **Containers**
