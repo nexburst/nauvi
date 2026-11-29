@@ -45,8 +45,10 @@
   </defs>
 
   <circle r={R + 4} class="water" />
+  <!-- While waiting, the rings breathe one after another: a seventh of the
+       loop apart (#619). -->
   {#each RINGS as f, i (f)}
-    <circle r={R * f} class="ring" style:animation-delay="{i * 260}ms" />
+    <circle r={R * f} class="ring" style:animation-delay="calc(var(--dur-loop) * {i} / 7)" />
   {/each}
   <!-- Bearings: four ticks and a faint cross. -->
   <path class="cross" d="M-{R} 0H{R}M0 -{R}V{R}" />

@@ -67,9 +67,11 @@ export function flashRows(root: ParentNode, changed: ReadonlySet<string>, gate: 
     const el = row.querySelector<HTMLElement>(":scope > .flash");
     if (!el) continue;
     // Restart it if it is still playing: drop the attribute, let the style
-    // see that, set it again.
-    el.removeAttribute("data-flash");
-    void el.offsetWidth;
+    // see that (one layout, only for such a row), set it again.
+    if (el.hasAttribute("data-flash")) {
+      el.removeAttribute("data-flash");
+      void el.offsetWidth;
+    }
     el.setAttribute("data-flash", "");
   }
 }
