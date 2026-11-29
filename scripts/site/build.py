@@ -145,6 +145,25 @@ def write_local_index(out: Path, version: str) -> None:
     (docs / "versions.json").write_text(json.dumps({"latest": "", "versions": [], "dev": version == "dev"}) + "\n")
 
 
+def write_sitemap(out: Path, version: str) -> None:
+    """sitemap.xml and robots.txt for search engines: the landing page and
+    the docs under docs/latest/ (the version search results should open).
+    Google reads robots.txt only at the host root, which is not ours, so the
+    sitemap is submitted in Search Console for https://nexburst.github.io/nauvi/."""
+    docs = out / "docs" / version
+    urls = [SITE_URL] + [
+        f"{SITE_URL}docs/latest/{p.relative_to(docs).as_posix()}"
+        for p in sorted(docs.rglob("*.html"))
+        if p.name not in ("404.html", "print.html", "toc.html")
+    ]
+    body = "".join(f"  <url><loc>{html.escape(u)}</loc></url>\n" for u in urls)
+    (out / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + "</urlset>\n"
+    )
+    (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}sitemap.xml\n")
+
+
 def redirect_page(target: str) -> str:
     t = html.escape(target)
     return (
@@ -289,6 +308,7 @@ def main() -> None:
     build_docs(out, a.version, a.mdbook)
     if not a.docs_only:
         write_local_index(out, a.version)
+        write_sitemap(out, a.version)
     print(f"built {out}")
     if a.check:
         errors: list[str] = []
