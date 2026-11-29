@@ -171,7 +171,18 @@ describe("first run: with kind", { timeout: 10 * 60_000 }, () => {
       // TEMP: a slower press and release, then a click elsewhere first.
       await app.js("window.__qaEvents = []");
       const btn = await app.find(By.css('[data-testid="tips-strip"] button[aria-label="Hide the tips"]'));
-      await app.driver.actions().move({ origin: btn }).pause(400).press().pause(150).release().perform();
+      console.log("tips scrollers: " + (await app.js(`
+        const out = [];
+        for (const el of [document.documentElement, document.body, ...document.querySelectorAll("*")]) {
+          const r = el.getBoundingClientRect();
+          if (r.right < 1250 || r.top > 55 || r.bottom < 55) continue;
+          const cs = getComputedStyle(el);
+          if (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)
+            out.push(el.tagName + "." + el.className + " " + cs.overflowX + "/" + cs.overflowY + " sh=" + el.scrollHeight + " ch=" + el.clientHeight + " sw=" + el.scrollWidth + " cw=" + el.clientWidth + " rect=" + [r.left, r.top, r.right, r.bottom].map(Math.round));
+        }
+        return JSON.stringify(out);`)));
+      // At the button's left edge, away from the window's right edge.
+      await app.driver.actions().move({ origin: btn, x: -8, y: 0 }).pause(400).press().pause(150).release().perform();
       await sleep(800);
       console.log("tips after slow click: " + (await app.js("return JSON.stringify({ events: window.__qaEvents, clicks: window.__qaTipsClicks, strip: !!document.querySelector('[data-testid=\"tips-strip\"]') })")));
     }
