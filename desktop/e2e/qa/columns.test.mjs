@@ -268,9 +268,10 @@ describe("table columns", { timeout: 15 * 60_000 }, () => {
     await app.driver.actions().keyDown(Key.ALT).sendKeys(Key.ARROW_UP).sendKeys(Key.ARROW_UP).keyUp(Key.ALT).perform();
     await app.waitFor(async () => (await headers(app))[1] === "Status", { message: "Status moved second" });
 
-    // Drag Node by its handle above Ready.
+    // Drag Age by its handle above Ready. (Not Node: it may be hidden for
+    // lack of room at 1280 px, #614; Age always shows.)
     const item = (label) => inDialog(`//li[.//label[normalize-space()=${xq(label)}]]`);
-    const handle = await (await app.find(item("Node"))).findElement(By.css('[data-testid="column-handle"]'));
+    const handle = await (await app.find(item("Age"))).findElement(By.css('[data-testid="column-handle"]'));
     const target = await app.find(item("Ready"));
     await app.js("arguments[0].scrollIntoView({ block: 'center' })", target);
     const rect = await target.getRect();
@@ -284,9 +285,9 @@ describe("table columns", { timeout: 15 * 60_000 }, () => {
     await app.waitFor(
       async () => {
         const h = await headers(app);
-        return h.indexOf("Node") >= 0 && h.indexOf("Node") < h.indexOf("Ready");
+        return h.indexOf("Age") >= 0 && h.indexOf("Age") < h.indexOf("Ready");
       },
-      { message: "Node dragged before Ready" },
+      { message: "Age dragged before Ready" },
     );
     await app.shot("reordered-dark");
 
@@ -315,12 +316,13 @@ describe("table columns", { timeout: 15 * 60_000 }, () => {
     // The restart at the end of the last test brought back the saved theme.
     await setTheme(app, "dark");
     await scrollTableLeft(app);
-    const node = await app.find(By.xpath("//*[@role='columnheader'][normalize-space()='Node']"));
-    await app.driver.actions().contextClick(node).perform();
+    // Restarts, which is never hidden for room (#614), unlike Node.
+    const restarts = await app.find(By.xpath("//*[@role='columnheader'][normalize-space()='Restarts']"));
+    await app.driver.actions().contextClick(restarts).perform();
     await app.find(By.xpath("//*[@role='menu']"));
     await app.shot("header-menu-dark");
     await click(app, By.xpath("//*[@role='menuitem'][normalize-space()='Hide this column']"));
-    await app.waitFor(async () => !(await headers(app)).includes("Node"), { message: "Node hidden" });
+    await app.waitFor(async () => !(await headers(app)).includes("Restarts"), { message: "Restarts hidden" });
 
     const name = await app.find(By.xpath("//*[@role='columnheader'][normalize-space()='Name']"));
     await app.driver.actions().contextClick(name).perform();
@@ -344,7 +346,7 @@ describe("table columns", { timeout: 15 * 60_000 }, () => {
       message: "the kind's own order back",
     });
     const h = await headers(app);
-    assert.ok(h.includes("Node") && !h.includes("Image"), h.join());
+    assert.ok(h.includes("Restarts") && !h.includes("Image"), h.join());
     // Custom columns stay, at the end.
     assert.ok(h.includes("Pod IP") && h.includes("App version"), h.join());
     await app.shot("reset-dark");

@@ -108,7 +108,7 @@ describe("area 5: updates with a local latest.json", { timeout: 15 * 60_000 }, (
   it("turning the start-up check off skips it after a restart; Settings still checks", T, async () => {
     const { app } = s;
     await openSettings(app);
-    const box = await app.find(By.xpath("//*[@data-testid='update-settings']//label[contains(., 'Check for updates automatically')]/input"));
+    const box = await app.find(By.xpath("//*[@data-testid='update-settings']//input[@id=//*[@data-testid='update-settings']//label[contains(., 'Check for updates automatically')]/@for]"));
     assert.equal(await box.isSelected(), true);
     await box.click();
     await app.waitFor(() => app.profile.settings()?.check_updates === false, { message: "check_updates false in settings.json" });
@@ -235,7 +235,7 @@ describe("area 5: updates with a local latest.json", { timeout: 15 * 60_000 }, (
   it("turned off in Settings: no periodic or wake check; turned on: checks again (#540)", T, async () => {
     const { app } = s;
     await openSettings(app);
-    const box = await app.find(By.xpath("//*[@data-testid='update-settings']//label[contains(., 'Check for updates automatically')]/input"));
+    const box = await app.find(By.xpath("//*[@data-testid='update-settings']//input[@id=//*[@data-testid='update-settings']//label[contains(., 'Check for updates automatically')]/@for]"));
     assert.equal(await box.isSelected(), true);
     await box.click();
     await app.waitFor(() => app.profile.settings()?.check_updates === false, { message: "check_updates false in settings.json" });

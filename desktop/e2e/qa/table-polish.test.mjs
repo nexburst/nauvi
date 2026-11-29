@@ -260,8 +260,28 @@ describe("tables: headers, numbers, stripes and glyphs (#614)", { timeout: 20 * 
     await app.waitFor(async () => (await app.driver.findElements(By.css('[data-testid="cols-hidden"]'))).length === 0, {
       message: "no column hidden at 1600 px",
     });
-    await app.frames(10);
-    const before = await headWidths(app);
+    // The widths fit the rows' text, and polish-broken's Status takes turns
+    // between ErrImagePull and the wider ImagePullBackOff. Measure both times
+    // while it reads ImagePullBackOff, where it stays the longest, and once
+    // the columns have re-fitted (at most every 300 ms, FIT_MS): the widths
+    // unchanged for 800 ms with that word shown all along.
+    const fitAtBackOff = () => {
+      let last = "";
+      let since = 0;
+      return app.waitFor(
+        async () => {
+          const word = await app.js(`return Array.from(document.querySelectorAll('[data-testid="resource-row"]'))
+            .find((r) => r.querySelector('[data-col="name"]')?.textContent.includes("polish-broken"))
+            ?.querySelector('[data-col="status"]')?.textContent.trim() ?? ""`);
+          const w = await headWidths(app);
+          const now = word === "ImagePullBackOff" ? JSON.stringify(w) : "";
+          if (!now || now !== last) [last, since] = [now, Date.now()];
+          return now && Date.now() - since >= 800 ? w : null;
+        },
+        { timeout: 60_000, interval: 200, message: "the widths to settle while polish-broken reads ImagePullBackOff" },
+      );
+    };
+    const before = await fitAtBackOff();
     await app.filter("no-such-pod-anywhere");
     await app.find(By.css('[data-testid="clear-filter"]'));
     await app.frames(10);
@@ -273,8 +293,7 @@ describe("tables: headers, numbers, stripes and glyphs (#614)", { timeout: 20 * 
     await app.shot("pods-filtered-empty-light");
     await app.filter("");
     await app.find(app.row("polish-ok"));
-    await app.frames(10);
-    assert.deepEqual(await headWidths(app), before);
+    assert.deepEqual(await fitAtBackOff(), before);
     await resizeWindow(app, 1280, 800);
   });
 

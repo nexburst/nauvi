@@ -89,7 +89,7 @@ spec:
 const KNOWN = {};
 
 /** Sidebar entries that are views, not a kind's table. */
-const VIEWS = ["Overview", "Applications", "Port Forwards"];
+const VIEWS = ["Overview", "Workloads overview", "Applications", "Port Forwards"];
 
 /** The header status of a kind without the watch verb, listed every 30 s (#95). */
 const POLLING = "Not live: refreshed every 30 s";

@@ -370,7 +370,22 @@ describe("area 2: resource actions", { timeout: 20 * 60_000 }, () => {
       else await app.filter(name);
       const { items } = await contextMenu(app, name, namespace || undefined);
       await closeMenu(app);
-      await app.clickRow(name, namespace || undefined);
+      // A click the row never gets (the Pods table re-renders its rows on
+      // every metrics update; a press and release on different nodes makes no
+      // click) opens nothing and says nothing: check the panel is this
+      // object's, as contextMenu does for the right-click.
+      for (let attempt = 1; ; attempt++) {
+        await app.clickRow(name, namespace || undefined);
+        try {
+          await app.waitFor(
+            () => app.js(`return document.querySelector('[data-testid="detail-panel"] h2.name .title')?.textContent.trim() ?? ""`).then((t) => t === (namespace ? `${namespace}/${name}` : name)),
+            { timeout: 5000, message: `${name}'s panel` },
+          );
+          break;
+        } catch (e) {
+          if (attempt >= 3) throw e;
+        }
+      }
       await app.waitFor(async () => (await actionBarLabels(app)).length > 0, { message: `${name}'s action bar` });
       const bar = await actionBarLabels(app);
       report.push(`${label}: menu ${JSON.stringify(items)} / panel ${JSON.stringify(bar)}`);
@@ -406,16 +421,22 @@ describe("area 2: resource actions", { timeout: 20 * 60_000 }, () => {
           const cell = row && [...row.querySelectorAll('[role="gridcell"]')].find((c) => /^(True|False|Unknown)/.test(c.innerText.trim()));
           return cell ? { text: cell.innerText.trim(), cls: cell.className, fits: cell.scrollWidth <= cell.clientWidth } : null;
         `);
-      const cordoned = await app.waitFor(
+      // The columns re-fit to a longer text at most 300 ms after it shows
+      // (FIT_MS, #603): wait for the text and for it to fit.
+      let cordoned = null;
+      await app.waitFor(
         async () => {
           const c = await readyCell();
-          return c?.text === "True,SchedulingDisabled" ? c : null;
+          if (c?.text === "True,SchedulingDisabled") cordoned = c;
+          return cordoned?.fits && cordoned === c;
         },
         { message: "the worker's Ready cell to say True,SchedulingDisabled" },
-      );
+      ).catch((e) => {
+        if (cordoned) assert.fail(`True,SchedulingDisabled fits in the column: ${JSON.stringify(cordoned)}`);
+        throw e;
+      });
       console.log(`Ready cell while cordoned: ${JSON.stringify(cordoned)}`);
       assert.match(cordoned.cls, /phase-Pending/, "the cordoned node's Ready cell is amber");
-      assert.ok(cordoned.fits, "True,SchedulingDisabled fits in the column");
       // Both themes explicitly (CI's system theme is light).
       await setTheme(app, "dark");
       await app.shot("cordoned");

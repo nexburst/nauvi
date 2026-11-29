@@ -395,7 +395,9 @@ describe("UX task flows (#486)", { timeout: 30 * 60_000 }, () => {
     await berth("ov");
     await app.waitFor(() =>
       app.js(
-        `const a = [...document.querySelectorAll('a, button')].find((e) => e.textContent.trim() === arguments[0]);
+        // The Overview's Problem groups name the pod; its button is named
+        // namespace/name (#605).
+        `const a = [...document.querySelectorAll('a, button')].find((e) => e.textContent.trim() === arguments[0] || e.getAttribute("aria-label") === arguments[0]);
          a?.click(); return !!a;`,
         `${shop}/inventory-api`,
       ),

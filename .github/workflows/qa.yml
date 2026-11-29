@@ -106,10 +106,12 @@ jobs:
           # Image layers are compressed already.
           compression-level: 0
 
-  # The full suite takes about an hour on one runner, so it is split into
+  # The full suite takes over two hours on one runner, so it is split into
   # shards of about the same run time (qa.sh --shard, weights in
-  # desktop/e2e/qa-weights.json), each with its own clusters. A `scenario`
-  # input runs as a single shard.
+  # desktop/e2e/qa-weights.json), each with its own clusters. Five: with
+  # four, each shard's scenarios took about 40 of its 45 minutes and the
+  # set-up the rest, so a slow one cancelled the shard. A `scenario` input
+  # runs as a single shard.
   qa:
     name: QA scenarios (WebKitGTK, kind, shard ${{ matrix.shard }})
     needs: build
@@ -120,9 +122,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.scenario && '[1]' || '[1, 2, 3, 4]') }}
+        shard: ${{ fromJSON(inputs.scenario && '[1]' || '[1, 2, 3, 4, 5]') }}
     env:
-      SHARDS: ${{ inputs.scenario && 1 || 4 }}
+      SHARDS: ${{ inputs.scenario && 1 || 5 }}
       SHARD: ${{ matrix.shard }}
       NAUVI_LIMITED_KUBECONFIG: /home/runner/.kube/nauvi-limited.yaml
       QA_PROMETHEUS: "1"

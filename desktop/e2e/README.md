@@ -152,8 +152,8 @@ Prometheus (`scripts/test-cluster/prometheus.yaml`, CI only), then runs the
 smoke suite and every `qa/*.test.mjs` through `qa.sh`.
 
 The app (and the CLI, and tauri-driver) is built once in a `build` job; the
-scenarios run in four shards, each on its own runner with its own clusters
-(`qa.sh --shard I/4`). `lib/shard.mjs` deals the files out by their run time
+scenarios run in five shards, each on its own runner with its own clusters
+(`qa.sh --shard I/5`). `lib/shard.mjs` deals the files out by their run time
 in `qa-weights.json` (seconds per file from a CI run; a file not listed
 counts as 60 s), heaviest first, so the shards take about the same time.
 Refresh the weights after a full run:

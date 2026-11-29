@@ -14,7 +14,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { deleteNamespace, kubectl, tempNamespace } from "../lib/cluster.mjs";
-import { logLines } from "../lib/dock.mjs";
+import { By } from "selenium-webdriver";
+import { logLines, pane } from "../lib/dock.mjs";
 import { closePanel, setTheme, waitPanelTitle } from "../lib/panels.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
 import { pickNamespaces } from "../lib/table.mjs";
@@ -183,8 +184,20 @@ describe("why a pod is failing (#496)", { timeout: 15 * 60_000 }, () => {
     await app.waitFor(async () => (await selectedRow(app))?.inView, { timeout: 20_000, message: "the selected row in view" });
     await shotBoth(app, "crash");
 
-    await app.js(`Array.from(document.querySelectorAll('${WHY} button')).find((b) => b.textContent.trim() === "Logs")?.click()`);
+    // The panel reloads its details each time the pod restarts ("Loading…"
+    // for a moment, the block gone): click Logs once it is there again,
+    // never into the gap, and check that the dock opened.
     const id = `logs:${ns}/crash`;
+    await app.waitFor(
+      () =>
+        app.js(
+          `const b = Array.from(document.querySelectorAll('${WHY} button')).find((b) => b.textContent.trim() === "Logs" && !b.disabled);
+           b?.click();
+           return !!b;`,
+        ),
+      { timeout: 60_000, interval: 500, message: "the Logs button of the block" },
+    );
+    await app.find(By.css(pane(id)), { timeout: 20_000 });
     await app.waitFor(async () => (await logLines(app, id)).some((l) => l.includes("connecting to the database")), {
       timeout: 60_000,
       message: "the crashed run's log",

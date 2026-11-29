@@ -27,6 +27,7 @@ import {
   waitRelatedGroup,
 } from "../lib/panels.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
+import { tableData } from "../lib/table.mjs";
 import { resizeWindow } from "../lib/window.mjs";
 
 const T = { timeout: 180_000 };
@@ -226,20 +227,19 @@ async function followFirst(app, group, expectTitle) {
 
 /**
  * The opened object's row is in the table, selected, under an empty filter
- * (#108). A cut cell (#482) has its full text as its aria-label.
+ * (#108). A cut cell (#482) has its full text as its aria-label. With the
+ * detail panel open the table may hide Namespace for room (#614): then the
+ * selected row's Name is checked here and its namespace by the panel's
+ * title (`waitPanelTitle`, before this).
  */
 async function assertOpenedRow(app, ns, name) {
   const filter = await app.js(`return document.querySelector('input[aria-label="Filter"]').value`);
   assert.equal(filter, "", "the filter of the previous kind is cleared");
   await app.waitFor(
-    () =>
-      app.js(
-        `return Array.from(document.querySelectorAll('[data-testid="resource-row"].selected'), (r) =>
-           Array.from(r.querySelectorAll('[role="gridcell"]'), (c) => c.getAttribute("aria-label") ?? c.textContent.trim()))
-           .some((cells) => cells[1] === arguments[0] && cells[2] === arguments[1])`,
-        name,
-        ns,
-      ),
+    async () => {
+      const t = await tableData(app);
+      return t?.rows.some((r) => r._selected && r.Name === name && (!("Namespace" in r) || r.Namespace === ns));
+    },
     { message: `the selected row ${ns}/${name} in the table` },
   );
 }
