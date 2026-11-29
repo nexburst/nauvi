@@ -13,7 +13,22 @@ export type PaletteGroup =
   | "Namespace"
   | "Context"
   | "Window"
-  | "Object";
+  | "Object"
+  | "Search";
+
+/** How a group is headed in the list: sentence case, plural (#617). */
+export const GROUP_LABELS: Record<PaletteGroup, string> = {
+  Recent: "Recent",
+  Pinned: "Pinned",
+  Command: "Commands",
+  Action: "Actions",
+  Kind: "Kinds",
+  Namespace: "Namespaces",
+  Context: "Contexts",
+  Window: "Windows",
+  Object: "Objects",
+  Search: "Search",
+};
 
 export interface PaletteItem {
   /** Stable across openings (recent items are remembered by it). */
@@ -103,7 +118,13 @@ export interface Ranked {
   item: PaletteItem;
   /** "Recent" for remembered items when nothing is typed. */
   group: PaletteGroup;
+  /** How well it matched the query (0 when nothing is typed). */
+  score: number;
 }
+
+/** A match at least this good is the query inside a label or term (a
+ *  substring, `fuzzyScore`); below it the letters are only scattered. */
+export const STRONG_MATCH = 400;
 
 /** The items to show for `raw`, best first. `recent` is newest first. */
 export function rankItems(items: PaletteItem[], raw: string, recent: string[]): Ranked[] {
@@ -121,8 +142,8 @@ export function rankItems(items: PaletteItem[], raw: string, recent: string[]): 
     const seen = new Set(recents.map((it) => it.id));
     const rest = pool.filter((it) => !seen.has(it.id) && (scope !== "all" || !NEEDS_QUERY.includes(it.group)));
     return [
-      ...recents.map((item) => ({ item, group: "Recent" as const })),
-      ...rest.map((item) => ({ item, group: item.group })),
+      ...recents.map((item) => ({ item, group: "Recent" as const, score: 0 })),
+      ...rest.map((item) => ({ item, group: item.group, score: 0 })),
     ].slice(0, MAX_RESULTS);
   }
 
@@ -132,7 +153,24 @@ export function rankItems(items: PaletteItem[], raw: string, recent: string[]): 
     if (s !== null) scored.push({ item, score: s + recency(item.id), order });
   });
   scored.sort((a, b) => b.score - a.score || a.order - b.order);
-  return scored.slice(0, MAX_RESULTS).map(({ item }) => ({ item, group: item.group }));
+  return scored.slice(0, MAX_RESULTS).map(({ item, score }) => ({ item, group: item.group, score }));
+}
+
+/**
+ * The search entries (#617, #486): when no object of the current table
+ * matches the query well, "Search pods for …" (and the last kind) go right
+ * after the good matches, ahead of kinds whose letters only happen to be
+ * in the query ("coredns" is not "Custom Resource Definitions"), so Enter
+ * finds the pod from anywhere.
+ */
+export function withSearch(ranked: Ranked[], raw: string, search: PaletteItem[]): Ranked[] {
+  const { scope, text } = parseQuery(raw);
+  if (scope !== "all" || !text || search.length === 0) return ranked;
+  if (ranked.some((r) => r.item.group === "Object" && r.score >= STRONG_MATCH)) return ranked;
+  const weak = ranked.findIndex((r) => r.score < STRONG_MATCH);
+  const at = weak < 0 ? ranked.length : weak;
+  const added = search.map((item) => ({ item, group: "Search" as const, score: STRONG_MATCH }));
+  return [...ranked.slice(0, at), ...added, ...ranked.slice(at)].slice(0, MAX_RESULTS);
 }
 
 /** Remember `id` as the most recent pick (keeps the 10 newest). */

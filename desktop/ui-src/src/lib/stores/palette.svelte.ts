@@ -9,13 +9,15 @@ import { HELM_CHARTS_VIEW } from "../helmCharts";
 import { WORKLOADS_VIEW } from "../workloads";
 import { APPLICATIONS_VIEW } from "../applications";
 import { IMAGE_SECURITY_VIEW } from "../imageSecurity";
-import { pushRecent, reasonsByItem, WINDOW_PREFIX } from "../palette";
+import { parseQuery, pushRecent, reasonsByItem, WINDOW_PREFIX } from "../palette";
 import { deleteDenied, deniedActions } from "../access";
 import { PORT_FORWARDS_VIEW } from "../forwards";
 import {
   app,
   canOpenDenied,
+  currentKind,
   kinds,
+  lastTable,
   openContextWindow,
   refresh,
   setView,
@@ -39,6 +41,7 @@ import { openClusterSettings } from "./catalog.svelte";
 import { contextSettings, settings } from "./settings.svelte";
 import { isMacPlatform, shortcutHint } from "../keys";
 import type { Command } from "../keys";
+import type { ResourceKind } from "../bindings";
 
 /** Ids of recently run entries, newest first (this session). */
 let recent: string[] = [];
@@ -336,6 +339,37 @@ export function paletteItems(): PaletteItem[] {
     }
   }
   return items;
+}
+
+/**
+ * "Search pods for …" and the same for the kind last shown (#617): opens
+ * that table in all namespaces with the filter set to the query.
+ */
+export function searchItems(raw: string): PaletteItem[] {
+  const { scope, text } = parseQuery(raw);
+  if (scope !== "all" || !text) return [];
+  const openable = (k: ResourceKind | undefined): k is ResourceKind =>
+    !!k && (!kinds.denied.has(k.id) || canOpenDenied(k));
+  const pods = kinds.all.find((k) => k.resource.group === "" && k.resource.plural === "pods");
+  const lastId = currentKind()?.id ?? lastTable.view;
+  const last = kinds.all.find((k) => k.id === lastId);
+  const out: ResourceKind[] = [];
+  if (openable(pods)) out.push(pods);
+  if (openable(last) && last.id !== pods?.id) out.push(last);
+  return out.map(
+    (k): PaletteItem => ({
+      id: `search:${k.id}`,
+      group: "Search",
+      label: `Search ${k.label.toLowerCase()} for "${text}"`,
+      detail: "all namespaces",
+      run: () =>
+        whenDiscarded(() => {
+          switchNamespace("");
+          setView(k.id);
+          app.search = text;
+        }),
+    }),
+  );
 }
 
 /** Why each of `items`' actions is refused, by item id (#349): the same

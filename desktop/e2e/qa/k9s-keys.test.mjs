@@ -1,13 +1,13 @@
 // Confirm dialogs from the keyboard, and the k9s keys (#575), in WebKitGTK
 // against kind, at 1280x800 in the dark and the light theme. Three pods in
 // a temp namespace:
-// - j Space j Space Ctrl+D opens "Delete 2 Pods" with the focus on its
-//   Delete button; Tab and ←/→ stay between Cancel and Delete; Escape
-//   cancels (both pods stay)
-// - the same keys and Enter delete both pods, and the table has the
+// - j Space j Space Ctrl+D opens "Delete 2 pods?" with the focus on its
+//   Cancel (the safe choice first, #617); Tab and ←/→ stay between Cancel
+//   and Delete; Escape cancels (both pods stay)
+// - the same keys, → and Enter delete both pods, and the table has the
 //   keyboard again
-// - on a protected cluster Ctrl+D, Enter stops at the type-the-name field:
-//   Enter again changes nothing, the pod stays
+// - on a protected cluster Ctrl+D, →, Enter stops at the type-the-name
+//   field: Enter again changes nothing, the pod stays
 // - Settings → Keyboard → k9s keys: then Ctrl+K opens Force delete with its
 //   name field focused, and ? lists Ctrl+K and Shift+L
 // - Shift+N sorts by name
@@ -96,7 +96,7 @@ describe("k9s keys and keyboard confirm dialogs", { timeout: 15 * 60_000 }, () =
   after(() => deleteNamespace(ns));
   const s = appSession("k9s-keys");
 
-  it("j Space j Space Ctrl+D: the dialog's Delete has the focus; Tab and arrows stay in it; Escape cancels", T, async () => {
+  it("j Space j Space Ctrl+D: the dialog's Cancel has the focus; Tab and arrows stay in it; Escape cancels", T, async () => {
     const { app } = s;
     await resizeWindow(app, 1280, 800);
     await waitLive(app);
@@ -108,27 +108,29 @@ describe("k9s keys and keyboard confirm dialogs", { timeout: 15 * 60_000 }, () =
     await ctrl(app, "d");
     const text = await app.waitFor(() => actionDialogText(app), { message: "the delete dialog" });
     console.log(`dialog: ${text}`);
-    assert.match(text, /Delete 2 Pods/);
-    await app.waitFor(async () => (await focused(app)) === "action-confirm", { message: "Delete focused" });
+    assert.match(text, /Delete 2 pods\?/);
+    await app.waitFor(async () => (await focused(app)) === "button:Cancel", { message: "Cancel focused" });
+    await bothThemes(app, "delete-2-cancel-focused");
+    await press(app, Key.TAB);
+    assert.equal(await focused(app), "action-confirm", "Tab goes to Delete");
     await bothThemes(app, "delete-2-focused");
     await press(app, Key.TAB);
-    assert.equal(await focused(app), "button:Cancel", "Tab goes to Cancel");
-    await press(app, Key.TAB);
-    assert.equal(await focused(app), "action-confirm", "and round to Delete");
-    await press(app, Key.ARROW_LEFT);
-    assert.equal(await focused(app), "button:Cancel", "← goes to Cancel");
-    await app.shot("cancel-focused");
+    assert.equal(await focused(app), "button:Cancel", "and round to Cancel");
     await press(app, Key.ARROW_RIGHT);
-    assert.equal(await focused(app), "action-confirm", "→ back to Delete");
+    assert.equal(await focused(app), "action-confirm", "→ goes to Delete");
+    await press(app, Key.ARROW_LEFT);
+    assert.equal(await focused(app), "button:Cancel", "← back to Cancel");
     await press(app, Key.ESCAPE);
     await waitActionDialogClosed(app);
     for (const p of PODS) assert.ok(podExists(p), `${p} is still there`);
   });
 
-  it("Ctrl+D, Enter deletes both pods; the table has the keyboard again", T, async () => {
+  it("Ctrl+D, →, Enter deletes both pods; the table has the keyboard again", T, async () => {
     const { app } = s;
     await ctrl(app, "d");
-    await app.waitFor(async () => (await focused(app)) === "action-confirm", { message: "Delete focused" });
+    await app.waitFor(async () => (await focused(app)) === "button:Cancel", { message: "Cancel focused" });
+    await press(app, Key.ARROW_RIGHT);
+    assert.equal(await focused(app), "action-confirm", "→ goes to Delete");
     await press(app, Key.ENTER);
     await waitActionDialogClosed(app);
     const notice = await app.waitFor(
@@ -146,14 +148,15 @@ describe("k9s keys and keyboard confirm dialogs", { timeout: 15 * 60_000 }, () =
     await bothThemes(app, "deleted");
   });
 
-  it("protected: Ctrl+D, Enter stops at the type-the-name field; Enter again changes nothing", T, async () => {
+  it("protected: Ctrl+D, →, Enter stops at the type-the-name field; Enter again changes nothing", T, async () => {
     const { app } = s;
     const left = PODS.filter(podExists)[0];
     await setMode(app, "Protected");
     await podsTable(app);
     await press(app, "j");
     await ctrl(app, "d");
-    await app.waitFor(async () => (await focused(app)) === "action-confirm", { message: "Delete focused" });
+    await app.waitFor(async () => (await focused(app)) === "button:Cancel", { message: "Cancel focused" });
+    await press(app, Key.ARROW_RIGHT);
     await press(app, Key.ENTER);
     await app.waitFor(async () => (await focused(app)) === "protected-confirm-input", {
       message: "the context name field focused",

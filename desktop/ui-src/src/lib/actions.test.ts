@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ActionDef, ActionId } from "./bindings";
 import {
   confirmCopy,
+  controllerOf,
+  deleteLead,
   drainLine,
   isDestructive,
   listTargets,
@@ -56,11 +58,27 @@ describe("needsDialog / isDestructive", () => {
 describe("confirmCopy", () => {
   it("names the kind and count of a delete", () => {
     const del = action("delete", { destructive: true });
-    expect(confirmCopy(del, "Pod", 1, 1)).toMatchObject({ title: "Delete Pod", button: "Delete" });
+    expect(confirmCopy(del, "Pod", 1, 1, "web-1")).toMatchObject({ title: "Delete pod web-1?", button: "Delete" });
+    expect(confirmCopy(del, "ConfigMap", 1, 1, "app").title).toBe("Delete ConfigMap app?");
     const bulk = confirmCopy(del, "Pod", 3, 1);
-    expect(bulk.title).toBe("Delete 3 Pods");
-    expect(bulk.lead).toBe("This permanently deletes 3 Pods:");
+    expect(bulk.title).toBe("Delete 3 pods?");
     expect(bulk.button).toBe("Delete 3");
+  });
+
+  it("says permanently only when nothing owns the objects (#617)", () => {
+    const rs = { kind: "ReplicaSet", name: "web-5d8f" };
+    expect(deleteLead([rs], "Pod")).toBe("Its ReplicaSet web-5d8f creates a replacement.");
+    expect(deleteLead([{ kind: "Job", name: "migrate" }], "Pod")).toBe(
+      "Its owner, Job migrate, may create a replacement.",
+    );
+    expect(deleteLead([null], "Pod")).toBe("Nothing owns this pod, so it is deleted permanently.");
+    expect(deleteLead([undefined], "Pod")).toBe("");
+    expect(deleteLead([null, null], "Pod")).toBe("Nothing owns these pods, so they are deleted permanently.");
+    expect(deleteLead([rs, rs], "Pod")).toBe("Each has an owner that may create a replacement.");
+    expect(deleteLead([rs, null, null], "Pod")).toMatch(/^1 of them has an owner .* the other 2 are deleted permanently\.$/);
+    expect(deleteLead([rs, undefined], "Pod")).toBe("");
+    expect(controllerOf([{ kind: "ReplicaSet", name: "a", controller: false }])).toBeNull();
+    expect(controllerOf([{ kind: "ReplicaSet", name: "a", controller: true }])).toEqual({ kind: "ReplicaSet", name: "a" });
   });
 
   it("warns about force delete and drain", () => {

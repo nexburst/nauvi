@@ -382,9 +382,13 @@ export async function startApp() {
   app.ready = true;
 }
 
+/** The last kind's table shown (its id), for the palette's search (#617). */
+export const lastTable = { view: "" };
+
 /** Asks first if the detail panel has unsaved edits. */
 export function setView(view: View) {
   whenDiscarded(() => {
+    if (kinds.all.some((k) => k.id === app.view)) lastTable.view = app.view;
     closeDetail();
     app.view = view;
     app.statusFilter = "";

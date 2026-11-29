@@ -52,7 +52,8 @@ test("hiding asks, says the kubeconfig is not changed, and the catalog unhides",
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });
   await palette.getByRole("combobox").fill("prod");
-  await expect(palette.getByRole("option", { name: /prod/ })).toHaveCount(0);
+  // (Only the search of the pods by that text, #617, may name it.)
+  await expect(palette.getByRole("option", { name: /^(?!Search ).*prod/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   // The catalog leaves it out until Show hidden; Unhide brings it back.

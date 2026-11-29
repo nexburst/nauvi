@@ -128,10 +128,10 @@ export const KEYMAP: Binding[] = [
     command: "berth",
     keys: Array.from({ length: 9 }, (_, i) => ({ key: String(i + 1) })),
     display: ["1…9"],
-    label: "Go to a berth (1 is the Overview)",
+    label: "Go to a pinned view (1 is the Overview)",
     group: "General",
   },
-  { command: "keepBerth", keys: [{ key: "p" }], label: "Keep this view in a berth, or let it go", group: "General" },
+  { command: "keepBerth", keys: [{ key: "p" }], label: "Pin this view, or unpin it", group: "General" },
   { command: "widen", keys: [{ key: "w" }], label: "Give the object the whole sheet, or the table back", group: "Detail panel" },
   {
     command: "focusFilter",

@@ -29,6 +29,23 @@
   function focus(node: HTMLElement) {
     node.focus();
   }
+
+  // A fade along the bottom while more shortcuts are below (#617).
+  let body = $state<HTMLElement | null>(null);
+  let more = $state(false);
+  function measure() {
+    const el = body;
+    if (el) more = el.scrollHeight - el.scrollTop - el.clientHeight > 1;
+  }
+  $effect(() => {
+    void groups;
+    const el = body;
+    if (!el) return;
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -38,22 +55,28 @@
       <h2>Keyboard shortcuts</h2>
       <button type="button" class="x" title="Close (Esc)" use:focus onclick={closeHelp}><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg><span class="sr">Close</span></button>
     </div>
+    <div class="scroll" bind:this={body} onscroll={measure} data-testid="shortcut-scroll">
     <div class="columns">
     {#each groups as [group, bindings] (group)}
       <section>
       <h3>{group}</h3>
+      <!-- The action on the left, its keys on the right (#617). -->
       <dl>
         {#each bindings as b (b.command)}
-          <dt>
-            {#each formatBinding(b, mac, k9s) as k, i (k)}
-              {#if i > 0}<span class="or">or</span>{/if}<kbd>{k}</kbd>
-            {/each}
-          </dt>
-          <dd>{b.label}</dd>
+          <div class="pair">
+            <dt>{b.label}</dt>
+            <dd>
+              {#each formatBinding(b, mac, k9s) as k, i (k)}
+                {#if i > 0}<span class="or">or</span>{/if}<kbd>{k}</kbd>
+              {/each}
+            </dd>
+          </div>
         {/each}
       </dl>
       </section>
     {/each}
+    </div>
+    <div class="fade" class:on={more} aria-hidden="true" data-testid="shortcut-fade"></div>
     </div>
     <p class="muted note">
       Shortcuts are off while typing in a field, the YAML editor or the terminal.
@@ -107,13 +130,40 @@
     justify-content: center;
   }
   .dialog {
-    width: min(900px, calc(100vw - 32px));
+    width: min(960px, calc(100vw - 32px));
     max-height: calc(100vh - 64px);
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
     background: var(--bg-raised);
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 16px 20px;
+    padding: 16px 0;
+  }
+  .head,
+  .note {
+    padding: 0 20px;
+  }
+  .scroll {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 20px;
+  }
+  /* Sticks to the bottom of the scroller: --bg-raised fading up to
+     transparent, only while there is more below. */
+  .fade {
+    position: sticky;
+    bottom: 0;
+    height: 24px;
+    margin-top: -24px;
+    background: linear-gradient(to top, var(--bg-raised), transparent);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  .fade.on {
+    opacity: 1;
   }
   .head {
     display: flex;
@@ -126,14 +176,14 @@
   }
   h3 {
     margin: 14px 0 6px;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-muted);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
   }
+  /* Two 440 px columns; one when the window is narrower. */
   .columns {
-    columns: 2 360px;
-    column-gap: 36px;
+    columns: 2 400px;
+    column-gap: 32px;
+    max-width: 912px;
   }
   .columns {
     margin-top: 12px;
@@ -146,20 +196,29 @@
     margin-top: 0;
   }
   dl {
-    display: grid;
-    grid-template-columns: 150px 1fr;
-    gap: 6px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     margin: 0;
     font-size: 13px;
   }
-  dt {
+  .pair {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  dt {
     min-width: 0;
   }
   dd {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    max-width: 50%;
     margin: 0;
   }
   kbd {

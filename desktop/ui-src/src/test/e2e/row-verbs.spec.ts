@@ -63,7 +63,7 @@ test("Shift+R asks before restarting the focused workload", async ({ page }) => 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Shift+R");
   await expect(page.getByTestId("action-dialog")).toBeVisible();
-  await expect(page.getByTestId("action-dialog")).toContainText("on kind-dev");
+  await expect(page.getByTestId("action-cluster")).toContainText("kind-dev");
   await page.keyboard.press("Escape");
 });
 

@@ -157,8 +157,8 @@ test("Delete opens the confirm dialog naming the focused or selected rows", asyn
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("j");
   await page.keyboard.press("Delete");
-  await expect(dialog(page)).toHaveAccessibleName("Delete Pod");
-  await expect(dialog(page).getByRole("listitem")).toHaveText(["demo/db-0"]);
+  await expect(dialog(page)).toHaveAccessibleName("Delete pod db-0?");
+  await expect(page.getByTestId("action-namespace")).toHaveText("namespace demo");
   await page.keyboard.press("Escape");
   expect(await fake.calls("cmdRunAction")).toEqual([]);
 
@@ -167,7 +167,7 @@ test("Delete opens the confirm dialog naming the focused or selected rows", asyn
   await page.keyboard.press("j");
   await page.keyboard.press(" ");
   await page.keyboard.press("Delete");
-  await expect(dialog(page)).toHaveAccessibleName("Delete 2 Pods");
+  await expect(dialog(page)).toHaveAccessibleName("Delete 2 pods?");
   await expect(dialog(page).getByRole("listitem")).toHaveText(["demo/db-0", "demo/web-1"]);
 });
 

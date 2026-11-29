@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_RESULTS, completeQuery, parseQuery, pushRecent, rankItems, reasonsByItem, withReasons } from "./palette";
+import { MAX_RESULTS, completeQuery, parseQuery, pushRecent, rankItems, reasonsByItem, withReasons, withSearch } from "./palette";
 import type { PaletteItem } from "./palette";
 
 describe("parseQuery", () => {
@@ -136,5 +136,29 @@ describe("completeQuery", () => {
     expect(completeQuery("> ref", cmd)).toBeNull();
     expect(completeQuery(":namespaces", kind)).toBeNull();
     expect(completeQuery(":namespaces ", kind)).toBeNull();
+  });
+});
+
+describe("withSearch (#617)", () => {
+  const defs = item("kind:crd", "Kind", "Custom Resource Definitions", ["customresourcedefinitions"]);
+  const search = [item("search:pods", "Search", 'Search pods for "coredns"')];
+  const pool = [...ITEMS, defs];
+  const ranked = (q: string) => withSearch(rankItems(pool, q, []), q, search).map((r) => r.item.id);
+
+  it("puts the search first when only scattered letters match", () => {
+    expect(rankItems(pool, "coredns", []).map((r) => r.item.id)).toContain("kind:crd");
+    expect(ranked("coredns")[0]).toBe("search:pods");
+    expect(ranked("coredns")).toContain("kind:crd");
+  });
+
+  it("keeps good matches ahead of it", () => {
+    expect(ranked("deploy")[0]).toBe("kind:deploy");
+    expect(ranked("deploy")).toContain("search:pods");
+  });
+
+  it("is left out when an object matches, or under a prefix", () => {
+    expect(ranked("web")).not.toContain("search:pods");
+    expect(ranked(":coredns")).not.toContain("search:pods");
+    expect(ranked("")).not.toContain("search:pods");
   });
 });

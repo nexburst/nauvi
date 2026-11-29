@@ -110,7 +110,7 @@ test("the palette's bulk delete is refused when one namespace of the selection r
     "aria-disabled",
   );
   await page.keyboard.press("Enter");
-  await expect(dialog(page)).toHaveAccessibleName("Delete 2 Pods");
+  await expect(dialog(page)).toHaveAccessibleName("Delete 2 pods?");
 });
 
 test("the keyboard Delete says why instead of opening the dialog", async ({
@@ -126,7 +126,7 @@ test("the keyboard Delete says why instead of opening the dialog", async ({
   // The focused row (in demo) may be deleted.
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Delete");
-  await expect(dialog(page)).toHaveAccessibleName("Delete Pod");
+  await expect(dialog(page)).toHaveAccessibleName(/^Delete pod .*\?$/);
   await page.keyboard.press("Escape");
 
   // A selection with a kube-system pod may not.
@@ -244,7 +244,7 @@ test("a dialog opened before a switch runs nothing on the new cluster", async ({
   await openKind(page, "Pods");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Delete");
-  await expect(dialog(page)).toHaveAccessibleName("Delete Pod");
+  await expect(dialog(page)).toHaveAccessibleName(/^Delete pod .*\?$/);
   await switchToProd(page);
   await dialog(page)
     .getByRole("button", { name: "Delete", exact: true })

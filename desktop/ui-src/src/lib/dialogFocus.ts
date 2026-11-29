@@ -17,10 +17,17 @@ const FOCUSABLE = [
 /**
  * Where a dialog's keyboard starts: its first field (a type-to-confirm or
  * replicas field), else its confirm button, else its last button (Close).
+ * A destructive confirm (filled red, #617) is never the default: the safe
+ * choice is (docs/ux-standard.md, "Keyboard"), so the keyboard starts on
+ * Cancel and Enter alone deletes nothing.
  */
 export function defaultFocus(dialog: HTMLElement): HTMLElement | null {
+  const safe = dialog.querySelector("button.confirm.danger-fill")
+    ? dialog.querySelector<HTMLElement>(".buttons button:not(.confirm):not(:disabled)")
+    : null;
   return (
     dialog.querySelector<HTMLElement>("input:not(:disabled)") ??
+    safe ??
     dialog.querySelector<HTMLElement>("button.confirm:not(:disabled)") ??
     [...dialog.querySelectorAll<HTMLElement>(".buttons button:not(:disabled)")].at(-1) ??
     null

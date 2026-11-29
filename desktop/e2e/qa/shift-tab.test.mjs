@@ -2,8 +2,9 @@
 // the light theme. WebKitGTK may name Shift+Tab `key: "Unidentified"`,
 // `code: "Tab"`, which the confirm dialogs and the context menu missed. One
 // pod in a temp namespace:
-// - Ctrl+D on it opens "Delete Pod": Tab and Shift+Tab go round Cancel and
-//   Delete, and the focus never goes outside the dialog (a focusin
+// - Ctrl+D on it opens "Delete pod …?" on its Cancel (#617): Tab and
+//   Shift+Tab go round Cancel and Delete, and the focus never goes outside
+//   the dialog (a focusin
 //   listener counts every focus outside it); Escape cancels
 // - on a protected cluster the type-the-name prompt keeps the focus the
 //   same way
@@ -116,16 +117,18 @@ describe("Shift+Tab in WebKitGTK", { timeout: 15 * 60_000 }, () => {
     await ctrl(app, "d");
     const text = await app.waitFor(() => actionDialogText(app), { message: "the delete dialog" });
     console.log(`dialog: ${text}`);
-    await app.waitFor(async () => (await focused(app)) === "action-confirm", { message: "Delete focused" });
+    await app.waitFor(async () => (await focused(app)) === "button:Cancel", { message: "Cancel focused" });
     await watchFocus(app, '[data-testid="action-dialog"]');
 
     // Cancel comes first in the dialog: from it, an untrapped Shift+Tab
     // leaves the dialog.
-    await shiftTab(app);
-    assert.equal(await focused(app), "button:Cancel", "Shift+Tab goes to Cancel");
     await bothThemes(app, "dialog-cancel");
     await shiftTab(app);
     assert.equal(await focused(app), "action-confirm", "Shift+Tab goes round to Delete");
+    await shiftTab(app);
+    assert.equal(await focused(app), "button:Cancel", "Shift+Tab goes back to Cancel");
+    await shiftTab(app);
+    assert.equal(await focused(app), "action-confirm", "and to Delete again");
     for (let i = 0; i < 6; i++) await shiftTab(app);
     for (let i = 0; i < 6; i++) await press(app, Key.TAB);
     const seen = await watched(app);
@@ -145,7 +148,8 @@ describe("Shift+Tab in WebKitGTK", { timeout: 15 * 60_000 }, () => {
     try {
       await podsTable(app);
       await ctrl(app, "d");
-      await app.waitFor(async () => (await focused(app)) === "action-confirm", { message: "Delete focused" });
+      await app.waitFor(async () => (await focused(app)) === "button:Cancel", { message: "Cancel focused" });
+      await press(app, Key.ARROW_RIGHT);
       await press(app, Key.ENTER);
       await app.waitFor(async () => (await focused(app)) === "protected-confirm-input", {
         message: "the context name field focused",
