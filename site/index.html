@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-type="software">
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="solid" data-motion>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>nauvi: a fast Kubernetes IDE in Rust</title>
-<meta name="description" content="nauvi is a Kubernetes IDE written in Rust: a desktop app and a CLI on one core. Live watches of every resource type, CRDs included, logs, terminals, port forwards, YAML with server-side apply, Helm and many clusters at once.">
+<meta name="description" content="nauvi is a Kubernetes IDE written in Rust: a desktop app and a CLI on one core. Live watches of every resource type, CRDs included, logs, terminals, port forwards, server-side apply, Helm and many clusters at once.">
 <meta name="page-type" content="software">
 <meta name="site-kind" content="software">
 <meta name="color-scheme" content="dark">
@@ -20,235 +20,487 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/motion/motion.css">
 <link rel="stylesheet" href="style.css">
-<script>document.documentElement.classList.add("js")</script>
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/line-carries-colour/moment.js">
+<link rel="modulepreload" href="assets/moments/word-highlight/moment.js">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="hero.js"></script>
-<script src="site.js" defer></script>
 </head>
 <body>
-<!-- Deal: software page, brand palette (ink #0b0e14, teal #5cd6c6, brass #d8ab63, from the logo and the app's Night Watch theme), Archivo wide/normal, sharp radius (developer tool), one WebGL scene in the hero (the cluster as a container yard), one dealt moment (the live pods table), one light band (the numbers). -->
-<a class="skip" href="#install">Skip to install</a>
-<header class="top">
-  <div class="wrap top-row">
-    <a class="brand" href="./" aria-label="nauvi home">
+<!-- Deal: software page, Night Watch palette (ink #0b0e14, surface #0f131a, teal #5cd6c6, brass #d8ab63, paper #e9edf2), Archivo wide/normal, sharp radius (developer tool), one WebGL scene in the hero (pausable container yard), two dealt moments (line-carries-colour on Budgets, word-highlight on CLI), causal demo/crashed thread across Workspace -> Watches -> Agents -> CLI. -->
+<header class="nav top">
+  <div class="wrap nav__bar top-row">
+    <a class="skip-link skip" href="#product">Skip to content</a>
+    <a class="brand nav__logo" href="#top" aria-label="nauvi home">
       <svg class="mark" viewBox="0 0 1024 1024" aria-hidden="true"><rect x="48" y="48" width="928" height="928" rx="212" fill="#151a23"/><rect x="136" y="232" width="76" height="560" rx="38" fill="#5cd6c6"/><path d="M368 716 V492 a152 152 0 0 1 304 0 V716" fill="none" stroke="#e3e8f0" stroke-width="124" stroke-linecap="round" stroke-linejoin="round"/><rect x="738" y="730" width="116" height="116" rx="14" transform="rotate(45 796 788)" fill="#d8ab63"/></svg>
       <span>nauvi</span>
     </a>
-    <nav class="nav" aria-label="Site">
-      <a href="#product">Product</a>
-      <a href="#agents">Agents</a>
-      <a href="#cli">CLI</a>
-      <a href="docs/">Docs</a>
-      <a href="https://github.com/nexburst/nauvi">GitHub</a>
+    <nav class="nav__links" aria-label="Main">
+      <a class="nav__link" href="#product">Workspace</a>
+      <a class="nav__link" href="#watch">Watches</a>
+      <a class="nav__link" href="#budgets">Budgets</a>
+      <a class="nav__link" href="#fleet">Clusters</a>
+      <a class="nav__link" href="#agents">Agents</a>
+      <a class="nav__link" href="#cli">CLI</a>
+      <a class="nav__link" href="docs/">Docs</a>
+      <a class="nav__link" href="https://github.com/nexburst/nauvi">GitHub</a>
     </nav>
-    <a class="btn btn-solid btn-small" href="#install">Install</a>
+    <div class="nav__actions">
+      <a class="btn btn--primary btn-solid" href="#install">Install nauvi</a>
+      <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
   </div>
 </header>
 
-<main>
+<main id="top">
 <section class="hero" data-enter aria-labelledby="hero-title">
-  <div class="hero-stage" aria-hidden="true">
-    <img class="hero-still" src="media/yard.jpg" width="893" height="836" alt="">
-    <canvas id="yard"></canvas>
-  </div>
-  <div class="wrap hero-copy">
-    <h1 id="hero-title">The Kubernetes IDE that keeps up with your&nbsp;clusters.</h1>
-    <p class="hero-lede">A desktop app and a CLI on one Rust core, for managed and self-hosted clusters alike. Every resource type, CRDs included, kept current by Kubernetes watches. Logs, shells, port forwards, server-side apply, and your own coding agent pointed at the cluster on screen.</p>
-    <div class="hero-actions">
-      <a class="btn btn-solid" href="#install">Install nauvi</a>
-      <a class="btn btn-line" href="docs/">Read the docs</a>
-    </div>
-    <p class="hero-fact">Open source, MIT. About 234&nbsp;MB idle for the whole app, measured in CI.</p>
-  </div>
-</section>
-
-<section id="product" class="product" aria-labelledby="product-title">
-  <div class="wrap product-grid">
-    <div class="product-head">
-      <h2 id="product-title">One window for the cluster you are paged about.</h2>
-      <p>What is wrong first: problem pods, failed scheduling, back-offs. Then the tables, the logs and a shell, without leaving the app or retyping a pod name.</p>
-      <div class="views" role="tablist" aria-label="App views">
-        <button type="button" role="tab" id="v-overview" aria-controls="view-panel" aria-selected="true" data-alt="The Overview of a kind cluster: one pod needs a look, problem pods, warning events and pods per namespace.">Overview</button>
-        <button type="button" role="tab" id="v-pods" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-alt="The Pods table of the demo namespace with a square per container and the crash-looping pod marked red.">Pods</button>
-        <button type="button" role="tab" id="v-logs" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-alt="A pod's logs streaming in a dock tab under the table, with search highlighting.">Logs</button>
-        <button type="button" role="tab" id="v-env" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-alt="A pod's detail panel with its environment: literal values, ConfigMap values with their source, Secret values hidden.">Pod detail</button>
-        <button type="button" role="tab" id="v-term" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-alt="A shell in a pod's container, open in a dock tab.">Terminal</button>
+  <canvas id="yard" class="layer hero-canvas" data-scene="yard" aria-hidden="true"></canvas>
+  <div class="wrap hero-wrap">
+    <div class="hero-text">
+      <h1 id="hero-title">The Rust Kubernetes IDE for live&nbsp;clusters.</h1>
+      <p class="hero-lede">A desktop app and a CLI on one Rust core, for managed and self-hosted clusters alike. Live Kubernetes watches for every resource and CRD, streaming logs, shells, port forwards, and your coding agent on screen.</p>
+      <div class="hero-actions btn-row">
+        <a class="btn btn--primary btn-solid" href="#install">Install nauvi<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+        <a class="btn btn--secondary btn-line" href="docs/">Read the docs</a>
+      </div>
+      <div class="hero-foot">
+        <p class="hero-fact">Open source, MIT. About 234&nbsp;MB idle for the whole app, measured in CI.</p>
+        <button type="button" class="loop-pause hero-pause" id="yard-pause" aria-pressed="false" aria-label="Pause container yard scene" title="Pause container yard scene">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.25" y="3.25" width="2.75" height="9.5" rx="0.9"/><rect x="9" y="3.25" width="2.75" height="9.5" rx="0.9"/></svg>
+        </button>
       </div>
     </div>
-    <div class="app-frame" id="view-panel" role="tabpanel" aria-labelledby="v-overview">
-      <img src="img/overview-dark.png" width="1280" height="800" alt="The Overview of a kind cluster: one pod needs a look, problem pods, warning events and pods per namespace." fetchpriority="low">
+  </div>
+</section>
+
+<section id="product" class="product" style="--h: 1" aria-labelledby="product-title">
+  <div class="wrap product-wrap">
+    <div class="split-grid product-head">
+      <div class="col-left">
+        <h2 id="product-title">One Kubernetes workspace for triage.</h2>
+      </div>
+      <div class="col-right product-controls">
+        <p class="section-lede">Problem pods like <code>demo/crashed</code> surface first. Jump straight into tables, streaming logs, and a container shell without retyping a pod name.</p>
+        <div class="views tabs m-tabs" role="tablist" aria-label="App views">
+          <button type="button" role="tab" class="tab" id="v-overview" aria-controls="view-panel" aria-selected="true" data-label="Overview · 1 pod needs a look" data-hud-state="CrashLoopBackOff" data-hud-cls="hud-bad" data-hud-detail="demo/crashed · 4 restarts · back-off restarting failed container" data-alt="The Overview of a kind cluster: one pod needs a look, problem pods, warning events and pods per namespace.">Overview</button>
+          <button type="button" role="tab" class="tab" id="v-pods" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-label="Pods · demo namespace" data-hud-state="0/1 Ready" data-hud-cls="hud-bad" data-hud-detail="demo/crashed · exit code 1 · open logs or describe in one click" data-alt="The Pods table of the demo namespace with a square per container and the crash-looping pod marked red.">Pods</button>
+          <button type="button" role="tab" class="tab" id="v-logs" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-label="Logs · streaming dock" data-hud-state="Streaming" data-hud-cls="hud-ok" data-hud-detail="pod/crashed (previous) · FATAL: missing DB_URL env var" data-alt="A pod's logs streaming in a dock tab under the table, with search highlighting.">Logs</button>
+          <button type="button" role="tab" class="tab" id="v-env" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-label="Pod detail · env &amp; secrets" data-hud-state="Secret ref" data-hud-cls="hud-warn" data-hud-detail="pod/crashed · ConfigMap values inline · Secret keys masked" data-alt="A pod's detail panel with its environment: literal values, ConfigMap values with their source, Secret values hidden.">Pod detail</button>
+          <button type="button" role="tab" class="tab" id="v-term" aria-controls="view-panel" aria-selected="false" tabindex="-1" data-label="Terminal · container shell" data-hud-state="Exec attached" data-hud-cls="hud-ok" data-hud-detail="sh-5.2$ env | grep DB_ · live PTY inside container app" data-alt="A shell in a pod's container, open in a dock tab.">Terminal</button>
+        </div>
+      </div>
+    </div>
+    <div class="app-frame ui ui-panel frame" data-visual id="view-panel" role="tabpanel" aria-labelledby="v-overview">
+      <div class="app-chrome" aria-hidden="true">
+        <span class="chrome-ctx"><span class="live-dot live-dot--calm"></span>kind-nauvi-test</span>
+        <span class="chrome-view" data-view-label>Overview · 1 pod needs a look</span>
+      </div>
+      <div class="app-stage">
+        <img class="app-prev" src="img/overview-dark.png" width="1280" height="800" alt="" aria-hidden="true" loading="lazy" decoding="async">
+        <img class="app-curr" src="img/overview-dark.png" width="1280" height="800" alt="The Overview of a kind cluster: one pod needs a look, problem pods, warning events and pods per namespace." loading="lazy" decoding="async">
+      </div>
+      <div class="app-hud" aria-hidden="true">
+        <span class="hud-pill hud-bad" data-hud-pill>CrashLoopBackOff</span>
+        <span class="hud-detail" data-hud-detail>demo/crashed · 4 restarts · back-off restarting failed container</span>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="watch" aria-labelledby="watch-title">
-  <div class="wrap watch-grid">
-    <div class="watch-copy">
-      <h2 id="watch-title">Watches, not polling.</h2>
-      <p>nauvi finds every kind through API discovery and opens a Kubernetes watch for what is on screen. A restart shows up the moment the API server sends the event.</p>
-      <ul class="facts">
-        <li><strong>CRDs are first-class.</strong> <code>certificates.cert-manager.io</code> gets the same live table as Pods.</li>
-        <li><strong>Thousands of rows stay smooth.</strong> A 5,016-row table grows the app process by about 10&nbsp;MB.</li>
-        <li><strong>RBAC decides the buttons.</strong> An action you may not run is greyed out with the reason, before you click.</li>
-      </ul>
+<section id="watch" class="watch" style="--h: 1" aria-labelledby="watch-title">
+  <div class="wrap watch-wrap">
+    <div class="split-grid watch-head">
+      <div class="col-left">
+        <h2 id="watch-title">Live Kubernetes watches.</h2>
+      </div>
+      <div class="col-right watch-meta">
+        <p class="section-lede">nauvi discovers every resource through the API server and opens a live watch for what is on screen. When <code>demo/crashed</code> restarts, the event arrives directly in the table.</p>
+        <ul class="watch-pills" aria-label="Watch capabilities">
+          <li><strong>CRDs first-class</strong><span>cert-manager, Argo, Flux</span></li>
+          <li><strong>5,016 rows</strong><span>+10 MB process growth</span></li>
+          <li><strong>RBAC-aware</strong><span>disallowed actions disabled</span></li>
+        </ul>
+      </div>
     </div>
-    <div class="table-card" aria-label="A live pods table, updated by watch events">
+
+    <div class="watch-console ui ui-panel frame" data-visual aria-label="Live Kubernetes pods watch console">
       <div class="tc-head">
-        <span class="tc-title">Pods <span class="tc-ns">demo</span></span>
-        <span class="tc-live"><span class="tc-dot" aria-hidden="true"></span>Watching</span>
-        <button type="button" class="tc-pause" aria-pressed="false">Pause</button>
+        <span class="tc-title">Pods <span class="tc-ns">demo · kind-nauvi-test</span></span>
+        <svg class="watch-bus" viewBox="0 0 460 30" width="460" height="30" aria-hidden="true">
+          <defs>
+            <linearGradient id="wb-grad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#5cd6c6" stop-opacity="0"/>
+              <stop offset="70%" stop-color="#5cd6c6" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="#e3e8f0" stop-opacity="1"/>
+            </linearGradient>
+          </defs>
+          <rect x="1" y="4" width="118" height="22" rx="4" fill="#151a23" stroke="#334055"/>
+          <text x="12" y="19" fill="#9aa5b6" font-family="ui-monospace, Menlo, monospace" font-size="11">kube-apiserver</text>
+          <line x1="119" y1="15" x2="342" y2="15" stroke="#242c39" stroke-width="1.5"/>
+          <line class="wb-packet" x1="122" y1="15" x2="176" y2="15" stroke="url(#wb-grad)" stroke-width="2.6" stroke-linecap="round"/>
+          <rect class="wb-store" x="342" y="4" width="117" height="22" rx="4" fill="#151a23" stroke="#5cd6c6" stroke-opacity="0.45"/>
+          <text x="358" y="19" fill="#5cd6c6" font-family="ui-monospace, Menlo, monospace" font-size="11">nauvi store</text>
+        </svg>
+        <div class="tc-head-right">
+          <span class="tc-live"><span class="live-dot" aria-hidden="true"></span>Watching</span>
+          <button type="button" class="loop-pause tc-pause" aria-pressed="false" aria-label="Pause watch stream" title="Pause watch stream">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.25" y="3.25" width="2.75" height="9.5" rx="0.9"/><rect x="9" y="3.25" width="2.75" height="9.5" rx="0.9"/></svg>
+          </button>
+        </div>
       </div>
       <table class="tc">
-        <thead><tr><th scope="col">Name</th><th scope="col">Ready</th><th scope="col">Status</th><th scope="col" class="num">Restarts</th><th scope="col" class="num">Age</th></tr></thead>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Containers</th>
+            <th scope="col">Status</th>
+            <th scope="col">Node</th>
+            <th scope="col" class="num">Restarts</th>
+            <th scope="col" class="num">Age</th>
+          </tr>
+        </thead>
         <tbody>
-          <tr data-row="crashed"><td><span class="nm">crashed</span></td><td>0/1</td><td><span class="st st-bad">CrashLoopBackOff</span></td><td class="num" data-restarts>4</td><td class="num">12m</td></tr>
-          <tr><td><span class="nm">logger-6c9f7b5d4-q2xkp</span></td><td>1/1</td><td><span class="st st-ok">Running</span></td><td class="num">0</td><td class="num">12m</td></tr>
-          <tr data-row="web"><td><span class="nm">web-7d4b9c8f6-8rlzn</span></td><td>1/1</td><td><span class="st st-ok">Running</span></td><td class="num">0</td><td class="num">12m</td></tr>
-          <tr><td><span class="nm">multi-5f8d6c7b9-vwm4t</span></td><td>2/2</td><td><span class="st st-ok">Running</span></td><td class="num">0</td><td class="num">12m</td></tr>
-          <tr data-row="hungry"><td><span class="nm">hungry</span></td><td>0/1</td><td><span class="st st-wait">Pending</span></td><td class="num">0</td><td class="num">12m</td></tr>
+          <tr data-row="crashed" data-step="0" tabindex="0"><td><span class="nm">crashed</span></td><td><span class="csq csq-bad" aria-label="0 of 1 ready"><i></i><span>0/1</span></span></td><td><span class="st st-bad">CrashLoopBackOff</span></td><td class="tc-node">worker-3</td><td class="num" data-restarts>4</td><td class="num">12m</td></tr>
+          <tr data-row="logger" data-step="4" tabindex="0"><td><span class="nm">logger-6c9f7b5d4-q2xkp</span></td><td><span class="csq csq-ok" aria-label="1 of 1 ready"><i></i><span>1/1</span></span></td><td><span class="st st-ok">Running</span></td><td class="tc-node">worker-1</td><td class="num">0</td><td class="num">4h</td></tr>
+          <tr data-row="web" data-step="4" tabindex="0"><td><span class="nm">web-7d4b9c8f6-8rlzn</span></td><td><span class="csq csq-ok" aria-label="1 of 1 ready"><i></i><span>1/1</span></span></td><td><span class="st st-ok">Running</span></td><td class="tc-node">worker-4</td><td class="num">0</td><td class="num">2d</td></tr>
+          <tr data-row="multi" data-step="4" tabindex="0"><td><span class="nm">multi-5f8d6c7b9-vwm4t</span></td><td><span class="csq csq-ok" aria-label="2 of 2 ready"><i></i><i></i><span>2/2</span></span></td><td><span class="st st-ok">Running</span></td><td class="tc-node">worker-1</td><td class="num">0</td><td class="num">18h</td></tr>
+          <tr data-row="api" data-step="4" tabindex="0"><td><span class="nm">api-5c8b4f7c9-x4j2k</span></td><td><span class="csq csq-ok" aria-label="1 of 1 ready"><i></i><span>1/1</span></span></td><td><span class="st st-ok">Running</span></td><td class="tc-node">worker-2</td><td class="num">0</td><td class="num">9h</td></tr>
+          <tr data-row="hungry" data-step="3" tabindex="0"><td><span class="nm">hungry</span></td><td><span class="csq csq-wait" aria-label="0 of 1 ready"><i></i><span>0/1</span></span></td><td><span class="st st-wait">Pending</span></td><td class="tc-node">unscheduled</td><td class="num">0</td><td class="num">3m</td></tr>
         </tbody>
       </table>
-      <p class="tc-event" aria-live="off"><span class="tc-kind">MODIFIED</span> <span data-event>pod/crashed: Back-off restarting failed container app</span></p>
-    </div>
-  </div>
-</section>
-
-<section class="numbers" aria-labelledby="numbers-title">
-  <div class="wrap">
-    <div class="numbers-head">
-      <h2 id="numbers-title">Budgets that fail the build.</h2>
-      <p>Measured on Linux in CI, on release builds. A change that breaks a budget does not merge. <a href="docs/latest/explanations/memory.html">How these are measured</a></p>
-    </div>
-    <dl class="figures">
-      <div><dt>&le;&nbsp;5&nbsp;MB</dt><dd>backend memory per extra connected, idle cluster</dd></div>
-      <div><dt>&le;&nbsp;1.5&nbsp;s</dt><dd>until the cluster tree shows with 50 contexts, 49 of them unreachable</dd></div>
-      <div><dt>16&nbsp;ms</dt><dd>median to open a connection through a port forward on kind</dd></div>
-      <div><dt>8.8&nbsp;MB</dt><dd>the Windows installer; the Linux <code>.deb</code> is 15.6&nbsp;MB</dd></div>
-    </dl>
-  </div>
-</section>
-
-<section class="fleet" aria-labelledby="fleet-title">
-  <img class="fleet-photo" src="media/terminal.jpg" width="2400" height="1350" alt="A container terminal at night seen from above, rows of stacked containers under floodlights." loading="lazy" decoding="async">
-  <div class="wrap fleet-copy">
-    <h2 id="fleet-title">EKS in prod, k3s at the edge, kind on your laptop. One tree.</h2>
-    <p>Anything your kubeconfig reaches. Cloud clusters log in through their own commands (<code>aws eks get-token</code>, <code>gke-gcloud-auth-plugin</code>, <code>kubelogin</code>), run only after you approve them. Mark prod read-only and the backend refuses writes; mark staging protected and it asks first.</p>
-    <ul class="flavours" aria-label="Cluster types">
-      <li><img src="icons/aws-eks.svg" width="40" height="40" alt="">EKS</li>
-      <li><img src="icons/google-cloud.svg" width="40" height="32" alt="">GKE</li>
-      <li><img src="icons/azure.svg" width="40" height="38" alt="">AKS</li>
-      <li><img src="icons/kubernetes.svg" width="40" height="39" alt="">kubeadm</li>
-      <li><img src="icons/k3s.svg" width="40" height="33" alt="" class="ic-mono">k3s</li>
-      <li><span class="fl-txt" aria-hidden="true">kind</span>kind, minikube</li>
-    </ul>
-    <div class="ctx" role="group" aria-label="The cluster tree with three contexts">
-      <p class="ctx-head">Clusters</p>
-      <ul>
-        <li><span class="ctx-sw" style="--c:#f0646c" aria-hidden="true"></span><span class="ctx-name">eks-prod-eu-west</span><span class="ctx-mode ctx-ro">Read-only</span></li>
-        <li><span class="ctx-sw" style="--c:#d8ab63" aria-hidden="true"></span><span class="ctx-name">gke-staging</span><span class="ctx-mode">Protected</span></li>
-        <li class="ctx-on"><span class="ctx-sw" style="--c:#5cd6c6" aria-hidden="true"></span><span class="ctx-name">kind-nauvi-test</span><span class="ctx-state">Connected</span></li>
-        <li><span class="ctx-sw" style="--c:#7d8a99" aria-hidden="true"></span><span class="ctx-name">k3s-edge</span><span class="ctx-state">Idle, disconnected</span></li>
-      </ul>
-      <p class="ctx-ask"><strong>Scale deploy/web in gke-staging?</strong> gke-staging is protected: nauvi asks before every write.</p>
-    </div>
-  </div>
-</section>
-
-<section id="agents" class="agents" aria-labelledby="agents-title">
-  <div class="wrap agents-grid">
-    <div class="agents-copy">
-      <h2 id="agents-title">Your coding agent, pointed at the pod that is failing.</h2>
-      <p>Ask AI opens the agent you already use in a dock terminal, with <code>kubectl</code> and <code>nauvi</code> set to that pod's cluster and namespace. nauvi has no model of its own and stores no API key; your agent's approval prompts decide what runs.</p>
-      <ul class="facts">
-        <li><strong>A skill, not a guess.</strong> The <code>nauvi</code> skill teaches the agent to start with <code>nauvi problems</code>, read the describe and the logs, and ask before it changes anything.</li>
-        <li><strong>Read-only stays read-only.</strong> A read-only context refuses Ask AI; a protected one asks for its name first.</li>
-        <li><strong>MCP for everything else.</strong> <code>nauvi mcp</code> gives any MCP client 8 read tools; scale, restart, delete and apply only with <code>--allow-writes</code>.</li>
+      <ul class="tc-feed" data-watch-feed aria-live="off">
+        <li class="tc-event is-latest"><span class="tc-kind is-bad">MODIFIED</span><span class="tc-msg">pod/crashed: Back-off restarting failed container app (exit code 1)</span><span class="tc-age">0s</span></li>
+        <li class="tc-event"><span class="tc-kind">WARNING</span><span class="tc-msg">pod/hungry: 0/2 nodes available: 1 Insufficient cpu on worker-2</span><span class="tc-age">3s</span></li>
+        <li class="tc-event"><span class="tc-kind is-ok">MODIFIED</span><span class="tc-msg">pod/web-7d4b9c8f6-8rlzn: Readiness probe succeeded on worker-4</span><span class="tc-age">6s</span></li>
       </ul>
     </div>
-    <div class="ask" role="group" aria-label="The Ask AI dialog and the agent's first commands">
-      <div class="ask-dialog">
-        <p class="ask-title">Ask AI about <span class="ask-obj">demo/crashed</span> <span class="ask-ctx">kind-nauvi-test</span></p>
-        <div class="ask-agents" role="radiogroup" aria-label="Agent">
-          <span role="radio" aria-checked="true" class="on"><img src="icons/claude-code.svg" width="40" height="25" alt="">Claude Code</span>
-          <span role="radio" aria-checked="false"><img src="icons/openai.svg" width="39" height="40" alt="" class="ic-ink">Codex</span>
-          <span role="radio" aria-checked="false"><img src="icons/gemini.svg" width="40" height="40" alt="">Gemini CLI</span>
+  </div>
+</section>
+
+<section id="budgets" class="numbers" style="--h: 1" data-moment="line-carries-colour" data-moment-opts='{"from": "surface", "start": 0.35}' aria-labelledby="numbers-title">
+  <div class="wrap numbers-wrap">
+    <div class="split-grid numbers-head">
+      <div class="col-left">
+        <h2 id="numbers-title">5&nbsp;MB per idle Kubernetes cluster.</h2>
+      </div>
+      <div class="col-right">
+        <p class="section-lede">The 5&nbsp;MB backend budget gates every PR in CI; startup and whole-app ceilings run nightly on Linux release builds. <a href="docs/latest/explanations/memory.html">How budgets are measured</a></p>
+      </div>
+    </div>
+
+    <div class="budget-hero ui ui-panel frame" data-visual role="group" aria-label="Idle cluster RSS scaling against the 5 MB per cluster CI ceiling">
+      <div class="bh-left">
+        <span class="budget-pass">INTEGRATION.YML · PR GATE</span>
+        <div class="bh-stat-row">
+          <span class="bh-num">3.4&nbsp;MB</span>
+          <span class="bh-cap">of 5.0&nbsp;MB / cluster cap</span>
         </div>
-        <p class="ask-prompt">Pod demo/crashed in namespace demo on kind-nauvi-test is in CrashLoopBackOff. Find out why and tell me the fix. Ask before you change anything.</p>
+        <p class="bh-desc"><code>cluster_budget_per_idle_cluster</code> connects 1 then 6 contexts and takes the median of 3 runs: <code>(RSS6 − RSS1) / 5</code>, leaving 32% headroom below the PR-failing cap.</p>
       </div>
-      <div class="ask-term" aria-label="Commands the agent runs first">
-<pre><code><span class="p">$</span> nauvi problems -n demo
-<span class="p">$</span> nauvi describe pod/crashed -n demo
-<span class="p">$</span> nauvi logs crashed -n demo --previous</code></pre>
+      <div class="bh-chart">
+        <svg class="ci-chart" viewBox="0 0 560 198" width="560" height="198" role="img" aria-label="Measured backend RSS delta between 1 cluster baseline (0 MB added) and 6 idle clusters (+17.0 MB median of 3 CI runs), compared against the +25.0 MB PR merge ceiling for 5 added clusters">
+          <line x1="50" y1="27" x2="544" y2="27" stroke="#c8d3e0" stroke-width="1"/>
+          <line x1="50" y1="52" x2="544" y2="52" stroke="#dce4ee" stroke-width="1"/>
+          <line x1="50" y1="77" x2="544" y2="77" stroke="#dce4ee" stroke-width="1"/>
+          <line x1="50" y1="102" x2="544" y2="102" stroke="#dce4ee" stroke-width="1"/>
+          <line x1="50" y1="127" x2="544" y2="127" stroke="#dce4ee" stroke-width="1"/>
+          <line x1="50" y1="152" x2="544" y2="152" stroke="#9fb0c4" stroke-width="1.3"/>
+          <g fill="#3b4655" font-family="ui-monospace, Menlo, monospace" font-size="10.5" text-anchor="end">
+            <text x="42" y="31">25 MB</text>
+            <text x="42" y="56">20 MB</text>
+            <text x="42" y="81">15 MB</text>
+            <text x="42" y="106">10 MB</text>
+            <text x="42" y="131">5 MB</text>
+            <text x="42" y="156">0 MB</text>
+          </g>
+          <polygon points="102,152 342,27 342,67 102,152" fill="#0b5d55" opacity="0.09"/>
+          <line x1="102" y1="152" x2="342" y2="27" stroke="#0f131a" stroke-width="1.6" stroke-dasharray="5 4"/>
+          <line x1="102" y1="152" x2="342" y2="67" stroke="#0b5d55" stroke-width="2" stroke-dasharray="3 3"/>
+          <rect x="306" y="67" width="72" height="85" rx="4" fill="#0b5d55"/>
+          <rect x="442" y="27" width="72" height="125" rx="4" fill="none" stroke="#0f131a" stroke-width="1.6" stroke-dasharray="5 4"/>
+          <circle cx="102" cy="152" r="4.5" fill="#0f131a" stroke="#f6f8fb" stroke-width="2"/>
+          <circle cx="342" cy="67" r="5" fill="#0b5d55" stroke="#f6f8fb" stroke-width="2"/>
+          <text x="92" y="138" text-anchor="end" fill="#3b4655" font-family="ui-monospace, Menlo, monospace" font-size="10.5">0 MB</text>
+          <text x="342" y="55" text-anchor="middle" fill="#0b5d55" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">+17.0 MB</text>
+          <text x="478" y="18" text-anchor="middle" fill="#0f131a" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">+25.0 MB cap</text>
+          <text x="236" y="62" text-anchor="end" fill="#0b5d55" font-family="ui-monospace, Menlo, monospace" font-size="10.5">32% headroom</text>
+          <g fill="#3b4655" font-family="ui-monospace, Menlo, monospace" font-size="11" text-anchor="middle">
+            <text x="102" y="172">1 ctx (RSS1)</text>
+            <text x="342" y="172" fill="#0f131a" font-weight="700">6 ctx (RSS6)</text>
+            <text x="478" y="172">PR cap (5×5 MB)</text>
+          </g>
+          <text x="50" y="192" fill="#3b4655" font-family="ui-monospace, Menlo, monospace" font-size="10.5">Measured endpoints only · dashed line shows linear 3.4 MB/cluster median slope</text>
+        </svg>
       </div>
-      <div class="mcp-row">
-        <span class="mcp-lbl">nauvi mcp works with</span>
-        <span class="mcp-icons">
-          <img src="icons/claude-code.svg" width="40" height="25" alt="Claude Code">
-          <img src="icons/openai.svg" width="39" height="40" alt="Codex" class="ic-ink">
-          <img src="icons/cursor.svg" width="35" height="40" alt="Cursor" class="ic-ink">
-          <img src="icons/visual-studio-code.svg" width="40" height="40" alt="VS Code">
-          <img src="icons/gemini.svg" width="40" height="40" alt="Gemini CLI">
-          <img src="icons/windsurf.svg" width="40" height="24" alt="Windsurf" class="ic-ink">
-        </span>
+    </div>
+
+    <div class="budget-rail ui ui-panel">
+      <div class="br-item">
+        <div class="br-top"><span class="br-val">0.92&nbsp;s</span><span class="br-cap">≤ 1.5 s nightly cap</span></div>
+        <p class="br-desc">Cluster tree startup with 50 contexts, 49 unreachable.</p>
+        <svg class="br-bar" viewBox="0 0 260 8" width="260" height="8" aria-hidden="true"><rect width="260" height="8" rx="4" fill="#c5d0dc"/><rect width="160" height="8" rx="4" fill="#0b5d55"/></svg>
+      </div>
+      <div class="br-item">
+        <div class="br-top"><span class="br-val">16&nbsp;ms</span><span class="br-cap">≤ 50 ms cap</span></div>
+        <p class="br-desc">Median latency to open a port-forward connection on kind.</p>
+        <svg class="br-bar" viewBox="0 0 260 8" width="260" height="8" aria-hidden="true"><rect width="260" height="8" rx="4" fill="#c5d0dc"/><rect width="84" height="8" rx="4" fill="#0b5d55"/></svg>
+      </div>
+      <div class="br-item">
+        <div class="br-top"><span class="br-val">8.8&nbsp;MB</span><span class="br-cap">15.6 MB .deb</span></div>
+        <p class="br-desc">Windows MSI installer; Linux <code>.deb</code> package is 15.6&nbsp;MB.</p>
+        <svg class="br-bar" viewBox="0 0 260 8" width="260" height="8" aria-hidden="true"><rect width="260" height="8" rx="4" fill="#c5d0dc"/><rect width="114" height="8" rx="4" fill="#0b5d55"/></svg>
       </div>
     </div>
   </div>
 </section>
 
-<section id="cli" class="cli" aria-labelledby="cli-title">
-  <div class="wrap cli-grid">
-    <div class="cli-copy">
-      <h2 id="cli-title">The same core in your shell.</h2>
-      <p>The <code>nauvi</code> CLI is built on the app's Rust core, with output made for scripts and for agents. It reads the same kubeconfig, runs the same login commands and keeps the same RBAC checks as the app.</p>
-      <a class="btn btn-line" href="docs/latest/reference/cli/index.html">CLI reference</a>
+<section id="fleet" class="fleet" style="--h: 1" aria-labelledby="fleet-title">
+  <picture class="layer fleet-pic" aria-hidden="true">
+    <source media="(max-width: 760px)" srcset="media/terminal-phone.jpg">
+    <img class="fleet-photo" src="media/terminal-1600.jpg" width="1600" height="900" alt="" loading="lazy" decoding="async">
+  </picture>
+  <div class="wrap split-grid fleet-copy">
+    <div class="col-left fleet-text">
+      <h2 id="fleet-title">Every Kubernetes cluster in one tree.</h2>
+      <p class="section-lede">EKS in prod, k3s at the edge, kind on your laptop. Cloud auth plugins run only after approval. Mark prod read-only to block writes, or mark staging protected to confirm first.</p>
+      <div class="flavours" role="tablist" aria-label="Select a cluster type to inspect its auth and guard policy">
+        <button type="button" role="tab" class="fl-btn" aria-selected="false" tabindex="-1" data-ctx-pick="eks"><img src="icons/aws-eks.svg" width="24" height="24" alt="" loading="lazy" decoding="async"><span>EKS</span></button>
+        <button type="button" role="tab" class="fl-btn is-lit" aria-selected="true" tabindex="0" data-ctx-pick="gke"><img src="icons/google-cloud.svg" width="24" height="20" alt="" loading="lazy" decoding="async"><span>GKE</span></button>
+        <button type="button" role="tab" class="fl-btn" aria-selected="false" tabindex="-1" data-ctx-pick="aks"><img src="icons/azure.svg" width="24" height="23" alt="" loading="lazy" decoding="async"><span>AKS</span></button>
+        <button type="button" role="tab" class="fl-btn" aria-selected="false" tabindex="-1" data-ctx-pick="kubeadm"><img src="icons/kubernetes.svg" width="24" height="24" alt="" loading="lazy" decoding="async"><span>kubeadm</span></button>
+        <button type="button" role="tab" class="fl-btn" aria-selected="false" tabindex="-1" data-ctx-pick="k3s"><img src="icons/k3s.svg" width="24" height="20" alt="" class="ic-mono" loading="lazy" decoding="async"><span>k3s</span></button>
+        <button type="button" role="tab" class="fl-btn" aria-selected="false" tabindex="-1" data-ctx-pick="kind"><img src="icons/kubernetes.svg" width="24" height="24" alt="" loading="lazy" decoding="async"><span>kind</span></button>
+      </div>
     </div>
-    <div class="shell" role="group" aria-label="nauvi CLI commands">
-<pre><code><span class="c"># only what is wrong, and why</span>
-<span class="p">$</span> nauvi problems -n shop
-
-<span class="c"># merge the logs of every pod of a Deployment</span>
-<span class="p">$</span> nauvi logs deploy/web -f
-
-<span class="c"># any kind, CRDs included, like kubectl get</span>
-<span class="p">$</span> nauvi get certificates.cert-manager.io -A
-
-<span class="c"># stream live changes until Ctrl-C</span>
-<span class="p">$</span> nauvi watch pods -n demo
-
-<span class="c"># register the MCP server with Claude Code</span>
-<span class="p">$</span> claude mcp add nauvi -- nauvi mcp</code></pre>
+    <div class="col-right">
+      <div class="ctx ui ui-panel frame" data-visual role="group" aria-label="Interactive cluster tree with safety policies">
+        <div class="ctx-bar">
+          <p class="ctx-head">Clusters · click any context</p>
+          <span class="ctx-count">6 providers</span>
+        </div>
+        <ul class="ctx-list">
+          <li><button type="button" class="ctx-row" data-ctx="eks" aria-pressed="false"><span class="ctx-sw" style="--c:#f0646c" aria-hidden="true"></span><span class="ctx-name">eks-prod-eu-west</span><span class="ctx-mode ctx-ro">Read-only</span></button></li>
+          <li><button type="button" class="ctx-row ctx-on" data-ctx="gke" aria-pressed="true"><span class="ctx-sw" style="--c:#d8ab63" aria-hidden="true"></span><span class="ctx-name">gke-staging</span><span class="ctx-mode">Protected</span></button></li>
+          <li><button type="button" class="ctx-row" data-ctx="aks" aria-pressed="false"><span class="ctx-sw" style="--c:#5cd6c6" aria-hidden="true"></span><span class="ctx-name">aks-payments-us</span><span class="ctx-mode">Approved exec</span></button></li>
+          <li><button type="button" class="ctx-row" data-ctx="kubeadm" aria-pressed="false"><span class="ctx-sw" style="--c:#5cd6c6" aria-hidden="true"></span><span class="ctx-name">baremetal-dc1</span><span class="ctx-state">Client cert</span></button></li>
+          <li><button type="button" class="ctx-row" data-ctx="kind" aria-pressed="false"><span class="ctx-sw" style="--c:#5cd6c6" aria-hidden="true"></span><span class="ctx-name">kind-nauvi-test</span><span class="ctx-state"><span class="live-dot live-dot--sm live-dot--calm" aria-hidden="true"></span>Connected</span></button></li>
+          <li><button type="button" class="ctx-row" data-ctx="k3s" aria-pressed="false"><span class="ctx-sw" style="--c:#7d8a99" aria-hidden="true"></span><span class="ctx-name">k3s-edge</span><span class="ctx-state">Idle, disconnected</span></button></li>
+        </ul>
+        <div class="ctx-ask" data-ctx-card>
+          <span class="ctx-badge ctx-badge--warn" data-ctx-badge>Confirmation required</span>
+          <strong data-ctx-title>Scale deploy/web in gke-staging?</strong>
+          <span data-ctx-body>gke-staging is protected: nauvi asks for the cluster name before every write. Auth runs gke-gcloud-auth-plugin only after approval.</span>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<section id="install" class="install" aria-labelledby="install-title">
-  <div class="wrap install-grid">
-    <div class="install-copy">
-      <h2 id="install-title">Install in one line.</h2>
-      <p>The desktop app and the CLI install separately. Every release is checked against its <code>SHA256SUMS</code> before anything is written. <a href="docs/latest/how-to/install.html">All install options</a></p>
+<section id="agents" class="agents" style="--h: 1" aria-labelledby="agents-title">
+  <div class="wrap agents-wrap">
+    <div class="split-grid agents-head">
+      <div class="col-left">
+        <h2 id="agents-title">Your coding agent inside nauvi.</h2>
+      </div>
+      <div class="col-right agents-head-right">
+        <p class="section-lede">Ask AI opens your own agent in a dock terminal scoped to <code>demo/crashed</code>'s cluster and namespace. No built-in model, no stored API keys, and read-only rules enforced by the backend.</p>
+        <div class="ask-agents tabs m-tabs" role="tablist" aria-label="Choose coding agent">
+          <button type="button" role="tab" class="tab" id="ag-claude" aria-selected="true" data-agent="claude"><img src="icons/claude-code.svg" width="18" height="18" alt="" loading="lazy" decoding="async">Claude Code</button>
+          <button type="button" role="tab" class="tab" id="ag-codex" aria-selected="false" tabindex="-1" data-agent="codex"><img src="icons/openai.svg" width="18" height="18" alt="" class="ic-ink" loading="lazy" decoding="async">Codex</button>
+          <button type="button" role="tab" class="tab" id="ag-gemini" aria-selected="false" tabindex="-1" data-agent="gemini"><img src="icons/gemini.svg" width="18" height="18" alt="" loading="lazy" decoding="async">Gemini CLI</button>
+        </div>
+      </div>
     </div>
-    <div class="install-box">
+
+    <div class="ask-dock ui ui-panel frame" data-visual role="group" aria-label="Ask AI dock window diagnosing demo/crashed">
+      <aside class="ask-side">
+        <div class="ask-side-block">
+          <span class="as-label">Active target</span>
+          <strong class="as-val as-teal">pod/crashed · demo</strong>
+          <span class="as-sub">kind-nauvi-test · CrashLoopBackOff</span>
+        </div>
+        <div class="ask-side-block">
+          <span class="as-label">Guardrails</span>
+          <ul class="as-rules">
+            <li>Dedicated <code>nauvi</code> skill (read-first)</li>
+            <li>Read-only contexts refuse Ask AI</li>
+            <li>Protected contexts confirm by name</li>
+          </ul>
+        </div>
+        <div class="ask-side-block">
+          <span class="as-label">nauvi mcp (8 read tools)</span>
+          <div class="mcp-icons" aria-label="Supported MCP clients">
+            <img src="icons/claude-code.svg" width="22" height="22" alt="Claude Code" loading="lazy" decoding="async">
+            <img src="icons/openai.svg" width="22" height="22" alt="Codex" class="ic-ink" loading="lazy" decoding="async">
+            <img src="icons/cursor.svg" width="22" height="22" alt="Cursor" class="ic-ink" loading="lazy" decoding="async">
+            <img src="icons/visual-studio-code.svg" width="22" height="22" alt="VS Code" loading="lazy" decoding="async">
+            <img src="icons/gemini.svg" width="22" height="22" alt="Gemini CLI" loading="lazy" decoding="async">
+            <img src="icons/windsurf.svg" width="22" height="22" alt="Windsurf" class="ic-ink" loading="lazy" decoding="async">
+          </div>
+        </div>
+      </aside>
+      <div class="ask-main">
+        <div class="ask-term-head">
+          <span class="ask-term-title" data-agent-bin>claude --skill nauvi</span>
+          <span class="ask-term-status" data-agent-step-lbl>3 of 3 checks complete</span>
+          <button type="button" class="replay-btn" data-ask-replay aria-label="Replay agent diagnostic trace">Replay</button>
+        </div>
+        <div class="ask-body">
+          <p class="ask-prompt" data-agent-prompt>Pod demo/crashed in namespace demo on kind-nauvi-test is in CrashLoopBackOff. Find out why and propose the fix. Ask before changing anything.</p>
+          <ol class="ask-steps" data-agent-steps>
+            <li class="is-done"><span class="step-ic" aria-hidden="true"></span><code><span class="p">$</span> nauvi problems -n demo</code><span class="step-res">1 pod failing</span></li>
+            <li class="is-done"><span class="step-ic" aria-hidden="true"></span><code><span class="p">$</span> nauvi describe pod/crashed -n demo</code><span class="step-res">ExitCode 1</span></li>
+            <li class="is-done"><span class="step-ic" aria-hidden="true"></span><code><span class="p">$</span> nauvi logs crashed -n demo --previous</code><span class="step-res">missing DB_URL</span></li>
+          </ol>
+          <div class="ask-proposal is-on" data-agent-verdict>
+            <div class="ap-head"><span class="v-tag">PROPOSAL</span><span class="ap-summary">Mount Secret <code>app-env</code> into container <code>app</code></span><span class="v-yn">Apply? [y/N]</span></div>
+            <pre class="ap-diff"><code>  containers:
+    - name: app
+<span class="ap-add">+     envFrom:
++       - secretRef: { name: app-env }</span></code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="cli" class="cli" style="--h: 1" data-moment="word-highlight" aria-labelledby="cli-title">
+  <div class="wrap split-grid cli-grid">
+    <div class="col-left cli-copy">
+      <h2 id="cli-title">The nauvi CLI.</h2>
+      <p class="mo-wh__text">One Rust core powers the desktop workspace and the <strong>nauvi</strong> CLI, with live watches, cloud auth plugins, and RBAC checks everywhere.</p>
+      <div class="cli-rail tabs m-tabs" role="tablist" aria-label="CLI commands" aria-orientation="vertical">
+        <button type="button" role="tab" class="tab cli-recipe" id="cli-tab-problems" aria-selected="true" data-cli="problems">
+          <span class="cr-name">nauvi problems</span>
+          <span class="cr-desc">Surface broken pods and reasons</span>
+        </button>
+        <button type="button" role="tab" class="tab cli-recipe" id="cli-tab-logs" aria-selected="false" tabindex="-1" data-cli="logs">
+          <span class="cr-name">nauvi logs -f</span>
+          <span class="cr-desc">Merge logs across a Deployment</span>
+        </button>
+        <button type="button" role="tab" class="tab cli-recipe" id="cli-tab-crds" aria-selected="false" tabindex="-1" data-cli="crds">
+          <span class="cr-name">nauvi get crds</span>
+          <span class="cr-desc">Discover any CRD with server columns</span>
+        </button>
+        <button type="button" role="tab" class="tab cli-recipe" id="cli-tab-watch" aria-selected="false" tabindex="-1" data-cli="watch">
+          <span class="cr-name">nauvi watch</span>
+          <span class="cr-desc">Stream live Kubernetes API events</span>
+        </button>
+        <button type="button" role="tab" class="tab cli-recipe" id="cli-tab-mcp" aria-selected="false" tabindex="-1" data-cli="mcp">
+          <span class="cr-name">nauvi mcp</span>
+          <span class="cr-desc">Expose 8 read tools over stdio</span>
+        </button>
+      </div>
+      <div class="cli-head-actions">
+        <a class="btn btn--secondary btn-line" href="docs/latest/reference/cli/index.html">Read CLI reference<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+    </div>
+
+    <div class="col-right cli-stage">
+      <div class="cli-term ui ui-panel frame" data-visual role="group" aria-label="Interactive nauvi CLI output">
+        <div class="cli-term-bar">
+          <span class="cli-term-ctx">nauvi · kind-nauvi-test</span>
+          <span class="cli-term-hint" data-cli-comment># only what is wrong, and why</span>
+          <button type="button" class="replay-btn" data-cli-replay aria-label="Replay selected CLI command">Replay</button>
+        </div>
+        <div class="cli-term-screen">
+          <div class="cli-cmd-line"><span class="p">$</span> <span class="cli-typed" data-cli-cmd>nauvi problems -n demo</span><i class="shell-caret is-settled" data-cli-caret aria-hidden="true"></i></div>
+          <div class="cli-out-lines" data-cli-lines>
+            <div class="cli-ln o-head is-in">NAME     NS       STATUS            RESTARTS  REASON</div>
+            <div class="cli-ln o-bad is-in">crashed  demo     CrashLoopBackOff  4         Exit 1: missing DB_URL</div>
+            <div class="cli-ln o-warn is-in">hungry   default  Pending           0         Insufficient cpu (0/2)</div>
+            <div class="cli-ln o-head is-in"> </div>
+            <div class="cli-ln o-dim is-in">WARNING  4x  pod/crashed  Back-off restarting container app</div>
+            <div class="cli-ln o-dim is-in">WARNING  2x  pod/hungry   FailedScheduling: Insufficient cpu</div>
+            <div class="cli-ln o-ok is-in">2 problems in kind-nauvi-test · 38 ms (cached API discovery)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install" class="install" style="--h: 1" aria-labelledby="install-title">
+  <div class="wrap install-wrap">
+    <div class="install-intro">
+      <h2 id="install-title">Install nauvi in one line.</h2>
+      <p class="section-lede">Install the desktop app and CLI together or separately. Every download is checked against its release <code>SHA256SUMS</code> before a single file is written. <a href="docs/latest/how-to/install.html">All install options</a></p>
+    </div>
+
+    <div class="install-stage ui ui-panel frame" data-visual>
+      <div class="install-box">
 {{install}}
+      </div>
+    </div>
+
+    <div class="install-steps ui ui-panel" aria-label="What the installer script runs">
+      <div class="is-step">
+        <span class="is-num">01</span>
+        <div>
+          <strong>Fetch release asset</strong>
+          <p>Downloads the matching binary and release <code>SHA256SUMS</code> manifest for your OS and CPU.</p>
+        </div>
+      </div>
+      <div class="is-step">
+        <span class="is-num">02</span>
+        <div>
+          <strong>Verify SHA256SUMS</strong>
+          <p>Checks the downloaded archive against the published digest before unpacking or touching your PATH.</p>
+        </div>
+      </div>
+      <div class="is-step">
+        <span class="is-num">03</span>
+        <div>
+          <strong>Write binary without sudo</strong>
+          <p>Installs into user space (<code>~/.local/bin</code> on Linux, <code>Applications</code> on macOS) and stays idempotent on upgrade.</p>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 </main>
 
-<footer class="foot">
-  <div class="wrap">
-    <div class="foot-row">
-      <nav aria-label="More">
-        <a href="docs/">Docs</a>
-        <a href="https://github.com/nexburst/nauvi/releases">Releases</a>
-        <a href="https://github.com/nexburst/nauvi/issues/24">Roadmap</a>
-        <a href="https://github.com/nexburst/nauvi/issues">Issues</a>
-        <a href="https://github.com/nexburst/nauvi/blob/main/LICENSE">MIT licence</a>
-      </nav>
-      <p class="foot-note">No trackers, cookies or third-party requests. three.js and Archivo are served from this site. Container terminal photograph made with Codex. Product names and logos are trademarks of their owners.</p>
+<footer class="closing foot" style="--h: 1" aria-labelledby="close-title">
+  <div class="wrap closing-wrap">
+    <div class="closing__cta">
+      <div class="closing__head">
+        <h2 id="close-title">Keep up with every Kubernetes cluster.</h2>
+        <p class="section-lede">Open source under MIT. Desktop app for Linux, macOS, and Windows, plus the standalone Rust CLI.</p>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn--primary btn-solid" href="#install">Install nauvi<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+        <a class="btn btn--secondary btn-line" href="https://github.com/nexburst/nauvi">View on GitHub</a>
+      </div>
     </div>
-    <p class="foot-word" aria-hidden="true">nauvi</p>
+    <div class="closing__links">
+      <div class="foot-row">
+        <nav aria-label="More">
+          <a href="docs/">Docs</a>
+          <a href="https://github.com/nexburst/nauvi/releases">Releases</a>
+          <a href="https://github.com/nexburst/nauvi/issues/24">Roadmap</a>
+          <a href="https://github.com/nexburst/nauvi/issues">Issues</a>
+          <a href="https://github.com/nexburst/nauvi/blob/main/LICENSE">MIT licence</a>
+        </nav>
+        <p class="foot-note">No trackers, cookies or third-party requests. three.js and Archivo are served from this site. Container terminal photograph made with Codex. Product names and logos are trademarks of their owners.</p>
+      </div>
+      <div class="foot-mark-row" aria-hidden="true">
+        <span class="foot-bar"></span>
+        <span class="foot-word">nauvi</span>
+      </div>
+    </div>
   </div>
 </footer>
+
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/moments/moments.js"></script>
+<script type="module" src="hero.js"></script>
+<script src="site.js" defer></script>
 </body>
 </html>

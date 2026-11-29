@@ -46,7 +46,7 @@ SITE_PATH = "/nauvi/"
 VERSION_RE = re.compile(r"^(dev|v\d+\.\d+\.\d+(-\d+)?)$")
 LANDING_FILES = ["style.css", "site.js", "hero.js", "favicon.svg", "apple-touch-icon.png", "404.html"]
 # Served from the site itself: no third-party requests (three.js, Archivo, photographs).
-LANDING_DIRS = ["vendor", "fonts", "media", "icons"]
+LANDING_DIRS = ["vendor", "fonts", "media", "icons", "assets"]
 
 
 def fail(msg: str) -> None:
@@ -67,10 +67,10 @@ def inline(text: str) -> str:
 
 
 def install_html(tabs: list[dict]) -> str:
-    lines = ['  <div class="tablist" role="tablist" aria-label="Install on">']
+    lines = ['  <div class="tablist tabs m-tabs" role="tablist" aria-label="Install on">']
     for t in tabs:
         lines.append(
-            f'    <button type="button" role="tab" id="tab-{t["id"]}" aria-controls="panel-{t["id"]}" '
+            f'    <button type="button" role="tab" class="tab" id="tab-{t["id"]}" aria-controls="panel-{t["id"]}" '
             f'aria-selected="false" tabindex="-1" data-os="{" ".join(t.get("os", []))}">{html.escape(t["label"])}</button>'
         )
     lines.append("  </div>")
@@ -82,7 +82,13 @@ def install_html(tabs: list[dict]) -> str:
             lines.append(f'      <p class="step-title">{html.escape(s["title"])}</p>')
             lines.append(
                 f'      <div class="cmd"><pre><code>{html.escape(s["cmd"], quote=False)}</code></pre>'
-                f'<button type="button" aria-label="Copy: {html.escape(s["title"])}">Copy</button></div>'
+                f'<button type="button" class="cmd-copy" aria-label="Copy: {html.escape(s["title"])}">'
+                f'<svg class="ic-copy" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">'
+                f'<rect x="5" y="5" width="8" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+                f'<path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
+                f'<svg class="ic-check" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">'
+                f'<path d="M3.2 8.4 6.5 11.7 13 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+                f'<span class="cmd-copy-lbl">Copy</span></button></div>'
             )
             lines.append("    </div>")
         if t.get("note"):
