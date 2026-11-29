@@ -184,7 +184,7 @@
           <button type="button" class="btn" onclick={closeAskAi}>Cancel</button>
           <button
             type="button"
-            class="btn start"
+            class="btn primary start"
             disabled={!canStart}
             data-testid="ask-ai-start"
             title="Start (Ctrl+Enter)"
@@ -305,21 +305,6 @@
   .caveats p {
     margin: 6px 0 0;
     font-size: var(--text-sm);
-  }
-  /* The one filled button: Start. */
-  .btn.start {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--on-accent);
-    font-weight: var(--weight-semibold);
-  }
-  .btn.start:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 88%, var(--text));
-    color: var(--on-accent);
-  }
-  .btn.start:disabled {
-    opacity: 0.5;
-    cursor: default;
   }
   .warn {
     padding: 6px 8px;

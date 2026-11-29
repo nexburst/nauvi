@@ -143,7 +143,7 @@
       </label>
     {/if}
     <button type="button" class="btn" onclick={() => void checkAll()}>Check all</button>
-    <button type="button" class="btn primary" aria-expanded={adding} onclick={() => (adding = !adding)}
+    <button type="button" class="btn accent" aria-expanded={adding} onclick={() => (adding = !adding)}
       >Add kubeconfig…</button
     >
   </div>

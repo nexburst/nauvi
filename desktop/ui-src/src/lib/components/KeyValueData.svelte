@@ -438,7 +438,7 @@
         {#if newKeyError}<p class="error-text small">{newKeyError}</p>{/if}
         <div class="add-actions">
           <button type="button" class="btn" onclick={() => ((adding = false), (newKey = newValue = ""))}>Cancel</button>
-          <button type="button" class="btn primary" disabled={!newKey || !!newKeyError} onclick={addKey}>Add</button>
+          <button type="button" class="btn accent" disabled={!newKey || !!newKeyError} onclick={addKey}>Add</button>
         </div>
       </div>
     {:else}

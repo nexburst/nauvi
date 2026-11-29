@@ -154,7 +154,7 @@
                 <span class="start-wrap" title={away ? ELSEWHERE_HINT : undefined} data-testid="forward-start">
                   <button
                     type="button"
-                    class="btn primary"
+                    class="btn accent"
                     aria-label="Start {forwardLabel(s.target)}:{s.remote}"
                     title={away ? ELSEWHERE_HINT : undefined}
                     disabled={away || starting.includes(s.id)}
