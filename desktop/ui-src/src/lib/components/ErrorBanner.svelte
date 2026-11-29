@@ -2,16 +2,18 @@
   import { app, refresh } from "../stores/app.svelte";
   import { offersRetry } from "../retry";
   import { outOfReach } from "../stores/outOfReach.svelte";
+  import CodeText from "./CodeText.svelte";
 
   // A connection error, or one whose retries stopped, offers Retry: the same
-  // as Refresh (#526), unless the view shows its own Retry now. It sits
-  // outside the alert, so the alert is the message.
-  const retry = $derived(offersRetry(app.error, app.status.ok) && outOfReach.shown === 0);
+  // as Refresh (#526). It sits outside the alert, so the alert is the
+  // message. While a view shows its out-of-reach state, that state says
+  // what failed and offers Retry now: the banner steps aside (#618).
+  const retry = $derived(offersRetry(app.error, app.status.ok));
 </script>
 
-{#if app.error}
+{#if app.error && outOfReach.shown === 0}
   <div class="banner">
-    <span class="message" role="alert">{app.error}</span>
+    <span class="message" role="alert"><CodeText text={app.error} /></span>
     {#if retry}
       <button type="button" class="retry" data-testid="banner-retry" onclick={refresh}>Retry</button>
     {/if}

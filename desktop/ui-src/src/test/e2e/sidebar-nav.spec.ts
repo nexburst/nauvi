@@ -21,7 +21,9 @@ test("each kind has an icon; the common kinds come first and the rest wait under
 
   // Workloads: the common kinds in their order, ReplicaSets under More.
   const labels = group(page, "workloads").locator("button.kind .label");
-  await expect(labels).toHaveText(["Overview", "Applications", "Pods", "Deployments", "StatefulSets", "DaemonSets", "Jobs", "CronJobs"]);
+  await expect(labels).toHaveText(["Workloads overview", "Applications", "Pods", "Deployments", "StatefulSets", "DaemonSets", "Jobs", "CronJobs"]);
+  // One entry labelled "Overview" in the sidebar: the cluster's (#618).
+  await expect(page.getByRole("navigation").locator("button .label").filter({ hasText: /^Overview$/ })).toHaveCount(1);
   await expect(kind(page, "ReplicaSets")).toHaveCount(0);
   await expect(more(page, "workloads")).toHaveText("1 more");
 

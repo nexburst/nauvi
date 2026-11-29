@@ -4,6 +4,7 @@
   import { CATALOG_VIEW, displayName, orderContexts } from "../catalog";
   import { isMacPlatform } from "../keys";
   import { addedSources, lookedAt, MISSING_FILE, nextSteps, noContexts, noContextsStatus } from "../welcome";
+  import { describeOutage } from "../outage";
   import { app, currentContextName, setStatus, setView, switchContext } from "../stores/app.svelte";
   import { catalog, loadSources } from "../stores/catalog.svelte";
   import { openHelpItem } from "../stores/help.svelte";
@@ -12,6 +13,7 @@
   import { isHidden } from "../stores/hidden.svelte";
   import Icon from "../icons/Icon.svelte";
   import AddSource from "./catalog/AddSource.svelte";
+  import CodeText from "./CodeText.svelte";
   import ExecPrompt from "./catalog/ExecPrompt.svelte";
 
   /**
@@ -38,6 +40,19 @@
     return [...pinned, ...others].slice(0, SHOWN);
   });
   let busy = $state("");
+  const nameOf = (c: ContextInfo) => displayName(c, contextSettings(c.name));
+
+  // The current context is already being shown (the sidebar, the header):
+  // the welcome leads with it, not with "Pick a cluster" (#618).
+  const current = $derived(app.contexts.find((c) => c.current));
+  const currentName = $derived(current ? nameOf(current) : "");
+  /** The clusters to pick from: the others, when one is current. */
+  const others = $derived(current ? contexts.filter((c) => c.name !== current.name) : contexts);
+  const outage = $derived(
+    current && app.status.ok === false
+      ? describeOutage(app.status.text, app.error, currentName, current.server)
+      : null,
+  );
 
   onMount(() => void loadSources());
   onDestroy(leaveWelcome);
@@ -48,7 +63,6 @@
     if (status) setStatus(false, status);
   });
 
-  const nameOf = (c: ContextInfo) => displayName(c, contextSettings(c.name));
 
   async function pick(c: ContextInfo) {
     busy = c.name;
@@ -82,12 +96,35 @@
           nauvi reads the same kubeconfig as <code>kubectl</code> and found none. Add one below, and nauvi
           shows its clusters at once.
         </p>
+      {:else if current && outage}
+        <h2>{outage.title}</h2>
+        <p class="lead">
+          <CodeText text={outage.cause} />{outage.hint ? ` ${outage.hint}` : ""}
+          {others.length ? "Or pick another cluster below." : ""}
+        </p>
+      {:else if current}
+        <h2>{app.status.ok ? `Connected to ${currentName}` : `Connecting to ${currentName}…`}</h2>
+        <p class="lead">
+          nauvi reads the same kubeconfig as <code>kubectl</code>, and never changes it.
+          It found {app.contexts.length === 1 ? "1 context" : `${app.contexts.length} contexts`}.
+        </p>
       {:else}
         <h2>Pick a cluster to start</h2>
         <p class="lead">
           nauvi reads the same kubeconfig as <code>kubectl</code>, and never changes it.
           It found {app.contexts.length === 1 ? "1 context" : `${app.contexts.length} contexts`}.
         </p>
+      {/if}
+      {#if current}
+        <div class="lead-actions">
+          <button
+            type="button"
+            class="btn"
+            class:primary={app.status.ok === true}
+            data-testid="welcome-open-overview"
+            onclick={() => setView("overview")}>Open the Overview</button
+          >
+        </div>
       {/if}
     </div>
 
@@ -131,14 +168,14 @@
           <ExecPrompt source={catalog.prompt.source} commands={catalog.prompt.commands} />
         {/if}
         {#if catalog.error}
-          <p class="error-text" role="alert">{catalog.error}</p>
+          <p class="error-text" role="alert"><CodeText text={catalog.error} /></p>
         {/if}
       </section>
-    {:else}
+    {:else if others.length > 0}
       <section class="card" aria-labelledby="welcome-pick">
-        <h3 id="welcome-pick">Your clusters</h3>
+        <h3 id="welcome-pick">{current ? "Pick another cluster" : "Your clusters"}</h3>
         <ul class="clusters" data-testid="welcome-clusters">
-          {#each contexts as c (c.name)}
+          {#each others as c (c.name)}
             <li>
               <button type="button" class="cluster" disabled={!!busy} onclick={() => pick(c)}>
                 <span class="name">{nameOf(c)}</span>
@@ -172,7 +209,7 @@
     </section>
 
     <div class="foot">
-      {#if !none}
+      {#if !none && !current}
         <button type="button" class="btn" onclick={() => setView("overview")}>Skip to the Overview</button>
       {/if}
       <button type="button" class="link" onclick={() => openHelpItem("get_started")}
@@ -212,6 +249,14 @@
     color: var(--text-muted);
     font-size: var(--text-md);
     line-height: 1.55;
+  }
+  .lead-actions {
+    margin-top: 14px;
+  }
+  .lead-actions .btn {
+    padding: 6px 14px;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
   }
   code {
     font-family: var(--font-num);

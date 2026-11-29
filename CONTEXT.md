@@ -9,6 +9,10 @@ fixes the words the UI, the docs and the code use for its concepts.
 The first view of a context: what needs the user's attention now, at a glance.
 _Avoid_: dashboard, home
 
+**Workloads overview**:
+The counts of every workload kind and the problem workloads, under Workloads in the sidebar; not the **Overview**.
+_Avoid_: dashboard, workloads home
+
 **Problem pod**:
 A pod the Overview lists because it is failing, not ready or stuck pending.
 _Avoid_: broken pod, error pod

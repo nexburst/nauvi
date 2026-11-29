@@ -6,7 +6,7 @@ describe("the problem pill", () => {
     expect(pillText(0)).toBe("No problems");
     expect(pillText(1)).toBe("1 problem pod");
     expect(pillText(4)).toBe("4 problem pods");
-    expect(pillText(null)).toBe("Problem pods");
+    expect(pillText(null)).toBe("— problem pods");
   });
 
   it("says what a click shows", () => {
