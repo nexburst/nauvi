@@ -168,7 +168,7 @@
           <ExecPrompt source={catalog.prompt.source} commands={catalog.prompt.commands} />
         {/if}
         {#if catalog.error}
-          <p class="error-text" role="alert">{catalog.error}</p>
+          <p class="error-text" role="alert"><CodeText text={catalog.error} /></p>
         {/if}
       </section>
     {:else if others.length > 0}

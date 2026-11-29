@@ -8,15 +8,22 @@
 //   (never "Pick a cluster" while the cluster is connected), and the
 //   sidebar has one entry labelled "Overview" (the other is "Workloads
 //   overview")
+// - a cluster in the tree that is not the one shown and does not answer:
+//   its node's error has no backticks
 // - a first run on the unreachable cluster: the welcome says it cannot
 //   reach it, not that it is connected
 
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { after, describe, it } from "node:test";
 import { By } from "selenium-webdriver";
 import { byTestId, CONTEXT } from "../lib/app.mjs";
 import { appSession, unreachableKubeconfig, waitLive } from "../lib/qa.mjs";
 import { setTheme } from "../lib/theme.mjs";
+import { expandCluster, treeNode, waitNodeState } from "../lib/tree.mjs";
 import { resizeWindow } from "../lib/window.mjs";
 
 const T = { timeout: 180_000 };
@@ -56,7 +63,7 @@ describe("the unreachable state says what failed (#618)", { timeout: 6 * 60_000 
     assert.doesNotMatch(await textOf(app, "out-of-reach"), /banner/i, "nothing points elsewhere");
     assert.equal(await app.js("return document.querySelectorAll('.banner').length"), 0, "no banner over it");
     const pill = await app.js(`const b = document.querySelector('[data-testid="watch-dial"]');
-      return { text: b.innerText.trim(), disabled: b.disabled };`);
+      return { text: b.innerText.trim(), disabled: b.getAttribute("aria-disabled") === "true" };`);
     assert.deepEqual(pill, { text: "— problem pods", disabled: true });
     // Centred, at most 520 px wide.
     const geo = await app.js(`const r = document.querySelector('[data-testid="out-of-reach"]').getBoundingClientRect();
@@ -113,6 +120,46 @@ describe("a first run with kind leads with the connection (#618)", { timeout: 6 
     await bothThemes(app, "welcome-connected");
     await (await app.find(byTestId("welcome-open-overview"))).click();
     await app.find(By.css(".overview"));
+  });
+});
+
+/** kind's context first (current), then `qa-unreachable`, in one file. */
+function kindAndUnreachable() {
+  const dir = mkdtempSync(join(tmpdir(), "nauvi-qa-618-"));
+  const kind = join(dir, "kind");
+  writeFileSync(
+    kind,
+    execFileSync("kubectl", ["config", "view", "--minify", "--flatten", "--context", CONTEXT], { encoding: "utf8" }),
+    { mode: 0o600 },
+  );
+  const merged = execFileSync("kubectl", ["config", "view", "--flatten"], {
+    encoding: "utf8",
+    env: { ...process.env, KUBECONFIG: [kind, unreachableKubeconfig()].join(delimiter) },
+  });
+  const path = join(dir, "kubeconfig");
+  writeFileSync(path, merged, { mode: 0o600 });
+  return { dir, path };
+}
+
+describe("a cluster in the tree that is not shown and does not answer (#618)", { timeout: 6 * 60_000 }, () => {
+  const kc = kindAndUnreachable();
+  after(() => rmSync(kc.dir, { recursive: true, force: true }));
+  const s = appSession("copy-states-tree", { kubeconfig: kc.path });
+
+  it("its node says why, its names as code, no backticks", T, async () => {
+    const { app } = s;
+    await resizeWindow(app, 1280, 800);
+    await waitLive(app);
+    await expandCluster(app, "qa-unreachable");
+    await waitNodeState(app, "qa-unreachable", "failed", 90_000);
+    const error = await app.js(
+      `return document.querySelector(arguments[0] + ' [data-testid="cluster-node-error"]')?.innerText ?? ""`,
+      treeNode("qa-unreachable"),
+    );
+    console.log(`node error: ${error}`);
+    assert.match(error, /Cannot reach the cluster for qa-unreachable/);
+    assert.doesNotMatch(await app.js("return document.querySelector('nav').innerText"), /`/, "no backticks in the tree");
+    await bothThemes(app, "tree-failed-node");
   });
 });
 

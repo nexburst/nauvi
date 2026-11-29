@@ -46,7 +46,7 @@ test("an overview that cannot start says which cluster, what failed and offers R
   await expect(page.locator(".view")).toHaveCSS("opacity", "1");
   // The problem pill has nothing to count: a dash, and disabled.
   await expect(page.getByTestId("watch-dial")).toHaveText("— problem pods");
-  await expect(page.getByTestId("watch-dial")).toBeDisabled();
+  await expect(page.getByTestId("watch-dial")).toHaveAttribute("aria-disabled", "true");
 
   // Cluster settings opens this cluster's settings.
   await state.getByRole("button", { name: "Cluster settings" }).click();
@@ -62,7 +62,7 @@ test("an overview that cannot start says which cluster, what failed and offers R
   await expect(state).toHaveCount(0);
   await expect(visibleDot(page)).toHaveClass(/connected/);
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(page.getByTestId("watch-dial")).toBeEnabled();
+  await expect(page.getByTestId("watch-dial")).not.toHaveAttribute("aria-disabled", "true");
   await expect(page.getByTestId("watch-dial")).toHaveText("2 problem pods");
 });
 

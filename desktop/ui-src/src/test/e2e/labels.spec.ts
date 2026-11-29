@@ -170,8 +170,14 @@ test("after a switch on another view the pill offers no list of the old cluster 
   // Nothing counted for prod yet: a dash, and nothing to click (#618).
   await expect(pill).toHaveText("— problem pods");
   await expect(pill).toHaveAttribute("title", /Not counted yet/);
-  await expect(pill).toBeDisabled();
+  await expect(pill).toHaveAttribute("aria-disabled", "true");
   await expect(pill).toHaveAccessibleName("Problem pods: not counted yet");
+  // Still focusable, so the keyboard reaches its tooltip; a click does nothing.
+  await pill.hover();
+  await expect(page.getByTestId("tooltip")).toContainText("Not counted yet");
+  await pill.focus();
+  await expect(pill).toBeFocused();
+  await pill.click({ force: true });
   await expect(page.getByTestId("watch-panel")).toHaveCount(0);
   await page.getByRole("navigation").getByRole("button", { name: "Overview", exact: true }).click();
   // The Overview of prod counts its own.

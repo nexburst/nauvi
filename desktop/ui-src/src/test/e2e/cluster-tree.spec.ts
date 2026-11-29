@@ -295,3 +295,20 @@ test("the tree marks when it first shows its contexts, once (start-up budget)", 
   const marks = await page.evaluate(() => performance.getEntriesByName("nauvi:cluster-tree").length);
   expect(marks).toBe(1);
 });
+
+test("a cluster that is not shown and does not answer: its node says why, names as code, no backticks (#618)", async ({ page }) => {
+  await openApp(page, (_cluster, f) =>
+    f.failNext(
+      "cmdClusterConnect",
+      "Cannot reach the cluster for `prod` (https://prod.example:6443): tcp connect error: Connection refused",
+    ),
+  );
+  await expand(page, "prod").click();
+  await expect(node(page, "prod")).toHaveAttribute("data-state", "failed");
+  const error = node(page, "prod").getByTestId("cluster-node-error");
+  await expect(error).toHaveText(
+    "Cannot reach the cluster for prod (https://prod.example:6443): tcp connect error: Connection refused",
+  );
+  await expect(error.locator("code")).toHaveText("prod");
+  expect(await page.locator("nav").first().innerText()).not.toContain("`");
+});

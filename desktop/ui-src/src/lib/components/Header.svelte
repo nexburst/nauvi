@@ -225,13 +225,13 @@
       type="button"
       class="dial"
       class:calm
-      disabled={!seen}
+      aria-disabled={seen ? undefined : "true"}
       aria-label={seen ? dial : "Problem pods: not counted yet"}
       aria-haspopup="dialog"
       aria-expanded={watch.panel}
       title={pillTitle(seen ? seen.total : null)}
       data-testid="watch-dial"
-      onclick={() => toggleWatchPanel("problems")}
+      onclick={() => seen && toggleWatchPanel("problems")}
     >
       <!-- A sonar the size of a letter: a blip per problem, a ring per change. -->
       <svg class="mini" viewBox="-10 -10 20 20" width="18" height="18" aria-hidden="true">
@@ -563,11 +563,12 @@
       border-color 140ms ease,
       background-color 140ms ease;
   }
-  .dial:disabled {
+  /* Nothing counted yet (#618): focusable, so its tooltip says why, but inert. */
+  .dial[aria-disabled="true"] {
     cursor: default;
     opacity: 0.6;
   }
-  .dial:hover:not(:disabled) {
+  .dial:hover:not([aria-disabled="true"]) {
     background: var(--bg-hover);
     border-color: var(--border-strong);
     color: var(--text);
