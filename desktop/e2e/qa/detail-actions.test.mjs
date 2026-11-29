@@ -243,6 +243,10 @@ describe("detail panel header (admin)", { timeout: 15 * 60_000 }, () => {
 
   it("pod: the tooltip follows the keyboard; arrows move along the bar; More opens from it", T, async () => {
     const { app } = s;
+    // The pointer left on More (from the last test) keeps its hover tooltip: move it off.
+    await app.driver.actions().move({ x: 2, y: 400 }).perform();
+    await app.js("document.activeElement?.blur()");
+    await app.waitFor(async () => (await tipText(app)) === null, { message: "no tooltip" });
     await focusButton(app, "Logs");
     await app.waitFor(async () => (await tipText(app)) === "Logs", { message: 'the "Logs" tooltip' });
     await app.driver.actions().sendKeys(Key.ARROW_RIGHT).perform();

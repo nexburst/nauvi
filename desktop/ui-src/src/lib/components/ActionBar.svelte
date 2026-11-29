@@ -150,7 +150,7 @@
     ro.observe(bar);
     return () => ro.disconnect();
   });
-  // The buttons change with the access check and with Ask AI coming and going.
+  // The buttons change when Ask AI comes or goes (an AI CLI found, the context's mode).
   $effect(() => {
     void items;
     queueMicrotask(fit);

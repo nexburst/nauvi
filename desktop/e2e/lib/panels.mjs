@@ -263,6 +263,8 @@ export async function useLiveRange(app) {
   );
   if (live.length === 0) return false;
   await live[0].click();
-  await app.waitFor(async () => !(await usageCharts(app))?.source, { message: "the Live (metrics-server) charts" });
+  await app.waitFor(async () => !(await usageCharts(app))?.source.startsWith("From Prometheus"), {
+    message: "the Live (metrics-server) charts",
+  });
   return true;
 }
