@@ -293,8 +293,21 @@
     return info;
   }
 
+  /** Levels "Level ≥ warn" already read in the chunk being built, by line text. */
+  const chunkLevels = new Map<string, LogLevel | null>();
+
+  /** The level of `text`, read once per chunk. */
+  function levelOf(text: string): LogLevel | null {
+    let level = chunkLevels.get(text);
+    if (level === undefined) {
+      level = lineLevel(text);
+      if (warnOnly) chunkLevels.set(text, level);
+    }
+    return level;
+  }
+
   function makeLine(text: string, tagId: number): Line {
-    const level = lineLevel(text);
+    const level = levelOf(text);
     if (!tagId) return { id: nextLineId++, text, level };
     const info = tagInfo(tagId);
     return { id: nextLineId++, text, prefix: info.prefix, color: info.color, level };
@@ -414,10 +427,11 @@
           failed = "search";
         }
         // "Level ≥ warn" (#616) hides the other lines, like the exclude box.
+        chunkLevels.clear();
         if (warn) {
           for (let s = i; s < end; s++) {
             const k = s - buf.dropped;
-            if (k >= 0 && lineLevel(buf.lines[k]) === null) hidden[s - i] = true;
+            if (k >= 0 && levelOf(buf.lines[k]) === null) hidden[s - i] = true;
           }
         }
         if (!search) {
@@ -451,6 +465,7 @@
       }
       return null;
     }
+    chunkLevels.clear();
     return out;
   }
 
@@ -1468,8 +1483,8 @@
     font-size: 11.5px;
   }
   .run.past {
-    color: var(--amber);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 50%, transparent);
+    /* The text stays --text (AA in both themes); amber marks only the outline. */
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 70%, transparent);
   }
   .previous:disabled {
     opacity: 0.45;
