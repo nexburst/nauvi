@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import type { Snippet } from "svelte";
   import ActionBar from "./ActionBar.svelte";
   import type { DockTabSpec } from "../dock";
@@ -24,18 +24,21 @@
   let top = $state<HTMLDivElement | null>(null);
   /** Edit YAML (and E on the row): the YAML tab, with the keyboard in the
    *  editor once it is there. */
+  let polling: ReturnType<typeof setInterval> | undefined;
+  onDestroy(() => clearInterval(polling));
   function editYaml() {
     tab = "yaml";
+    clearInterval(polling);
     // ponytail: the editor is created after the tab; look for it for a
     // second, then give up (the tab is open either way).
     let tries = 0;
-    const id = setInterval(() => {
+    const id = (polling = setInterval(() => {
       const editor = top?.parentElement?.querySelector<HTMLElement>(".cm-content");
       if (editor || ++tries > 20) {
         clearInterval(id);
         editor?.focus({ preventScroll: true });
       }
-    }, 50);
+    }, 50));
   }
   // Opened with E from the table: on the YAML tab already.
   onMount(() => {

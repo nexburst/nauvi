@@ -92,6 +92,8 @@
   // More: the row menu, under its button, right-aligned with it.
   let moreEl = $state<HTMLButtonElement | null>(null);
   let menu = $state<{ x: number; y: number } | null>(null);
+  const uid = $props.id();
+  const menuId = `${uid}-more`;
   const ICONS: Partial<Record<string, MenuItem["icon"]>> = { askAi: "sparkles", addToAskAi: "plus" };
   const menuItems = $derived(
     split.more.map(
@@ -206,6 +208,7 @@
         class="btn-act more"
         data-action="more"
         aria-haspopup="menu"
+        aria-controls={menu ? menuId : undefined}
         aria-expanded={!!menu}
         {disabled}
         bind:this={moreEl}
@@ -231,6 +234,7 @@
     x={menu.x}
     y={menu.y}
     align="end"
+    id={menuId}
     title={target.namespace ? `${target.namespace}/${target.name}` : target.name}
     items={menuItems}
     onclose={() => (menu = null)}

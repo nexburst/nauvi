@@ -32,8 +32,10 @@
     onclose: () => void;
     /** "end": `x` is the menu's right edge (a menu under a button, #615). */
     align?: "start" | "end";
+    /** The menu's id, for a button's `aria-controls`. */
+    id?: string;
   }
-  let { x, y, title, items, onclose, align = "start" }: Props = $props();
+  let { x, y, title, items, onclose, align = "start", id }: Props = $props();
 
   let el = $state<HTMLDivElement | null>(null);
   let left = $state(0);
@@ -100,6 +102,8 @@
 <div
   class="menu"
   role="menu"
+  aria-label={title}
+  {id}
   data-testid="context-menu"
   bind:this={el}
   style:left="{left}px"

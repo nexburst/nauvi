@@ -34,6 +34,8 @@
   const emptyWhy = $derived(
     [`metrics-server has no sample for ${subject}, or is not installed.`, data?.note ?? ""].filter(Boolean).join("\n\n"),
   );
+  const uid = $props.id();
+  const detailsId = `${uid}-details`;
   /** The source's Details, open. */
   let details = $state(false);
   const lines = $derived.by((): ChartLine[] => {
@@ -80,14 +82,14 @@
           type="button"
           class="details-toggle"
           aria-expanded={details}
-          aria-controls="usage-details"
+          aria-controls={detailsId}
           onclick={() => (details = !details)}>Details</button
         >
       {/if}
     </div>
     {#if source.details.length > 0}
       <!-- In the page while closed, so its text is there to read. -->
-      <div class="details muted" id="usage-details" data-testid="usage-details" hidden={!details}>
+      <div class="details muted" id={detailsId} data-testid="usage-details" hidden={!details}>
         {#each source.details as d, i (d)}
           <p data-testid={i === 0 && data.note ? "usage-note" : undefined}>{d}</p>
         {/each}
@@ -120,9 +122,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* A 24 px target, without moving the line. */
   .details-toggle {
     flex-shrink: 0;
-    padding: 0;
+    min-height: 24px;
+    padding: 4px 6px;
+    margin: -4px -6px;
     background: none;
     border: none;
     color: var(--accent);
