@@ -421,16 +421,22 @@ describe("area 2: resource actions", { timeout: 20 * 60_000 }, () => {
           const cell = row && [...row.querySelectorAll('[role="gridcell"]')].find((c) => /^(True|False|Unknown)/.test(c.innerText.trim()));
           return cell ? { text: cell.innerText.trim(), cls: cell.className, fits: cell.scrollWidth <= cell.clientWidth } : null;
         `);
-      const cordoned = await app.waitFor(
+      // The columns re-fit to a longer text at most 300 ms after it shows
+      // (FIT_MS, #603): wait for the text and for it to fit.
+      let cordoned = null;
+      await app.waitFor(
         async () => {
           const c = await readyCell();
-          return c?.text === "True,SchedulingDisabled" ? c : null;
+          if (c?.text === "True,SchedulingDisabled") cordoned = c;
+          return cordoned?.fits && cordoned === c;
         },
         { message: "the worker's Ready cell to say True,SchedulingDisabled" },
-      );
+      ).catch((e) => {
+        if (cordoned) assert.fail(`True,SchedulingDisabled fits in the column: ${JSON.stringify(cordoned)}`);
+        throw e;
+      });
       console.log(`Ready cell while cordoned: ${JSON.stringify(cordoned)}`);
       assert.match(cordoned.cls, /phase-Pending/, "the cordoned node's Ready cell is amber");
-      assert.ok(cordoned.fits, "True,SchedulingDisabled fits in the column");
       // Both themes explicitly (CI's system theme is light).
       await setTheme(app, "dark");
       await app.shot("cordoned");
