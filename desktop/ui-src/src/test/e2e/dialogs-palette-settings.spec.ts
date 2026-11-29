@@ -215,8 +215,8 @@ test("the shortcut sheet: two columns, a fade while more is below, no descriptio
   await expect(help).toContainText("Go to a pinned view");
   await expect(help).not.toContainText("berth");
 
-  const tooTall = await help.locator("dt").evaluateAll((dts) =>
-    dts
+  const tooTall = await help.locator("dd").evaluateAll((dds) =>
+    dds
       .filter((dt) => {
         const lh = parseFloat(getComputedStyle(dt).lineHeight);
         return dt.getBoundingClientRect().height > 2 * (Number.isFinite(lh) ? lh : 18) + 2;

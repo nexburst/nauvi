@@ -362,9 +362,11 @@ test("at 1280x800 no key in ? runs into its description", async ({ page }) => {
     const out: string[] = [];
     for (const dt of el.querySelectorAll("dt")) {
       const dd = dt.nextElementSibling as HTMLElement;
-      const left = dd.getBoundingClientRect().left;
+      const b = dd.getBoundingClientRect();
       for (const k of dt.querySelectorAll("kbd, .or")) {
-        if (k.getBoundingClientRect().right > left + 0.5) out.push(`${k.textContent} / ${dd.textContent}`);
+        const a = k.getBoundingClientRect();
+        const hit = a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom && a.bottom > b.top;
+        if (hit) out.push(`${k.textContent} / ${dd.textContent}`);
       }
     }
     return out;

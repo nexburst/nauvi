@@ -216,9 +216,12 @@ describe("k9s keys and keyboard confirm dialogs", { timeout: 15 * 60_000 }, () =
     assert.match(helpText, /k9s keys are on/);
     const overlaps = await app.js(`const out = [];
       for (const dt of arguments[0].querySelectorAll("dt")) {
-        const left = dt.nextElementSibling.getBoundingClientRect().left;
-        for (const k of dt.querySelectorAll("kbd, .or"))
-          if (k.getBoundingClientRect().right > left + 0.5) out.push(k.textContent + " / " + dt.nextElementSibling.textContent);
+        const b = dt.nextElementSibling.getBoundingClientRect();
+        for (const k of dt.querySelectorAll("kbd, .or")) {
+          const a = k.getBoundingClientRect();
+          if (a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom && a.bottom > b.top)
+            out.push(k.textContent + " / " + dt.nextElementSibling.textContent);
+        }
       }
       return out;`, help);
     assert.deepEqual(overlaps, [], "no key runs into its description");

@@ -60,16 +60,17 @@
     {#each groups as [group, bindings] (group)}
       <section>
       <h3>{group}</h3>
-      <!-- The action on the left, its keys on the right (#617). -->
+      <!-- The keys (dt) and what they do (dd); shown with the action on
+           the left and its keys on the right (#617). -->
       <dl>
         {#each bindings as b (b.command)}
           <div class="pair">
-            <dt>{b.label}</dt>
-            <dd>
+            <dt>
               {#each formatBinding(b, mac, k9s) as k, i (k)}
                 {#if i > 0}<span class="or">or</span>{/if}<kbd>{k}</kbd>
               {/each}
-            </dd>
+            </dt>
+            <dd>{b.label}</dd>
           </div>
         {/each}
       </dl>
@@ -208,18 +209,19 @@
     justify-content: space-between;
     gap: 16px;
   }
-  dt {
-    min-width: 0;
-  }
   dd {
+    order: -1;
+    min-width: 0;
+    margin: 0;
+  }
+  dt {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     align-items: center;
     gap: 4px;
     flex-shrink: 0;
-    max-width: 50%;
-    margin: 0;
+    max-width: 42%;
   }
   kbd {
     font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;

@@ -257,7 +257,7 @@ export const KEYMAP: Binding[] = [
       // bash and zsh, so inside a terminal it stays the shell's outside macOS.
       { key: "t", mod: true, code: "KeyT", terminal: false },
     ],
-    label: "New local terminal (kubectl on this machine, at the app's context and namespace)",
+    label: "New local terminal, at the app's context and namespace",
     group: "General",
     inInputs: true,
     inTerminal: true,

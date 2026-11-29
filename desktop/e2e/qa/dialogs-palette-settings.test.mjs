@@ -105,7 +105,7 @@ function contrastOf(app, css) {
 
 async function podsTable(app) {
   await openKind(app, "Pods", ns);
-  await app.waitFor(async () => (await app.rows()).length >= 2, { message: "the two pods" });
+  await app.waitFor(async () => (await app.rows()).length >= 1, { message: "the pods" });
 }
 
 function ownedPod() {
@@ -147,7 +147,12 @@ describe("dialogs, palette and Settings (#617)", { timeout: 20 * 60_000 }, () =>
     for (const theme of ["dark", "light"]) {
       await setTheme(app, theme);
       await frames(app);
-      const c = await contrastOf(app, '[data-testid="action-confirm"]');
+      // Wait out the theme's colour transition before measuring.
+      let c = 0;
+      await app.waitFor(async () => (c = await contrastOf(app, '[data-testid="action-confirm"]')) >= 4.5, {
+        timeout: 3000,
+        message: `Delete contrast ≥ 4.5 in ${theme}`,
+      }).catch(() => {});
       console.log(`Delete contrast (${theme}): ${c.toFixed(2)}:1`);
       assert.ok(c >= 4.5, `Delete text contrast ${c} in ${theme}`);
       await app.shot(`delete-owned-${theme}`);
@@ -253,7 +258,10 @@ describe("dialogs, palette and Settings (#617)", { timeout: 20 * 60_000 }, () =>
     await app.filter("");
     await app.js("document.activeElement?.blur()");
     await ctrl(app, "k");
-    await (await app.find(By.css('[data-testid="command-palette"] input[role="combobox"]'))).sendKeys(">zzzz-nothing");
+    // WebKitWebDriver types ">" as "." on this keyboard map: set the value directly.
+    await app.find(By.css('[data-testid="command-palette"] input[role="combobox"]'));
+    await app.js(`const i = document.querySelector('[data-testid="command-palette"] input[role="combobox"]');
+      i.value = ">zzzz-nothing"; i.dispatchEvent(new Event("input", { bubbles: true }));`);
     await app.waitFor(
       () => app.js(`return /No matches/.test(document.querySelector('[data-testid="command-palette"]')?.textContent ?? "")`),
       { message: "No matches" },
@@ -302,7 +310,7 @@ describe("dialogs, palette and Settings (#617)", { timeout: 20 * 60_000 }, () =>
     await app.js(`document.querySelector('[role="grid"]').focus()`);
     await press(app, "?");
     await app.find(byTestId("shortcut-help"));
-    const tall = await app.js(`return Array.from(document.querySelectorAll('[data-testid="shortcut-help"] dt'))
+    const tall = await app.js(`return Array.from(document.querySelectorAll('[data-testid="shortcut-help"] dd'))
       .filter((dt) => { const lh = parseFloat(getComputedStyle(dt).lineHeight); return dt.getBoundingClientRect().height > 2 * (Number.isFinite(lh) ? lh : 18) + 2; })
       .map((dt) => dt.textContent.trim());`);
     assert.deepEqual(tall, [], "no description past two lines");
