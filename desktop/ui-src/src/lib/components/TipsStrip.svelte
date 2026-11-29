@@ -60,11 +60,6 @@
     color: var(--text-muted);
     cursor: pointer;
   }
-  /* The click lands on the button, not on the icon's paths: in WebKitGTK a
-     press and release on a path inside it fired no click. */
-  .close :global(svg) {
-    pointer-events: none;
-  }
   .close:hover {
     background: var(--bg-hover);
     color: var(--text);

@@ -151,7 +151,8 @@ describe("first run: with kind", { timeout: 10 * 60_000 }, () => {
       for (const t of ["pointermove", "pointerdown", "pointerup", "mousedown", "mouseup", "click"]) {
         window.addEventListener(t, (ev) => {
           if (t === "pointermove" && window.__qaEvents.filter((x) => x.startsWith("pointermove")).length > 3) return;
-          window.__qaEvents.push(t + " " + ev.clientX + "," + ev.clientY + " " + d0(ev.target) + " connected=" + b.isConnected);
+          window.__qaEvents.push(t + " " + ev.clientX + "," + ev.clientY + " " + d0(ev.target) + " connected=" + b.isConnected + " detail=" + ev.detail + " button=" + ev.button + " buttons=" + ev.buttons);
+          if (t !== "pointermove") setTimeout(() => window.__qaEvents.push("  after " + t + ": dp=" + ev.defaultPrevented + " active=" + document.activeElement?.tagName + " focus=" + document.hasFocus()), 0);
         }, true);
       }
       const d = (e) => e ? e.tagName + (e.className?.baseVal ?? e.className ? "." + (e.className?.baseVal ?? e.className) : "") + (e.getAttribute?.("data-testid") ? "[" + e.getAttribute("data-testid") + "]" : "") : "null";
@@ -166,6 +167,22 @@ describe("first run: with kind", { timeout: 10 * 60_000 }, () => {
           `return JSON.stringify({ events: window.__qaEvents, clicks: window.__qaTipsClicks, strip: !!document.querySelector('[data-testid="tips-strip"]'), active: document.activeElement?.outerHTML.slice(0, 200) })`,
         )),
     );
+    if ((await app.driver.findElements(byTestId("tips-strip"))).length) {
+      // TEMP: a slower press and release, then a click elsewhere first.
+      await app.js("window.__qaEvents = []");
+      const btn = await app.find(By.css('[data-testid="tips-strip"] button[aria-label="Hide the tips"]'));
+      await app.driver.actions().move({ origin: btn }).pause(400).press().pause(150).release().perform();
+      await sleep(800);
+      console.log("tips after slow click: " + (await app.js("return JSON.stringify({ events: window.__qaEvents, clicks: window.__qaTipsClicks, strip: !!document.querySelector('[data-testid=\"tips-strip\"]') })")));
+    }
+    if ((await app.driver.findElements(byTestId("tips-strip"))).length) {
+      await app.js("window.__qaEvents = []");
+      await (await app.find(By.css('[data-testid="deck-headline"]'))).click();
+      await sleep(300);
+      await (await app.find(By.css('[data-testid="tips-strip"] button[aria-label="Hide the tips"]'))).click();
+      await sleep(800);
+      console.log("tips after a click elsewhere first: " + (await app.js("return JSON.stringify({ events: window.__qaEvents, clicks: window.__qaTipsClicks, strip: !!document.querySelector('[data-testid=\"tips-strip\"]') })")));
+    }
     await app.waitFor(async () => (await app.driver.findElements(byTestId("tips-strip"))).length === 0, {
       message: "the tips strip gone",
     });
