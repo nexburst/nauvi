@@ -70,11 +70,12 @@
 
   // ---- 2. Workspace 260ms directional clip-wipe + live HUD ----
   var views = Array.prototype.slice.call(document.querySelectorAll(".views [role='tab']"));
-  var prevImg = document.querySelector("#view-panel img.app-prev");
-  var currImg = document.querySelector("#view-panel img.app-curr");
-  var viewLabel = document.querySelector("[data-view-label]");
-  var hudPill = document.querySelector("[data-hud-pill]");
-  var hudDetail = document.querySelector("[data-hud-detail]");
+  var viewPanel = document.getElementById("view-panel");
+  var prevImg = viewPanel && viewPanel.querySelector("img.app-prev");
+  var currImg = viewPanel && viewPanel.querySelector("img.app-curr");
+  var viewLabel = viewPanel && viewPanel.querySelector("[data-view-label]");
+  var hudPill = viewPanel && viewPanel.querySelector("[data-hud-pill]");
+  var hudDetail = viewPanel && viewPanel.querySelector("[data-hud-detail]");
   var srcs = {
     "v-overview": "img/overview-dark.png",
     "v-pods": "img/pods-dark.png",
