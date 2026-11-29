@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import type { FakeCluster } from "../fixtures/cluster";
-import { namespaceButton, openApp, openKind, row } from "./helpers";
+import { namespaceButton, openApp, openKind, row, toggleNamespaces } from "./helpers";
 
 // #617: one filled primary per dialog, a delete confirm that says what
 // happens, pods found from anywhere in the palette, sentence-case Settings
@@ -149,6 +149,21 @@ test("from the Overview, the palette finds a pod by name: type it and press Ente
   await expect(namespaceButton(page)).toContainText(
     /all namespaces/i,
   );
+});
+
+test("the palette's pod search keeps the namespaces shown when pods may not be listed everywhere", async ({ page }) => {
+  await openApp(page, (cluster) => {
+    cluster.deniedClusterWide = ["v1/pods"];
+  });
+  await openKind(page, "Deployments");
+  await toggleNamespaces(page, "demo");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.type("zzz-pod");
+  await expect(palette(page).getByRole("option").first()).toContainText('Search pods for "zzz-pod"');
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Filter")).toHaveValue("zzz-pod");
+  await expect(namespaceButton(page)).toContainText("demo");
 });
 
 test("palette groups are headed in sentence case", async ({ page }) => {

@@ -12,6 +12,7 @@ import { IMAGE_SECURITY_VIEW } from "../imageSecurity";
 import { parseQuery, pushRecent, reasonsByItem, WINDOW_PREFIX } from "../palette";
 import { deleteDenied, deniedActions } from "../access";
 import { PORT_FORWARDS_VIEW } from "../forwards";
+import { api, visibleCluster } from "../cluster";
 import {
   app,
   canOpenDenied,
@@ -363,13 +364,28 @@ export function searchItems(raw: string): PaletteItem[] {
       label: `Search ${k.label.toLowerCase()} for "${text}"`,
       detail: "all namespaces",
       run: () =>
-        whenDiscarded(() => {
-          switchNamespace("");
+        whenDiscarded(async () => {
+          // All namespaces only where the user may list them there (RBAC):
+          // otherwise search the namespaces shown now.
+          if (await canListEverywhere(k)) switchNamespace("");
           setView(k.id);
           app.search = text;
         }),
     }),
   );
+}
+
+/** Whether `k` may be listed across all namespaces. Best effort: yes if
+ *  the check fails. */
+async function canListEverywhere(k: ResourceKind): Promise<boolean> {
+  if (!k.resource.namespaced) return true;
+  if (app.selectedNamespaces.length === 0) return !kinds.denied.has(k.id);
+  try {
+    const [a] = await api(visibleCluster()).cmdCheckAccess([k.resource], null);
+    return a?.allowed ?? true;
+  } catch {
+    return true;
+  }
 }
 
 /** Why each of `items`' actions is refused, by item id (#349): the same

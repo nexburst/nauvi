@@ -307,7 +307,14 @@ describe("dialogs, palette and Settings (#617)", { timeout: 20 * 60_000 }, () =>
   it("the shortcut sheet: two lines at most, a fade while more is below", T, async () => {
     const { app } = s;
     await podsTable(app);
-    await app.js(`document.querySelector('[role="grid"]').focus()`);
+    // The table must have the keyboard: "?" in the Filter field is just text.
+    await app.waitFor(
+      () =>
+        app.js(`document.activeElement?.blur();
+          document.querySelector('[data-testid="resource-row"]')?.closest('[role="grid"]')?.focus();
+          return document.activeElement?.getAttribute("role") === "grid";`),
+      { message: "the table focused" },
+    );
     await press(app, "?");
     await app.find(byTestId("shortcut-help"));
     const tall = await app.js(`return Array.from(document.querySelectorAll('[data-testid="shortcut-help"] dd'))
