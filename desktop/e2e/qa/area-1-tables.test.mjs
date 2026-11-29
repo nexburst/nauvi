@@ -196,11 +196,13 @@ describe("area 1: live Pods, Nodes and Namespaces tables", { timeout: 15 * 60_00
     assert.ok(panel.includes(`${pick.Namespace}/${pick.Name}`), `the panel still shows ${pick.Name}: ${panel}`);
     await app.shot("scroll-and-selection-kept");
 
-    // The rows themselves (filtered to our namespace).
+    // The rows themselves (filtered to our namespace). At 1100 px with the
+    // panel open the table may hide Namespace for room (#614): then the
+    // filter alone picks our namespace's rows.
     await app.filter(ns);
     await app.waitFor(
       async () => {
-        const mine = (await tableData(app)).rows.filter((r) => r.Namespace === ns);
+        const mine = (await tableData(app)).rows.filter((r) => !("Namespace" in r) || r.Namespace === ns);
         const deps = mine.filter((r) => r.Name.startsWith(`${dep}-`));
         return (
           mine.some((r) => r.Name === "qa-area1-run") && deps.length === 3 && !deps.some((r) => r.Name === old)

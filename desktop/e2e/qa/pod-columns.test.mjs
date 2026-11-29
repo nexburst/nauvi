@@ -23,6 +23,8 @@ import { resizeWindow } from "../lib/window.mjs";
 const T = { timeout: 180_000 };
 const DEFAULT = ["Name", "Namespace", "Ready", "Status", "Restarts", "Node", "Age", "CPU", "Memory"];
 const EXTRA = ["Controlled by", "QoS", "IP", "Nominated node"];
+/** The default columns that give way for room when the extra ones are on (#614). */
+const GIVE_WAY = ["Node", "CPU", "Memory", "Namespace"];
 const DEP = "qa-cols";
 
 // Requests below the limits: Burstable.
@@ -116,9 +118,10 @@ describe("pods: off-by-default columns", { timeout: 15 * 60_000 }, () => {
     for (const label of EXTRA) await (await app.find(choice(label))).click();
     await (await app.find(chooserButton)).click();
     await app.waitFor(async () => (await headers(app)).includes("Nominated node"), { message: "the extra columns" });
-    // Columns turned on stay (the table scrolls sideways for them); only
-    // a default one (Node) may give way for room (#614).
-    await assertColumns(app, [...DEFAULT, ...EXTRA]);
+    // Columns turned on stay; to make room for them the default ones that
+    // may give way do, Namespace last (#614: Node, the metrics, Namespace).
+    const hidden = await assertColumns(app, [...DEFAULT, ...EXTRA], GIVE_WAY);
+    console.log(`hidden for room with the extra columns on: ${JSON.stringify(hidden)}`);
     const rows = (await tableData(app)).rows;
     for (const pod of pods) {
       const r = rows.find((r) => r.Name === pod.name);
@@ -130,15 +133,17 @@ describe("pods: off-by-default columns", { timeout: 15 * 60_000 }, () => {
       assert.equal(r["Nominated node"], "");
     }
     await app.shot("columns-on-dark");
-    // They don't fit at 1280 px: the table scrolls sideways to them.
-    assert.ok((await scrollTable(app)) > 0, "the table scrolls sideways");
+    // They don't fit at 1280 px: default columns give way, and what still
+    // does not fit scrolls sideways.
+    assert.ok(hidden.length > 0 || (await scrollTable(app)) > 0, "default columns hidden or the table scrolls sideways");
+    await scrollTable(app);
     await app.shot("columns-on-scrolled-dark");
     await setTheme(app, "light");
     await app.shot("columns-on-light");
     // An empty table with the columns on: the header, the calm water.
     await app.filter("nothing-matches-this");
     await app.waitFor(async () => (await tableData(app)).rows.length === 0, { message: "an empty table" });
-    await assertColumns(app, [...DEFAULT, ...EXTRA]);
+    await assertColumns(app, [...DEFAULT, ...EXTRA], GIVE_WAY);
     await app.shot("columns-on-empty-light");
     await setTheme(app, "dark");
     await app.filter(ns);
@@ -151,7 +156,7 @@ describe("pods: off-by-default columns", { timeout: 15 * 60_000 }, () => {
     await waitLive(app);
     await app.filter(ns);
     await app.waitFor(async () => (await tableData(app)).rows.length === 2, { message: "the pods after the restart" });
-    await assertColumns(app, [...DEFAULT, ...EXTRA]);
+    await assertColumns(app, [...DEFAULT, ...EXTRA], GIVE_WAY);
   });
 
   it("Controlled By opens the owner ReplicaSet, and a static pod's node", T, async () => {
