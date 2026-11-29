@@ -227,7 +227,7 @@
     white-space: pre-line;
     overflow-wrap: anywhere;
     pointer-events: none;
-    animation: tip-in 120ms var(--ease-out);
+    animation: tip-in var(--dur-1) var(--ease-out);
   }
   @keyframes tip-in {
     from {

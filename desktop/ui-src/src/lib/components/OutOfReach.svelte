@@ -118,10 +118,7 @@
     font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
     cursor: pointer;
-    transition:
-      background-color 140ms ease,
-      border-color 140ms ease,
-      transform 140ms var(--ease-out);
+    transition: transform var(--dur-1) var(--ease-out);
   }
   .fill {
     border: 1px solid var(--accent);

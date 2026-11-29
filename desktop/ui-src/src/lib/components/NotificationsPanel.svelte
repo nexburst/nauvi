@@ -95,7 +95,7 @@
     flex-direction: column;
     min-height: 0;
     transform-origin: top right;
-    animation: notif-in 180ms var(--ease-out);
+    animation: notif-in var(--dur-2) var(--ease-out);
   }
   @keyframes notif-in {
     from {

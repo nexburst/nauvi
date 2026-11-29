@@ -9,7 +9,7 @@
   import { app, kinds, openObject, setNamespaces, switchNamespace } from "../stores/app.svelte";
   import { cellLink, type CellLink } from "../cellLinks";
   import { rowHeightPx } from "../preferences";
-  import { onDestroy, onMount, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import VirtualList from "./VirtualList.svelte";
   import ContextMenu from "./ContextMenu.svelte";
   import Sparkline from "./Sparkline.svelte";
@@ -40,6 +40,7 @@
   import { columnsFor, shownColumns } from "../columns";
   import { phaseState } from "../stateGlyph";
   import { rowStripe } from "../rowStripe";
+  import { flashEnded, flashRows, reducedMotion, RowFlash, statusSignature } from "../rowFlash";
   import StateGlyph from "./StateGlyph.svelte";
   import type { Metrics, Row } from "../columns";
   import { MAX_DRAG, MIN_DRAG, TableFit } from "../stores/tableFit.svelte";
@@ -138,6 +139,19 @@
   });
   /** Every column of the kind: a row's stripe reads its status (#614). */
   const kindColumns = $derived(columnsFor(kind));
+  // A row whose status a watch batch changes flashes once, if it is drawn
+  // (#619): see rowFlash.ts. Not on the first load, a sort or a filter.
+  const flashGate = new RowFlash();
+  $effect(() => {
+    const cols = kindColumns;
+    return store.watchChanges(
+      (row) => statusSignature(cols, row),
+      (keys) => {
+        if (reducedMotion()) return;
+        void tick().then(() => scrollEl && flashRows(scrollEl, keys, flashGate));
+      },
+    );
+  });
   /** What the table draws: the user's columns there is room for (#614). */
   const columns = $derived(fit.columns);
   const hiddenNote = $derived(`Hidden for lack of room: ${fit.hidden.map((c) => c.label).join(", ")}`);
@@ -1024,6 +1038,7 @@
             class="tr"
             id={rowId(i)}
             data-testid="resource-row"
+            data-key={entry.key}
             class:clickable={!!onselect}
             class:selected={entry.key === selectedKey}
             class:checked={selected.has(entry.key)}
@@ -1192,6 +1207,9 @@
                 </svg>
               </button>
             </div>
+            <!-- Its status changed (#619): a fade, nothing to read or focus.
+                 Last, so the cells keep their indexes. -->
+            <span class="flash" aria-hidden="true" onanimationend={flashEnded}></span>
           </div>
         {/if}
       {/snippet}
@@ -1310,6 +1328,29 @@
     border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
     /* The row's tint, as a variable so the sticky ⋮ cell can paint it too. */
     background: var(--row-bg, transparent);
+    /* The flash below lies over the row's tint, under its cells. */
+    position: relative;
+    isolation: isolate;
+  }
+  /* A status that changed (#619): a faint accent that fades out once. Only
+     opacity moves; nothing under reduced motion (app.css, and rowFlash.ts
+     does not start it). */
+  .flash {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    opacity: 0;
+  }
+  /* Set by rowFlash.ts, not by the template. */
+  .flash:global([data-flash]) {
+    animation: row-flash var(--dur-data) var(--ease-out);
+  }
+  @keyframes row-flash {
+    from {
+      opacity: 1;
+    }
   }
   .tr:hover {
     --row-bg: var(--bg-hover);
@@ -1560,10 +1601,12 @@
   .empty p {
     margin: 0;
   }
-  /* Quick loads show nothing; a slow one says what it waits for. */
+  /* Quick loads show nothing; a slow one says what it waits for. The
+     400 ms delay is how long a load may take before it is called slow, a
+     wait and not motion, so it is no duration token. */
   .empty .loading {
     font-size: var(--text-base);
-    animation: appear 200ms ease 400ms both;
+    animation: appear var(--dur-2) var(--ease-out) 400ms both;
   }
   @keyframes appear {
     from {

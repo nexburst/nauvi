@@ -48,7 +48,7 @@
     --tone: var(--accent);
   }
   .waiting .status-mark {
-    animation: breathe 1800ms ease-in-out infinite;
+    animation: breathe var(--dur-loop) var(--ease-in-out) infinite;
   }
   @keyframes breathe {
     50% {

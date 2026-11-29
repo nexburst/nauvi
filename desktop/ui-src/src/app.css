@@ -159,6 +159,21 @@
   /* Strong ease-out for things that enter or answer a click. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  /* Motion (#619): every duration is one of these. Things enter with
+     --ease-out and leave with no animation; only transform and opacity
+     move. Reduced motion stops all of it (below).
+     --dur-1: hover, press and tooltips.
+     --dur-2: menus, popovers, the palette, panels and chips.
+     --dur-3: dialogs and the sidebar drawer.
+     --dur-data: "a value changed" (a count, a row's status, a bar), and the
+       ceiling of every decorative one-shot.
+     --dur-loop: the period of a waiting loop (a mark that breathes until
+       the first answer); the only motion that repeats. */
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 220ms;
+  --dur-data: 600ms;
+  --dur-loop: 1800ms;
   --radius: 8px;
   accent-color: var(--accent);
 }
@@ -237,9 +252,6 @@ td {
   border-radius: 7px;
   padding: 6px 10px;
   font-size: 13px;
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease;
 }
 .select:hover,
 .input:hover {
@@ -332,11 +344,7 @@ td.end {
   padding: 4px 10px;
   font-size: 12px;
   cursor: pointer;
-  transition:
-    color 140ms ease,
-    background-color 140ms ease,
-    border-color 140ms ease,
-    transform 140ms var(--ease-out);
+  transition: transform var(--dur-1) var(--ease-out);
 }
 .btn:hover {
   color: var(--text);
@@ -448,7 +456,6 @@ td.end {
   background: var(--accent-soft);
   border: 1px solid var(--accent);
   color: var(--ai-label);
-  transition: background-color 120ms ease;
 }
 .ai-action :is(svg) {
   color: var(--accent);
@@ -479,7 +486,7 @@ td.end {
   background: var(--bg-hover);
 }
 .row-chev :is(svg) {
-  transition: transform 140ms var(--ease-out);
+  transition: transform var(--dur-1) var(--ease-out);
 }
 .row-chev[aria-expanded="true"] :is(svg) {
   transform: rotate(90deg);
@@ -542,17 +549,17 @@ td.end {
 }
 
 /* Dialogs (each component's .backdrop): the page behind frosts over and
-   the dialog rises into place. Not the command palette: it opens many
-   times a day from the keyboard and should just be there. */
+   the dialog rises into place. The command palette enters like a menu
+   (CommandPalette.svelte): it opens many times a day from the keyboard. */
 .backdrop {
   backdrop-filter: blur(3px) saturate(0.85);
   -webkit-backdrop-filter: blur(3px) saturate(0.85);
-  animation: backdrop-in 180ms ease-out;
+  animation: backdrop-in var(--dur-2) var(--ease-out);
 }
 .backdrop > [role="dialog"]:not([data-testid="command-palette"]),
 .backdrop > [role="alertdialog"] {
   box-shadow: var(--shadow-pop);
-  animation: dialog-in 220ms var(--ease-out);
+  animation: dialog-in var(--dur-3) var(--ease-out);
 }
 @keyframes backdrop-in {
   from {

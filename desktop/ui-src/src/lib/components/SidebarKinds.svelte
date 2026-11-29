@@ -388,7 +388,7 @@
   button.section :global(.chevron),
   summary :global(.chevron) {
     opacity: 0.7;
-    transition: transform 140ms var(--ease-out);
+    transition: transform var(--dur-1) var(--ease-out);
   }
   button.section[aria-expanded="false"] :global(.chevron) {
     transform: rotate(-90deg);
@@ -440,9 +440,6 @@
     padding: 4px 8px;
     font-size: var(--text-base);
     cursor: pointer;
-    transition:
-      background-color 120ms ease,
-      color 120ms ease;
   }
   button:hover {
     background: var(--bg-hover);
@@ -485,7 +482,7 @@
     color: var(--text-muted);
     opacity: 0;
     text-align: right;
-    transition: opacity 120ms ease;
+    transition: opacity var(--dur-1) var(--ease-out);
   }
   button.kind:hover .key,
   button.kind:focus-visible .key {
@@ -526,7 +523,7 @@
     width: 2px;
     border-radius: 2px;
     background: var(--accent);
-    animation: beacon 320ms var(--ease-out);
+    animation: beacon var(--dur-3) var(--ease-out);
   }
   @keyframes beacon {
     from {
@@ -555,7 +552,7 @@
     font-weight: 600;
     line-height: 16px;
     /* A count that changes pops once, so the eye catches it from afar. */
-    animation: pop 420ms var(--ease-out);
+    animation: pop var(--dur-data) var(--ease-out);
   }
   @keyframes pop {
     0% {

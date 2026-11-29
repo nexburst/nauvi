@@ -45,8 +45,10 @@
   </defs>
 
   <circle r={R + 4} class="water" />
+  <!-- While waiting, the rings breathe one after another: a seventh of the
+       loop apart (#619). -->
   {#each RINGS as f, i (f)}
-    <circle r={R * f} class="ring" style:animation-delay="{i * 260}ms" />
+    <circle r={R * f} class="ring" style:animation-delay="calc(var(--dur-loop) * {i} / 7)" />
   {/each}
   <!-- Bearings: four ticks and a faint cross. -->
   <path class="cross" d="M-{R} 0H{R}M0 -{R}V{R}" />
@@ -120,7 +122,7 @@
   .sweep {
     transform-box: fill-box;
     transform-origin: center;
-    animation: sweep 1800ms var(--ease-in-out) both;
+    animation: sweep var(--dur-data) var(--ease-out) both;
   }
   @keyframes sweep {
     0% {
@@ -150,7 +152,7 @@
   }
   /* A new blip surfaces once; it stays still afterwards. */
   .blip {
-    animation: surface 600ms var(--ease-out) both;
+    animation: surface var(--dur-data) var(--ease-out) both;
   }
   @keyframes surface {
     from {
@@ -165,7 +167,7 @@
     stroke-width: 1.6;
     transform-box: fill-box;
     transform-origin: center;
-    animation: rise 1400ms var(--ease-out) both;
+    animation: rise var(--dur-data) var(--ease-out) both;
   }
   @keyframes rise {
     from {
@@ -180,11 +182,11 @@
 
   /* Only while waiting for the first update. */
   .loading .ring {
-    animation: breathe 1600ms ease-in-out infinite;
+    animation: breathe var(--dur-loop) var(--ease-in-out) infinite;
   }
   @keyframes breathe {
     50% {
-      stroke: var(--accent);
+      opacity: 0.4;
     }
   }
 </style>

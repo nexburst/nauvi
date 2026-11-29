@@ -1,5 +1,12 @@
+<script lang="ts" module>
+  /** The calm horizon is drawn once per session (#619): every one shown
+   *  until the first has been drawn or has gone (the Overview has two at
+   *  once); later visits to an empty state find it still. */
+  let spent = false;
+</script>
+
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onDestroy, type Snippet } from "svelte";
 
   interface Props {
     /** A buoy (nothing to fix) or a lighthouse (nothing to warn about). */
@@ -7,10 +14,12 @@
     children: Snippet;
   }
   let { mark = "buoy", children }: Props = $props();
+  const drawn = !spent;
+  onDestroy(() => (spent = true));
 </script>
 
-<!-- An empty state: a calm horizon drawn once on arrival, then still. -->
-<div class="calm-water">
+<!-- An empty state: a calm horizon, drawn once per session, then still. -->
+<div class="calm-water" class:drawn onanimationend={() => (spent = true)}>
   <svg viewBox="0 0 120 44" width="120" height="44" aria-hidden="true">
     {#if mark === "buoy"}
       <g class="mark">
@@ -49,16 +58,28 @@
     stroke: var(--accent);
     stroke-width: 1.5;
     stroke-linecap: round;
-    stroke-dasharray: 100;
-    animation: draw 1400ms var(--ease-out) both;
   }
   .wave.far {
     opacity: 0.4;
-    animation-delay: 160ms;
+  }
+  /* The water settles in from the left (the far line from further), then
+     the mark rises out of it: at most --dur-data in all. */
+  .drawn .wave {
+    animation: draw var(--dur-data) var(--ease-out) both;
+  }
+  .drawn .wave.far {
+    animation-name: draw-far;
   }
   @keyframes draw {
     from {
-      stroke-dashoffset: 100;
+      opacity: 0;
+      transform: translateX(-8px);
+    }
+  }
+  @keyframes draw-far {
+    from {
+      opacity: 0;
+      transform: translateX(-16px);
     }
   }
   .body {
@@ -80,9 +101,8 @@
     fill: var(--accent);
     opacity: 0.25;
   }
-  /* The mark rises out of the water once. */
-  .mark {
-    animation: bob 900ms var(--ease-out) 200ms both;
+  .drawn .mark {
+    animation: bob var(--dur-3) var(--ease-out) var(--dur-2) both;
   }
   @keyframes bob {
     from {

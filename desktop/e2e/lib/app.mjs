@@ -384,10 +384,36 @@ export class App {
     return this.driver.executeScript(script, ...args);
   }
 
-  /** Screenshot plus the page's visible text, numbered in the order taken. */
+  /**
+   * Wait (at most `max` ms) until the page's short animations and
+   * transitions have ended (#619): an enter, a flash, a value that slides.
+   * Not the waiting loops (infinite) or the 2.6 s "cleared" line (content).
+   */
+  async settle(max = 1500) {
+    try {
+      await this.driver.executeAsyncScript(
+        `const done = arguments[arguments.length - 1];
+         const short = (document.getAnimations?.() ?? []).filter((a) => {
+           const end = a.effect?.getComputedTiming?.().endTime;
+           return a.playState === "running" && Number.isFinite(end) && end <= 1000;
+         });
+         const frames = () => requestAnimationFrame(() => requestAnimationFrame(() => done()));
+         Promise.race([
+           Promise.all(short.map((a) => a.finished.catch(() => {}))),
+           new Promise((r) => setTimeout(r, ${Number(max)})),
+         ]).then(frames, frames);`,
+      );
+    } catch {
+      // A page without the Web Animations API: take the screenshot anyway.
+    }
+  }
+
+  /** Screenshot plus the page's visible text, numbered in the order taken.
+   *  Short animations end first, so a screenshot never holds a mid-frame. */
   async shot(label) {
     const n = String(++this.#shots).padStart(2, "0");
     const base = join(ARTIFACTS, `${this.name}-${n}-${label.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`);
+    await this.settle();
     try {
       writeFileSync(`${base}.png`, await this.driver.takeScreenshot(), "base64");
       writeFileSync(`${base}.txt`, await this.js("return document.body.innerText"));

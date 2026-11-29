@@ -348,9 +348,6 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition:
-      border-color 140ms ease,
-      background-color 140ms ease;
   }
   .cluster:hover:not(:disabled) {
     border-color: color-mix(in srgb, var(--accent) 55%, transparent);

@@ -323,7 +323,16 @@
     background: var(--bg-raised);
     border: 1px solid var(--border);
     border-radius: 6px;
+    /* A popover: in like a menu, from under the filter (#619). */
+    transform-origin: top left;
+    animation: suggest-in var(--dur-2) var(--ease-out);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  }
+  @keyframes suggest-in {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
   }
   .option {
     display: flex;

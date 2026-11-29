@@ -161,7 +161,7 @@
     background: linear-gradient(to top, var(--bg-raised), transparent);
     pointer-events: none;
     opacity: 0;
-    transition: opacity 120ms ease;
+    transition: opacity var(--dur-1) var(--ease-out);
   }
   .fade.on {
     opacity: 1;

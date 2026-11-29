@@ -127,9 +127,6 @@
     position: relative;
     border-bottom: 1px solid var(--border);
     color: var(--text-muted);
-    transition:
-      background-color 140ms ease,
-      color 140ms ease;
   }
   .go {
     position: relative;
@@ -174,7 +171,7 @@
     left: 0;
     width: 2px;
     background: var(--accent);
-    animation: moor 240ms var(--ease-out);
+    animation: moor var(--dur-3) var(--ease-out);
   }
   @keyframes moor {
     from {
@@ -198,7 +195,7 @@
     font-weight: 600;
     line-height: 14px;
     text-align: center;
-    animation: pip 420ms var(--ease-out);
+    animation: pip var(--dur-data) var(--ease-out);
   }
   @keyframes pip {
     0% {
@@ -257,7 +254,7 @@
   }
   /* Refused: every berth is taken. A short shake says so. */
   .adrift.full {
-    animation: refuse 320ms var(--ease-out);
+    animation: refuse var(--dur-3) var(--ease-out);
   }
   .adrift.full .plus {
     color: var(--text-muted);
@@ -323,7 +320,7 @@
     fill: currentColor;
     stroke: none;
     transform-origin: 12px 12px;
-    transition: transform 420ms var(--ease-out);
+    transition: transform var(--dur-3) var(--ease-out);
   }
   .tool.on .needle {
     transform: rotate(180deg);

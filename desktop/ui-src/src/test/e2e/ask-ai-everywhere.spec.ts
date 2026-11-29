@@ -271,12 +271,12 @@ test("the menu's items are 28 px, keys small and on the right; it enters from th
   await expect(logs).toHaveCSS("font-size", "13px");
   await expect(menu(page).locator("kbd").first()).toHaveCSS("font-size", "11px");
   await expect(menu(page).getByRole("separator")).toHaveCount(3);
-  // Nothing under reduced motion (the tests' default); 140 ms otherwise.
+  // Nothing under reduced motion (the tests' default); --dur-2 otherwise (#619).
   await expect(menu(page)).toHaveCSS("animation-name", "none");
   await page.keyboard.press("Escape");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await row(page, "web-1").click({ button: "right" });
-  await expect(menu(page)).toHaveCSS("animation-duration", "0.14s");
+  await expect(menu(page)).toHaveCSS("animation-duration", "0.18s");
 });
 
 test("the dialog: a prompt of 8 lines or more, one line of caveats with Details, a filled Start", async ({ page }) => {

@@ -99,7 +99,7 @@
     border-radius: 6px;
     box-shadow: var(--shadow-pop);
     transform-origin: top right;
-    animation: open 180ms var(--ease-out);
+    animation: open var(--dur-2) var(--ease-out);
   }
   @keyframes open {
     from {
