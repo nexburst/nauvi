@@ -33,6 +33,8 @@ export interface Fit {
    *  hidden are (#614): Name, middle-cut with its whole value in the
    *  tooltip, rather than the table scrolling sideways. */
   floor?: number;
+  /** Kept whole before the early hide ranks are (`HIDE_EARLY`): Name. */
+  whole?: boolean;
 }
 
 /** The horizontal padding of a cell (8 px each side). */
@@ -219,24 +221,38 @@ export function sample<T>(items: readonly T[], max = 1000): T[] {
   return Array.from({ length: max }, (_, i) => items[Math.floor(i * step)]);
 }
 
+/** Hide ranks up to this go before a `whole` column (Name) is cut (#614):
+ *  Node, IP, QoS and the like; metrics and Namespace only when even cut
+ *  the columns do not fit. */
+export const HIDE_EARLY = 4;
+
 /**
- * The indexes of `cols` to hide in `avail` px (#614): while the columns
- * at their narrowest (`minTotal`) are wider than the table, the column of
- * the lowest `hide` goes, then the next. Nothing is hidden before the
- * table's width is known.
+ * The indexes of `cols` to hide in `avail` px (#614), the lowest `hide`
+ * first: the early ranks while a `whole` column would be cut, then any
+ * rank while the columns at their narrowest (`minTotal`) are wider than
+ * the table. Nothing is hidden before the table's width is known.
  */
 export function hiddenForRoom(cols: readonly FitInput[], avail: number): Set<number> {
   const out = new Set<number>();
   if (avail <= 0) return out;
-  let total = minTotal(cols);
   const order = cols
     .map((c, i) => [c.fit.hide ?? 0, i] as const)
     .filter(([h]) => h > 0)
     .sort((a, b) => a[0] - b[0] || b[1] - a[1]);
-  for (const [, i] of order) {
-    if (total <= avail) break;
-    total -= minTotal([cols[i]]);
-    out.add(i);
-  }
+  const shed = (need: number, maxRank: number) => {
+    let total = need;
+    for (const [h, i] of order) {
+      if (total <= avail || h > maxRank) break;
+      if (out.has(i)) continue;
+      total -= minTotal([cols[i]]);
+      out.add(i);
+    }
+  };
+  // A whole Name first: what it asks for, the others at their narrowest.
+  shed(
+    cols.reduce((sum, c) => sum + (c.fit.whole && c.user === undefined ? wanted(c) : minTotal([c])), 0),
+    HIDE_EARLY,
+  );
+  shed(minTotal(cols.filter((_, i) => !out.has(i))), Infinity);
   return out;
 }

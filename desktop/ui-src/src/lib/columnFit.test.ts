@@ -136,6 +136,17 @@ describe("hiddenForRoom (#614)", () => {
     expect([...hiddenForRoom(cols, 10)]).toEqual([1, 2, 4]);
   });
 
+  it("hides Node and the like before a whole Name is cut, not the metrics", () => {
+    const whole = [col({ ...NAME, whole: true }, 300), col(QOS, 90), col(NODE, 200), col(SHORT, 48), col(CPU, 60)];
+    // Name whole: 300 + 72 + 96 + 48 + 60 = 576.
+    expect([...hiddenForRoom(whole, 600)]).toEqual([]);
+    expect([...hiddenForRoom(whole, 510)]).toEqual([1]);
+    expect([...hiddenForRoom(whole, 420)]).toEqual([1, 2]);
+    // CPU goes only when even cut Name does not fit.
+    expect([...hiddenForRoom(whole, 380)]).toEqual([1, 2]);
+    expect([...hiddenForRoom(whole, 250)]).toEqual([1, 2, 4]);
+  });
+
   it("cuts Name below its minimum only down to its floor", () => {
     const name = col({ ...NAME, floor: 120 }, 300);
     const short = col(SHORT, 48);
