@@ -180,6 +180,20 @@ describe("first run: with kind", { timeout: 10 * 60_000 }, () => {
           if (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)
             out.push(el.tagName + "." + el.className + " " + cs.overflowX + "/" + cs.overflowY + " sh=" + el.scrollHeight + " ch=" + el.clientHeight + " sw=" + el.scrollWidth + " cw=" + el.clientWidth + " rect=" + [r.left, r.top, r.right, r.bottom].map(Math.round));
         }
+        // What makes the page taller than the window: elements past its
+        // bottom with no clipping ancestor.
+        const past = [];
+        for (const el of document.querySelectorAll("*")) {
+          const r = el.getBoundingClientRect();
+          if (r.bottom <= innerHeight + 0.5) continue;
+          let clipped = false;
+          for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+            const cs = getComputedStyle(a);
+            if (cs.overflowY !== "visible" || cs.overflowX !== "visible") { clipped = true; break; }
+          }
+          if (!clipped) past.push(el.tagName + "." + (el.className?.baseVal ?? el.className) + "[" + (el.getAttribute("data-testid") ?? "") + "] top=" + Math.round(r.top) + " h=" + Math.round(r.height) + " bottom=" + Math.round(r.bottom) + " parent=" + el.parentElement?.tagName + "." + el.parentElement?.className);
+        }
+        out.push("past the bottom: " + past.slice(0, 25).join(" | "));
         return JSON.stringify(out);`)));
       // At the button's left edge, away from the window's right edge.
       await app.driver.actions().move({ origin: btn, x: -8, y: 0 }).pause(400).press().pause(150).release().perform();
