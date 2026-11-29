@@ -9,8 +9,9 @@ import { NO_CTX, type Column, type Row } from "./columns";
 export type Stripe = "bad" | "warn" | null;
 
 /** The stripe of `row` in a table of `columns` (all the kind's columns, so
- *  hiding Status does not change it): amber for a waiting state, red for
- *  everything else that the backend says needs a look. */
+ *  hiding Status does not change it): red when its status is an error or
+ *  a failure, or says nothing; amber otherwise (waiting, scaling, running
+ *  but not ready). */
 export function rowStripe(columns: readonly Column[], row: Row): Stripe {
   if (!row.problem) return null;
   for (const col of columns) {
@@ -20,8 +21,9 @@ export function rowStripe(columns: readonly Column[], row: Row): Stripe {
         : col.cls
           ? phaseState(col.cls(row))
           : null;
-    if (state && stateTone(state) === "warn") return "warn";
-    if (state) return "bad";
+    // Waiting, or running while the backend says it is not right (not
+    // ready yet): amber. Failed and errors: red.
+    if (state) return stateTone(state) === "bad" ? "bad" : "warn";
   }
   return "bad";
 }

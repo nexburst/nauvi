@@ -41,6 +41,8 @@ describe("rowStripe (#614)", () => {
     expect(rowStripe(deployments, row(["api", "Failed"], "deadline exceeded"))).toBe("bad");
     expect(rowStripe(pods, row(["db", "Pending"], "Pending"))).toBe("warn");
     expect(rowStripe(pods, row(["crashed", "CrashLoopBackOff"], "CrashLoopBackOff"))).toBe("bad");
+    // Running but not ready yet.
+    expect(rowStripe(pods, row(["web", "Running"], "0 of 1 ready"))).toBe("warn");
   });
 
   it("is red when the status says nothing about it", () => {
