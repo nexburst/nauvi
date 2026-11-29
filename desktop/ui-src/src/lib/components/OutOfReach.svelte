@@ -1,9 +1,16 @@
 <script lang="ts">
-  // The empty state of a view while the cluster does not answer (#462):
-  // the header's word for it, where to read why, and a way to try now.
+  // The empty state of a view while the cluster does not answer (#462,
+  // #618): which cluster, what failed in plain words and what to check, a
+  // way to try now and to its settings, and the raw error below. It says it
+  // all here, so the banner steps aside while it shows (ErrorBanner.svelte).
   import { onDestroy } from "svelte";
-  import { refresh } from "../stores/app.svelte";
+  import { displayName } from "../catalog";
+  import { describeOutage } from "../outage";
+  import { app, refresh } from "../stores/app.svelte";
+  import { openClusterSettings } from "../stores/catalog.svelte";
   import { outOfReach } from "../stores/outOfReach.svelte";
+  import { contextSettings } from "../stores/settings.svelte";
+  import CodeText from "./CodeText.svelte";
 
   interface Props {
     /** The header status text ("Cluster unreachable", "Reconnecting…"). */
@@ -11,7 +18,16 @@
   }
   let { title }: Props = $props();
 
-  // Its Retry now replaces the banner's Retry (ErrorBanner.svelte).
+  const context = $derived(app.contexts.find((c) => c.current));
+  const outage = $derived(
+    describeOutage(
+      title,
+      app.error,
+      context ? displayName(context, contextSettings(context.name)) : "",
+      context?.server ?? "",
+    ),
+  );
+
   outOfReach.shown += 1;
   onDestroy(() => (outOfReach.shown -= 1));
 </script>
@@ -28,34 +44,110 @@
     <path class="wave" d="M4 32c6-3 10-3 16 0s10 3 16 0 10-3 16 0 10 3 16 0 10-3 16 0 10 3 16 0 10-3 16 0" />
     <path class="wave far" d="M22 39c5-2 8-2 13 0s8 2 13 0 8-2 13 0 8 2 13 0 8-2 13 0" />
   </svg>
-  <div class="text">
-    <p class="title">{title}</p>
-    <p class="hint">Nothing to show until the cluster answers. The banner above says what failed.</p>
-    <button type="button" class="btn" data-testid="retry-now" onclick={refresh}>Retry now</button>
+  <div class="text" role="alert">
+    <h2 class="title" data-testid="out-of-reach-title">{outage.title}</h2>
+    <p class="cause" data-testid="out-of-reach-cause">
+      <CodeText text={outage.cause} />{#if outage.hint}{" "}{outage.hint}{/if}
+    </p>
+    {#if outage.detail}
+      <p class="detail" data-testid="out-of-reach-detail">{outage.detail}</p>
+    {/if}
+  </div>
+  <div class="actions">
+    <button type="button" class="fill" data-testid="retry-now" onclick={refresh}>Retry now</button>
+    {#if context}
+      <button type="button" class="ghost" data-testid="out-of-reach-settings" onclick={() => openClusterSettings(context.name)}
+        >Cluster settings</button
+      >
+    {/if}
   </div>
 </div>
 
 <style>
   .out-of-reach {
     display: flex;
+    flex-direction: column;
     align-items: center;
     gap: 14px;
-    padding: 8px 0;
+    max-width: 520px;
+    margin: 12vh auto 0;
+    padding: 0 16px;
+    text-align: center;
   }
   .text {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-    font-size: 13px;
-    color: var(--text-muted);
+    gap: 8px;
+  }
+  .title {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+    color: var(--text);
+    overflow-wrap: anywhere;
   }
   p {
     margin: 0;
   }
-  .title {
-    color: var(--error-text);
-    font-weight: 600;
+  .cause {
+    font-size: var(--text-md);
+    line-height: 1.5;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  .detail {
+    font-family: var(--font-num);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    opacity: 0.85;
+    overflow-wrap: anywhere;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .fill,
+  .ghost {
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 7px;
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      transform 140ms var(--ease-out);
+  }
+  .fill {
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .fill:hover {
+    background: color-mix(in srgb, var(--accent) 86%, var(--text));
+  }
+  .ghost {
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+  }
+  .ghost:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+  }
+  .fill:active,
+  .ghost:active {
+    transform: scale(0.97);
+  }
+  .fill:focus-visible,
+  .ghost:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .wave {
     fill: none;
@@ -87,5 +179,11 @@
   .mark {
     transform: rotate(-12deg);
     transform-origin: 60px 30px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fill,
+    .ghost {
+      transition: none;
+    }
   }
 </style>

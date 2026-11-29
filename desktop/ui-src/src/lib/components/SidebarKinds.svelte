@@ -100,7 +100,8 @@
       const tail: Entry[] = [];
       if (s.category === "workloads" && list.length > 0) {
         // Not kinds: counts of every workload kind (#79), workloads by app (#226).
-        head.push({ ...ofView(WORKLOADS_VIEW, "Overview"), aria: "Workloads overview" }, ofView(APPLICATIONS_VIEW));
+        // "Workloads overview", not a second "Overview" (#618).
+        head.push({ ...ofView(WORKLOADS_VIEW, "Workloads overview"), aria: "Workloads overview" }, ofView(APPLICATIONS_VIEW));
         // Image security (#534): only where it is on; asks nothing until opened.
         if (imageSecurityEnabled(currentContextName())) head.push(ofView(IMAGE_SECURITY_VIEW));
       }

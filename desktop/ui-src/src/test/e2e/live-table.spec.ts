@@ -122,6 +122,9 @@ test("a failed watch start says the cluster is unreachable", async ({ page }) =>
   const fake = await openApp(page);
   await fake.failNext("cmdWatchStart", "connection refused");
   await openKind(page, "Pods");
-  await expect(page.getByRole("alert")).toHaveText("Could not reach the cluster: connection refused");
+  // The empty table says it, with the raw error under it (#618).
+  await expect(page.getByTestId("out-of-reach-title")).toHaveText("Can't reach kind-dev");
+  await expect(page.getByTestId("out-of-reach-cause")).toContainText("Connection refused at kind-dev.example:6443.");
+  await expect(page.getByTestId("out-of-reach-detail")).toHaveText("Could not reach the cluster: connection refused");
   await expect(page.locator("header")).toContainText("Cluster unreachable");
 });

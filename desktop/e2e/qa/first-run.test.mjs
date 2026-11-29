@@ -7,7 +7,8 @@
 //   kubeconfig" with the parser's error under its path, the real error in
 //   the banner, not "No kubeconfig found"
 // - first run with kind: the welcome screen lists the test kubeconfig and
-//   its context; opening it shows the Overview with the tips strip; ✕ hides
+//   its context, and leads with "Connected to …" (#618); Open the Overview
+//   shows the Overview with the tips strip; ✕ hides
 //   the tips for good; settings.json remembers both; a restart opens on the
 //   Overview with neither
 // - an empty namespace (its own temporary one): "No Deployments in namespace
@@ -23,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { By } from "selenium-webdriver";
-import { byTestId, CONTEXT, xq } from "../lib/app.mjs";
+import { byTestId, CONTEXT } from "../lib/app.mjs";
 import { deleteNamespace, tempNamespace } from "../lib/cluster.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
 import { bannerText } from "../lib/table.mjs";
@@ -110,21 +111,19 @@ describe("first run: with kind", { timeout: 10 * 60_000 }, () => {
 
   it("opens on the welcome screen with the kubeconfig it read and its cluster", T, async () => {
     const { app } = s;
-    const text = await waitText(app, "welcome", /Pick a cluster to start/, "the welcome screen", 60_000);
-    console.log(`welcome: ${text}`);
-    assert.match(await textOf(app, "welcome-looked"), /1 context/);
-    assert.match(await textOf(app, "welcome-clusters"), new RegExp(CONTEXT));
-    assert.equal((await app.driver.findElements(byTestId("tips-strip"))).length, 0, "no tips on the welcome");
     await waitLive(app);
+    // The cluster is connected: the welcome leads with it (#618).
+    const text = await waitText(app, "welcome", new RegExp(`Connected to ${CONTEXT}`), "the welcome screen", 60_000);
+    console.log(`welcome: ${text}`);
+    assert.doesNotMatch(text, /Pick a cluster/);
+    assert.match(await textOf(app, "welcome-looked"), /1 context/);
+    assert.equal((await app.driver.findElements(byTestId("tips-strip"))).length, 0, "no tips on the welcome");
     await bothThemes(app, "welcome");
   });
 
   it("opening the cluster shows the Overview, with the tips strip", T, async () => {
     const { app } = s;
-    const open = await app.find(
-      By.xpath(`//*[@data-testid='welcome-clusters']//button[.//*[normalize-space()=${xq(CONTEXT)}]]`),
-    );
-    await open.click();
+    await (await app.find(byTestId("welcome-open-overview"))).click();
     await app.waitFor(async () => (await app.driver.findElements(byTestId("welcome"))).length === 0, {
       message: "the welcome screen gone",
     });

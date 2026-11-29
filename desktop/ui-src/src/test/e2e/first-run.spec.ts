@@ -12,13 +12,19 @@ test("a first run opens on the welcome screen: what was found, the clusters, thr
     cluster.settings.tips_left = 5;
   });
   await expect(welcome(page)).toBeVisible();
-  await expect(welcome(page).getByRole("heading", { level: 2 })).toHaveText("Pick a cluster to start");
+  // kind-dev is connected (the sidebar, the header): the welcome leads with
+  // it and offers the others below, never "Pick a cluster" (#618).
+  await expect(page.getByTestId("connection-status")).toHaveText("Live");
+  await expect(welcome(page).getByRole("heading", { level: 2 })).toHaveText("Connected to kind-dev");
+  await expect(welcome(page)).not.toContainText("Pick a cluster");
+  await expect(welcome(page).getByRole("heading", { level: 3, name: "Pick another cluster" })).toBeVisible();
   const looked = page.getByTestId("welcome-looked");
   await expect(looked).toContainText("/home/user/.kube/config");
   await expect(looked).toContainText("2 contexts");
   const clusters = page.getByTestId("welcome-clusters").getByRole("button");
-  await expect(clusters).toHaveCount(2);
-  await expect(clusters.first()).toContainText("current");
+  await expect(clusters).toHaveCount(1);
+  await expect(clusters.first()).toContainText("prod");
+  await expect(welcome(page).getByRole("button", { name: "Skip to the Overview" })).toHaveCount(0);
   await expect(welcome(page).locator(".step")).toHaveText([/Find a pod.*Ctrl\+K/, /Read its logs.*l/, /Open a shell.*s/]);
   // No tips strip on the welcome screen itself; no toolbar either.
   await expect(page.getByTestId("tips-strip")).toHaveCount(0);
@@ -28,8 +34,8 @@ test("a first run opens on the welcome screen: what was found, the clusters, thr
   await page.getByRole("button", { name: "Getting started in the docs" }).click();
   expect((await fake.lastCall("cmdHelpOpen")).item).toBe("get_started");
 
-  // Picking the current cluster opens its Overview, and the welcome is remembered.
-  await clusters.first().click();
+  // Open the Overview shows the connected cluster's, and the welcome is remembered.
+  await welcome(page).getByTestId("welcome-open-overview").click();
   await expect(welcome(page)).toHaveCount(0);
   await expect(page.getByText("Pods need attention").or(page.locator(".card").first())).toBeVisible();
   await expect.poll(async () => (await fake.calls("cmdUpdateSettings")).map((c) => c.patch)).toContainEqual({ welcomed: true });
@@ -48,10 +54,34 @@ test("picking another cluster on the welcome screen switches to it", async ({ pa
   const fake = await openApp(page, (cluster) => {
     cluster.settings.welcomed = false;
   });
-  await page.getByTestId("welcome-clusters").getByRole("button").nth(1).click();
+  await page.getByTestId("welcome-clusters").getByRole("button").first().click();
   await expect(welcome(page)).toHaveCount(0);
   const name = (await fake.lastCall("cmdSetContext")).name;
-  expect(name).toBeTruthy();
+  expect(name).toBe("prod");
+});
+
+test("a first run on a cluster that does not answer says so, not 'Connected' (#618)", async ({ page }) => {
+  await page.clock.install();
+  await openApp(page, (cluster) => {
+    cluster.settings.welcomed = false;
+    cluster.healthError = "Lost the connection to the cluster (https://127.0.0.1:6443); retrying.";
+  });
+  await expect(page.getByTestId("connection-status")).toHaveText("Cluster unreachable");
+  const heading = welcome(page).getByRole("heading", { level: 2 });
+  await expect(heading).toHaveText("Can't reach kind-dev");
+  await expect(welcome(page)).toContainText("The connection to 127.0.0.1:6443 was lost.");
+  await expect(welcome(page)).not.toContainText("Connected to");
+  await expect(page.getByTestId("welcome-clusters").getByRole("button")).toHaveText([/prod/]);
+});
+
+test("a first run with one context: no list of others, just the Overview (#618)", async ({ page }) => {
+  await openApp(page, (cluster) => {
+    cluster.settings.welcomed = false;
+    cluster.contexts = [{ name: "kind-dev", current: true, namespace: null }];
+  });
+  await expect(welcome(page).getByRole("heading", { level: 2 })).toHaveText("Connected to kind-dev");
+  await expect(page.getByTestId("welcome-clusters")).toHaveCount(0);
+  await expect(welcome(page).getByTestId("welcome-open-overview")).toBeVisible();
 });
 
 test("a later start, or a settings file from before, opens where it ended", async ({ page }) => {

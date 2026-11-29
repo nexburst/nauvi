@@ -225,7 +225,8 @@
       type="button"
       class="dial"
       class:calm
-      aria-label={dial}
+      disabled={!seen}
+      aria-label={seen ? dial : "Problem pods: not counted yet"}
       aria-haspopup="dialog"
       aria-expanded={watch.panel}
       title={pillTitle(seen ? seen.total : null)}
@@ -562,7 +563,11 @@
       border-color 140ms ease,
       background-color 140ms ease;
   }
-  .dial:hover {
+  .dial:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+  .dial:hover:not(:disabled) {
     background: var(--bg-hover);
     border-color: var(--border-strong);
     color: var(--text);

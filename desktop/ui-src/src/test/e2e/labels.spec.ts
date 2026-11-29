@@ -167,16 +167,13 @@ test("after a switch on another view the pill offers no list of the old cluster 
   await openKind(page, "Pods");
   await page.getByRole("combobox", { name: "Cluster context" }).selectOption("prod");
   await expect(page.getByRole("combobox", { name: "Cluster context" })).toHaveValue("prod");
-  await expect(pill).toHaveText("Problem pods");
+  // Nothing counted for prod yet: a dash, and nothing to click (#618).
+  await expect(pill).toHaveText("— problem pods");
   await expect(pill).toHaveAttribute("title", /Not counted yet/);
-  await pill.click();
-  await expect(page.getByTestId("watch-not-counted")).toBeVisible();
-  await expect(page.getByTestId("watch-problem")).toHaveCount(0);
-  await page.getByTestId("watch-tab-log").click();
-  await expect(page.getByTestId("watch-panel")).toContainText("starts when the Overview is open");
-  await page.getByTestId("watch-tab-problems").click();
-  await page.getByTestId("watch-overview").click();
+  await expect(pill).toBeDisabled();
+  await expect(pill).toHaveAccessibleName("Problem pods: not counted yet");
   await expect(page.getByTestId("watch-panel")).toHaveCount(0);
+  await page.getByRole("navigation").getByRole("button", { name: "Overview", exact: true }).click();
   // The Overview of prod counts its own.
   await expect(pill).toHaveText(/^\s*(\d+ problem pods?|No problems)$/);
 });
