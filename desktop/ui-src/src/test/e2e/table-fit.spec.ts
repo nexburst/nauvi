@@ -100,8 +100,9 @@ test("short of room, a cut name keeps its end and shows the whole name in its to
   await expect(canary).toHaveClass(/\bcut\b/);
   await expect(canary).toHaveAttribute("title", CANARY);
   await expect(canary).toHaveAccessibleName(CANARY);
-  // The two pods still read differently: their suffixes stay.
-  await expect(canary).toHaveText(/^payments.*….*-x7k2p$/);
+  // Name at its floor (136 px): the start and the suffix both stay, so the
+  // two pods still read differently.
+  await expect(canary).toHaveText(/^payment.*….*-x7k2p$/);
   await expect(worker).toHaveText(/-q2w3e$/);
   // Short columns are never cut.
   for (const n of ["Ready", "Status", "Restarts", "Age"]) {
