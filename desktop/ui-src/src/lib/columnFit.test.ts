@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitWidths, floorTotal, hiddenForRoom, keepHidden, longest, middleCut, minTotal, rowsSignature, sample, settle } from "./columnFit";
+import { fitWidths, floorTotal, hiddenForRoom, keepHidden, longest, UNHIDE_PX, middleCut, minTotal, rowsSignature, sample, settle } from "./columnFit";
 import type { Fit, FitInput } from "./columnFit";
 
 const NAME: Fit = { min: 168, max: 640, grow: 2, give: 3, middle: true };
@@ -152,7 +152,7 @@ describe("hiddenForRoom (#614)", () => {
     expect([...hiddenForRoom(sized, 440)]).toEqual([2]);
   });
 
-  it("keeps the hidden set while a cell grows and shrinks back (no blinking)", () => {
+  it("hides at once but shows again only with room to spare (no blinking)", () => {
     const name = { ...NAME, whole: true, floor: 120 };
     // A Status that never gives (a pod's), like Ready.
     const STATUS: Fit = { min: 48, max: 200, grow: 0, give: 0 };
@@ -162,17 +162,18 @@ describe("hiddenForRoom (#614)", () => {
     // Status 72 (ErrImagePull): everything fits, Node shown.
     let hidden = keepHidden(at(72), avail);
     expect([...hidden]).toEqual([]);
-    // Status widens (ImagePullBackOff): afresh, Node would go...
-    expect([...hiddenForRoom(at(110), avail)]).toEqual([2]);
-    // ...but on the same rows it stays, and Name is cut instead.
+    // Status widens (ImagePullBackOff): Node goes, Name stays whole.
     hidden = keepHidden(at(110), avail, hidden);
-    expect([...hidden]).toEqual([]);
-    hidden = keepHidden(at(72), avail, hidden);
-    expect([...hidden]).toEqual([]);
-    // Hidden before, it stays hidden when Status narrows again.
-    expect([...keepHidden(at(72), avail, new Set([2]))]).toEqual([2]);
-    // Unless the columns kept no longer fit even cut: then afresh.
-    expect([...keepHidden(at(110), 300, new Set())]).toEqual([2]);
+    expect([...hidden]).toEqual([2]);
+    // Status narrows again, and widens, and narrows: Node stays hidden.
+    for (const w of [72, 110, 72]) {
+      hidden = keepHidden(at(w), avail, hidden);
+      expect([...hidden]).toEqual([2]);
+    }
+    // Afresh it would be back...
+    expect([...hiddenForRoom(at(72), avail)]).toEqual([]);
+    // ...and with UNHIDE_PX more room it is.
+    expect([...keepHidden(at(72), avail + UNHIDE_PX, hidden)]).toEqual([]);
   });
 
   it("cuts Name below its minimum only down to its floor", () => {

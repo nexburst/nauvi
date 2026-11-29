@@ -264,17 +264,21 @@ function hideable(c: FitInput): boolean {
   return (c.fit.hide ?? 0) > 0 && c.user === undefined;
 }
 
+/** How much more room than it needs a hidden column waits for before it
+ *  comes back (`keepHidden`): more than a status word grows by. */
+export const UNHIDE_PX = 48;
+
 /**
- * `hiddenForRoom` with no blinking (#614): while the same rows are shown
- * in the same width, the columns hidden before (`prev`) stay as they are
- * as long as the others fit, cut, without scrolling. A Status that widens
- * from ErrImagePull to ImagePullBackOff and back cuts Name a little; it
- * does not hide Node and show it again. Without `prev`: afresh.
+ * `hiddenForRoom` with no blinking (#614): a column goes as soon as there
+ * is no room for it, but one hidden before (`prev`) comes back only once
+ * it would with UNHIDE_PX less room too. A Status that turns from
+ * ErrImagePull to the wider ImagePullBackOff may hide Node; it does not
+ * show it again when the word turns back. Without `prev`: afresh.
  */
 export function keepHidden(cols: readonly FitInput[], avail: number, prev?: ReadonlySet<number>): Set<number> {
-  if (prev && avail > 0) {
-    const kept = new Set([...prev].filter((i) => cols[i] && hideable(cols[i])));
-    if (floorTotal(cols.filter((_, i) => !kept.has(i))) <= avail) return kept;
-  }
-  return hiddenForRoom(cols, avail);
+  const out = hiddenForRoom(cols, avail);
+  if (!prev || avail <= 0) return out;
+  const tight = hiddenForRoom(cols, avail - UNHIDE_PX);
+  for (const i of prev) if (cols[i] && hideable(cols[i]) && tight.has(i)) out.add(i);
+  return out;
 }

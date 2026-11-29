@@ -200,9 +200,9 @@ describe("tables: headers, numbers, stripes and glyphs (#614)", { timeout: 20 * 
       await app.shot(`pods-panel-${theme}`);
       if (theme === "light") {
         // ErrImagePull and ImagePullBackOff take turns in polish-broken's
-        // Status, a wider word each time: what is hidden never changes with
-        // it (#614, no blinking Node).
-        const seen = new Set();
+        // Status, a wider word each time: a column it hides does not come
+        // back when the word turns back (#614, no blinking Node).
+        const seen = [];
         const words = new Set();
         for (let i = 0; i < 60; i++) {
           const now = await app.js(`
@@ -210,12 +210,13 @@ describe("tables: headers, numbers, stripes and glyphs (#614)", { timeout: 20 * 
               .find((r) => r.querySelector('[data-col="name"]')?.textContent.includes("polish-broken"));
             return { hidden: document.querySelector('[data-testid="cols-hidden"]')?.title ?? "",
                      word: r?.querySelector('[data-col="status"]')?.textContent.trim() ?? "" };`);
-          seen.add(now.hidden);
+          if (seen.at(-1) !== now.hidden) seen.push(now.hidden);
           words.add(now.word);
           await new Promise((res) => setTimeout(res, 500));
         }
-        console.log(`hidden while Status was ${JSON.stringify([...words])}: ${JSON.stringify([...seen])}`);
-        assert.equal(seen.size, 1, `the hidden columns changed: ${JSON.stringify([...seen])}`);
+        console.log(`hidden while Status was ${JSON.stringify([...words])}: ${JSON.stringify(seen)}`);
+        assert.equal(new Set(seen).size, seen.length, `the hidden columns went back and forth: ${JSON.stringify(seen)}`);
+        assert.ok(seen.length <= 2, `the hidden columns changed more than once: ${JSON.stringify(seen)}`);
         await app.shot("pods-panel-after-status-flips");
       }
       await closePanel(app);

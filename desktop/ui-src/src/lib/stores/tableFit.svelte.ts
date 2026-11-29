@@ -79,8 +79,8 @@ export class TableFit {
   /** The ones there is room for (#614): QoS, IP, then Node go when even
    *  cut the columns are wider than the table. What the table draws.
    *  On the same rows in the same width, with the same sizes and sort,
-   *  what was hidden stays hidden and what was shown stays shown while it
-   *  fits (`keepHidden`): only a cell's values changed. */
+   *  a column hidden comes back only with room to spare (`keepHidden`):
+   *  a cell's value changing back and forth does not blink it. */
   readonly #kept = $derived.by(() => {
     const all = this.#all;
     const at = `${this.avail}|${this.#shown}|${all.map((a) => `${a.col.key}:${a.input.user ?? ""}:${a.input.fit.hide ?? ""}`).join(",")}`;
