@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { openApp, openKind, row } from "./helpers";
 
-// Table and detail density (#384): headers keep the #390 capitals over sentence-case labels,
+// Table and detail density (#384): headers in sentence case, no capitals (#614),
 // short columns at about their content's width with the slack going to Name,
 // and single-token values on one line with a title.
 
@@ -17,7 +17,7 @@ const LONG_NODE =
 
 for (const theme of ["light", "dark"] as const) {
   for (const rows of ["normal", "compact"] as const) {
-    test(`headers keep their capitals; the Pods table fits (${theme}, ${rows} rows)`, async ({
+    test(`headers are sentence case; the Pods table fits (${theme}, ${rows} rows)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -49,7 +49,7 @@ for (const theme of ["light", "dark"] as const) {
           cell: getComputedStyle(cell).fontSize,
         };
       });
-      expect(style.transform).toBe("uppercase");
+      expect(style.transform).toBe("none");
       // The default Pods table still fits 1280 px (#417).
       const scroller = page.locator(".table .scroller");
       expect(

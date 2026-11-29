@@ -67,10 +67,17 @@ test("at 1280 px Name gives way last, keeping its end; short columns are whole",
   await openApp(page, longNames);
   await openKind(page, "Pods");
   await expect(rows(page)).toHaveCount(7);
-  // The node and namespace columns gave way before Name.
+  // The node and namespace columns gave way before Name; with no room left
+  // at all the Node column goes (#614), and the table does not scroll.
   const name = nameCell(page, CANARY);
   await expect(name).toHaveText(/^payments-worker-ca.*-x7k2p$/);
-  await expect(rowOf(page, CANARY).getByRole("gridcell", { name: NODE })).toHaveClass(/\bcut\b/);
+  await expect(grid(page).getByRole("columnheader", { name: "Node", exact: true })).toHaveCount(0);
+  await expect(grid(page).getByTestId("cols-hidden")).toHaveAttribute("title", /Node/);
+  const overflow = await page
+    .getByTestId("resource-table")
+    .locator(".scroller")
+    .evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
   for (const n of ["Ready", "Status", "Restarts", "Age"]) {
     const i = await grid(page)
       .getByRole("columnheader")
@@ -150,7 +157,7 @@ test("a status reads from its icon too, not only its colour", async ({ page }) =
   await expect(status("crashed").locator("svg[data-icon]")).toHaveAttribute("data-icon", "error");
 });
 
-test("a hovered row shows its logs, shell and YAML actions", async ({ page }) => {
+test("a hovered row shows Logs, Shell and Edit YAML, 24 px each", async ({ page }) => {
   await openApp(page);
   await openKind(page, "Pods");
   await expect(rows(page).getByTestId("row-quick")).toHaveCount(0);
@@ -159,12 +166,18 @@ test("a hovered row shows its logs, shell and YAML actions", async ({ page }) =>
   await expect(quick.getByRole("button")).toHaveCount(3);
   await expect(quick.getByTestId("row-logs")).toHaveAccessibleName("Logs of web-2");
   await expect(quick.getByTestId("row-shell")).toHaveAttribute("title", "Shell (S)");
+  await expect(quick.getByTestId("row-edit")).toHaveAttribute("title", "Edit YAML (E)");
+  // WCAG 2.5.8: each target (and the ⋮) at least 24 px wide, none overlapping.
+  const boxes = await row(page, "web-2")
+    .locator('[data-testid="row-quick"] button, [data-testid="row-menu"]')
+    .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect()).map((r) => ({ x: r.x, w: r.width, h: r.height })));
+  expect(boxes).toHaveLength(4);
+  for (const [i, b] of boxes.entries()) {
+    expect(b.w).toBeGreaterThanOrEqual(24);
+    expect(b.h).toBeGreaterThanOrEqual(24);
+    if (i > 0) expect(b.x).toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].w - 0.5);
+  }
   await page.screenshot({ path: test.info().outputPath("hover.png") });
-
-  // YAML opens the panel on its editor, without the row's click opening it plain.
-  await quick.getByTestId("row-edit").click();
-  await expect(panel(page)).toContainText("web-2");
-  await expect(panel(page).getByTestId("yaml-editor")).toBeInViewport();
 
   await row(page, "web-1").hover();
   await row(page, "web-1").getByTestId("row-logs").click();
@@ -175,6 +188,10 @@ test("a hovered row shows its logs, shell and YAML actions", async ({ page }) =>
   await row(page, "web").hover();
   await expect(row(page, "web").getByTestId("row-quick").getByRole("button")).toHaveCount(2);
   await expect(row(page, "web").getByTestId("row-shell")).toHaveCount(0);
+  // YAML opens the panel on its editor, without the row's click opening it plain.
+  await row(page, "web").getByTestId("row-edit").click();
+  await expect(panel(page)).toContainText("web");
+  await expect(panel(page).getByTestId("yaml-editor")).toBeInViewport();
 });
 
 test("the keyboard's row shows its quick actions too (#507)", async ({ page }) => {

@@ -9,7 +9,6 @@ import {
   isPod,
   nodeReadyClass,
   shownColumns,
-  statusIcon,
   cellWidth,
   imageCell,
 } from "./columns";
@@ -114,16 +113,6 @@ describe("columnsFor", () => {
     expect(cellWidth(st, "Running", m)).toBe(16 + 20 + 49);
     // One square per container.
     expect(cellWidth(sq, "app=running sidecar=waiting", m)).toBe(16 + 2 * 13);
-  });
-
-  it("draws each status with an icon in its tone (#482)", () => {
-    expect(statusIcon("phase-Running")).toBe("ok");
-    expect(statusIcon("phase-Completed")).toBe("check");
-    expect(statusIcon("phase-Pending")).toBe("pending");
-    expect(statusIcon("phase-CrashLoopBackOff")).toBe("error");
-    expect(statusIcon("phase-Failed")).toBe("failed");
-    expect(statusIcon("phase-Init:0/1")).toBeNull();
-    expect(statusIcon("")).toBeNull();
   });
 
   it("sorts numeric cells by their leading number, unknown last", () => {

@@ -5,7 +5,6 @@ import { columnOn } from "./settings";
 import { containersSummary, parseContainers, worstRank } from "./containerStates";
 import { rolloutRank, rolloutTitle } from "./rolloutStatus";
 import { CELL_PAD, type Fit, type Measure } from "./columnFit";
-import type { IconName } from "./icons/icons";
 import { isCustomKey } from "./customColumns";
 import { vulnsColumn } from "./vulnsColumn";
 
@@ -59,6 +58,8 @@ export interface Column {
   link?: "owner";
   /** The cell is drawn as one state square per container (#379). */
   draw?: "containers" | "rollout";
+  /** "end": a number, right-aligned with its header (#614). */
+  align?: "end";
 }
 
 /** The columns to draw: not hidden by the user (an off-by-default one only
@@ -89,7 +90,51 @@ export function isNode(kind: ResourceKind): boolean {
 
 // Widths, px with the cell's padding: see `Fit` in columnFit.ts.
 
+/** Counts and ratios ("12", "1/1"): never cut, right-aligned (#614). */
+function numberLike(def: ColumnDef): boolean {
+  return def.kind === "number" || def.key === "ready" || def.key === "restarts";
+}
+
 function fitFor(def: ColumnDef): Fit {
+  const fit = baseFit(def);
+  // A column the user turned on (an off-by-default one, a custom one) stays:
+  // the table scrolls sideways for it rather than hide what was just asked for.
+  const hide = def.default_hidden || isCustomKey(def.key) ? undefined : hideRank(def);
+  return hide ? { ...fit, hide } : fit;
+}
+
+/**
+ * Which of the default columns go when the table has no room left even
+ * with the long ones cut (#614), the lowest first: other text, then images,
+ * owners and containers, then the nodes, then the metrics (the detail panel
+ * has the pod's usage), Namespace last. Name, Status, the numbers and Age
+ * stay.
+ */
+function hideRank(def: ColumnDef): number | undefined {
+  switch (def.kind) {
+    case "podMemory":
+    case "nodeMemory":
+    case "nodeDisk":
+      return 5;
+    case "podCpu":
+    case "nodeCpu":
+      return 6;
+    case "image":
+    case "owner":
+    case "containers":
+    case "vulns":
+      return 2;
+    case "text":
+      if (def.key === "node") return 4;
+      if (def.key === "nominated") return 3;
+      if (def.key === "namespace") return 7;
+      if (["name", "message"].includes(def.key) || numberLike(def)) return undefined;
+      return 1;
+  }
+  return undefined;
+}
+
+function baseFit(def: ColumnDef): Fit {
   switch (def.kind) {
     case "age":
       // Never cut (#482): as wide as `9m59s` at least, about the widest age.
@@ -108,15 +153,15 @@ function fitFor(def: ColumnDef): Fit {
   }
   // Name takes the spare width (#384, #482) and gives way last; the end of
   // a cut name stays, where generated names differ.
-  if (def.key === "name") return { min: 232, max: 640, grow: 2, give: 3, middle: true };
+  // Below 232 px only once the columns that may go have gone (#614).
+  if (def.key === "name") return { min: 232, max: 640, grow: 2, give: 3, middle: true, floor: 160, whole: true };
   // Then the places it runs in.
-  if (def.key === "namespace" || def.key === "node" || def.key === "nominated")
-    return { min: 84, max: 320, grow: 1, give: 2, middle: true };
+  if (def.key === "namespace") return { min: 84, max: 320, grow: 1, give: 2, middle: true };
+  if (def.key === "node" || def.key === "nominated") return { min: 84, max: 320, grow: 1, give: 2, middle: true };
   if (def.key === "message") return { min: 240, max: 100000, grow: 3, give: 1 };
   // Short values ("1/1", "12", "Running") are as wide as they and their
   // header are, and are never cut.
-  if (def.kind === "number" || def.key === "ready" || def.key === "restarts")
-    return { min: 48, max: 120, grow: 0, give: 0 };
+  if (numberLike(def)) return { min: 48, max: 120, grow: 0, give: 0 };
   if (def.kind === "owner") return { min: 180, max: 360, grow: 0, give: 1, middle: true };
   if (def.kind === "containers") return { min: 72, max: 260, grow: 0, give: 1 };
   if (def.kind === "rollout") return { min: 96, max: 220, grow: 0, give: 0 };
@@ -135,28 +180,11 @@ function fitFor(def: ColumnDef): Fit {
 /** The px drawn before a status cell's text: its icon and the gap. */
 export const STATUS_ICON_PX = 20;
 
-/**
- * The status icon of a cell classed `cls` (`phase-Running`), next to its
- * colour (#482), so the state does not rest on colour alone: the same
- * tones as the `phase-*` classes in app.css. `null`: no icon, the text
- * stays in line with the others.
- */
-export function statusIcon(cls: string): IconName | null {
-  const phase = cls.startsWith("phase-") ? cls.slice(6) : "";
-  if (["Succeeded", "Complete", "Completed"].includes(phase)) return "check";
-  if (["Running", "Active", "Bound", "Normal"].includes(phase)) return "ok";
-  if (["Pending", "Terminating", "Released", "ContainerCreating"].includes(phase)) return "pending";
-  if (phase === "Warning") return "warning";
-  if (["Failed", "Lost"].includes(phase)) return "failed";
-  if (["Error", "CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull"].includes(phase)) return "error";
-  return null;
-}
-
 /** The px a cell of `col` showing `text` takes, padding included: what is
  *  drawn in it (squares, an icon) as well as the text. */
 export function cellWidth(col: Column, text: string, measure: Measure): number {
   if (col.draw === "containers") return CELL_PAD + parseContainers(text).length * 13;
-  if (col.draw === "rollout") return CELL_PAD + 16 + measure(text);
+  if (col.draw === "rollout") return CELL_PAD + STATUS_ICON_PX + measure(text);
   const lead = col.cls ? STATUS_ICON_PX : 0;
   // A metric's sparkline may follow its value.
   const spark = col.spark && text !== "—" ? SPARK_PX : 0;
@@ -197,12 +225,19 @@ export function imageCell(cell: string): { shown: string; refs: string[] } {
 function column(def: ColumnDef, index: number, kind: ResourceKind): Column {
   // A custom column's name is the user's, as typed (#547).
   const label = isCustomKey(def.key) ? def.label : headerLabel(def.label);
-  const base = { key: def.key, label, fit: fitFor(def), defaultHidden: def.default_hidden };
+  const base = {
+    key: def.key,
+    label,
+    fit: fitFor(def),
+    defaultHidden: def.default_hidden,
+    align: numberLike(def) ? ("end" as const) : undefined,
+  };
   const cell = (r: Row) => r.cells[index] ?? "";
   switch (def.kind) {
     case "age":
       return {
         ...base,
+        align: "end",
         text: (r, c) => formatAge(r.created, c.now, ""),
         title: (r, zone) => createdAt(r.created, zone),
         sort: (r) => r.created,
@@ -334,11 +369,12 @@ export function nodeReadyClass(text: string): string {
 function forNodes(cols: Column[]): Column[] {
   return cols.map((c) =>
     c.key === "ready"
-      ? { ...c, fit: { min: 80, max: 260, grow: 0, give: 0 }, cls: (r: Row) => nodeReadyClass(c.text(r, NO_CTX)) }
+      ? { ...c, align: undefined, fit: { min: 80, max: 260, grow: 0, give: 0 }, cls: (r: Row) => nodeReadyClass(c.text(r, NO_CTX)) }
       : c,
   );
 }
-const NO_CTX: Ctx = { metrics: EMPTY_METRICS, now: 0 };
+/** A context without metrics or a clock: for cells that need neither. */
+export const NO_CTX: Ctx = { metrics: EMPTY_METRICS, now: 0 };
 
 const cache = new WeakMap<ResourceKind, Column[]>();
 

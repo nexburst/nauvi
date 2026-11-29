@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitWidths, longest, middleCut, minTotal, rowsSignature, sample, settle } from "./columnFit";
+import { fitWidths, floorTotal, hiddenForRoom, keepHidden, longest, UNHIDE_PX, middleCut, minTotal, rowsSignature, sample, settle } from "./columnFit";
 import type { Fit, FitInput } from "./columnFit";
 
 const NAME: Fit = { min: 168, max: 640, grow: 2, give: 3, middle: true };
@@ -110,5 +110,79 @@ describe("settle, longest, sample", () => {
     expect(s[0]).toBe(0);
     expect(s[99]).toBe(9900);
     expect(sample([1, 2, 3], 100)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("hiddenForRoom (#614)", () => {
+  const QOS: Fit = { ...TEXT, hide: 1 };
+  const NODE: Fit = { ...NS, hide: 4 };
+  const CPU: Fit = { ...SHORT, hide: 6 };
+  // Name, QoS, Node, Ready, CPU: at their narrowest 168 + 72 + 96 + 48 + 60.
+  const cols = [col(NAME, 300), col(QOS, 90), col(NODE, 200), col(SHORT, 48), col(CPU, 60)];
+
+  it("hides nothing while the columns fit, cut", () => {
+    expect([...hiddenForRoom(cols, 500)]).toEqual([]);
+    // Before the table's width is known.
+    expect([...hiddenForRoom(cols, 0)]).toEqual([]);
+  });
+
+  it("hides the lowest first, only as many as it takes", () => {
+    expect([...hiddenForRoom(cols, 440)]).toEqual([1]);
+    expect([...hiddenForRoom(cols, 300)]).toEqual([1, 2]);
+    expect([...hiddenForRoom(cols, 250)]).toEqual([1, 2, 4]);
+  });
+
+  it("never hides a column without a rank", () => {
+    expect([...hiddenForRoom(cols, 10)]).toEqual([1, 2, 4]);
+  });
+
+  it("hides Node and the like before a whole Name is cut, not the metrics", () => {
+    const whole = [col({ ...NAME, whole: true }, 300), col(QOS, 90), col(NODE, 200), col(SHORT, 48), col(CPU, 60)];
+    // Name whole: 300 + 72 + 96 + 48 + 60 = 576.
+    expect([...hiddenForRoom(whole, 600)]).toEqual([]);
+    expect([...hiddenForRoom(whole, 510)]).toEqual([1]);
+    expect([...hiddenForRoom(whole, 420)]).toEqual([1, 2]);
+    // CPU goes only when even cut Name does not fit.
+    expect([...hiddenForRoom(whole, 380)]).toEqual([1, 2]);
+    expect([...hiddenForRoom(whole, 250)]).toEqual([1, 2, 4]);
+  });
+
+  it("never hides a column the user sized", () => {
+    const sized = [col(NAME, 300), col(QOS, 90, 90), col(NODE, 200), col(SHORT, 48), col(CPU, 60)];
+    expect([...hiddenForRoom(sized, 440)]).toEqual([2]);
+  });
+
+  it("hides at once but shows again only with room to spare (no blinking)", () => {
+    const name = { ...NAME, whole: true, floor: 120 };
+    // A Status that never gives (a pod's), like Ready.
+    const STATUS: Fit = { min: 48, max: 200, grow: 0, give: 0 };
+    // Name 300 whole, Status, Node 96 at its narrowest, Ready 48.
+    const at = (status: number) => [col(name, 300), col(STATUS, status), col(NODE, 200), col(SHORT, 48)];
+    const avail = 300 + 72 + 96 + 48 + 10;
+    // Status 72 (ErrImagePull): everything fits, Node shown.
+    let hidden = keepHidden(at(72), avail);
+    expect([...hidden]).toEqual([]);
+    // Status widens (ImagePullBackOff): Node goes, Name stays whole.
+    hidden = keepHidden(at(110), avail, hidden);
+    expect([...hidden]).toEqual([2]);
+    // Status narrows again, and widens, and narrows: Node stays hidden.
+    for (const w of [72, 110, 72]) {
+      hidden = keepHidden(at(w), avail, hidden);
+      expect([...hidden]).toEqual([2]);
+    }
+    // Afresh it would be back...
+    expect([...hiddenForRoom(at(72), avail)]).toEqual([]);
+    // ...and with UNHIDE_PX more room it is.
+    expect([...keepHidden(at(72), avail + UNHIDE_PX, hidden)]).toEqual([]);
+  });
+
+  it("cuts Name below its minimum only down to its floor", () => {
+    const name = col({ ...NAME, floor: 120 }, 300);
+    const short = col(SHORT, 48);
+    // 168 + 48 do not fit 180: Name goes to 132, not further than 120.
+    expect(fitWidths([name, short], 180)).toEqual([132, 48]);
+    expect(fitWidths([name, short], 100)).toEqual([120, 48]);
+    expect(floorTotal([name, short])).toBe(168);
+    expect(minTotal([name, short])).toBe(216);
   });
 });

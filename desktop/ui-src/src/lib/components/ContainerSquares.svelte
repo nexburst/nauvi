@@ -4,7 +4,7 @@
   // shape for its state (see `Look`), its colour, and a tooltip; the cell's
   // text alternative names every container for screen readers.
   import { containersSummary, lookTone, parseContainers, squareText } from "../containerStates";
-  import StateGlyph from "./StateGlyph.svelte";
+  import ContainerSquare from "./ContainerSquare.svelte";
 
   let { cell }: { cell: string } = $props();
 
@@ -23,7 +23,7 @@
       title={squareText(s)}
       aria-hidden="true"
     >
-      <StateGlyph look={s.look} size={s.init ? 8 : 10} />
+      <ContainerSquare look={s.look} size={s.init ? 8 : 10} />
     </span>
   {/each}
   <span class="sr-only">{containersSummary(squares)}</span>

@@ -58,7 +58,8 @@ describe("helm helpers", () => {
     expect(statusClass("deployed")).toBe("phase-Running");
     expect(statusClass("failed")).toBe("phase-Failed");
     expect(statusClass("pending-upgrade")).toBe("phase-Pending");
-    expect(statusClass("superseded")).toBe("");
+    expect(statusClass("superseded")).toBe("phase-Superseded");
+    expect(statusClass("uninstalled")).toBe("phase-Uninstalled");
     expect(statusClass("")).toBe("");
   });
 

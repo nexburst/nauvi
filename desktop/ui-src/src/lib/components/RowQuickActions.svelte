@@ -9,14 +9,28 @@
     key: string;
     icon: IconName;
   }
+
+  /** A quick action's button, and the row's ⋮ (px): 24 px, the smallest
+   *  target WCAG 2.5.8 passes without spacing, as the buttons touch. */
+  const BUTTON_PX = 24;
+  /** Quick actions a row shows: a pod's Logs, Shell and Edit YAML, so with
+   *  the ⋮ its column is 96 px (#614). */
+  export const MAX_QUICK = 3;
+  /** The actions column's padding, both sides together. */
+  const PAD_PX = 0;
+
+  /** The width of a table's actions column (#614): room for `n` quick
+   *  actions and the ⋮, reserved on every row, so they never cover a cell. */
+  export function actionsWidth(n: number): number {
+    return PAD_PX + (n + 1) * BUTTON_PX;
+  }
 </script>
 
 <script lang="ts">
   import Icon from "../icons/Icon.svelte";
 
   /** A row's own actions on hover (#482), so the ⋮ menu is not the only
-   *  way to them. Drawn over the end of the row's last cell, in the row's
-   *  tint, beside its ⋮ (inside the sticky ⋮ cell). */
+   *  way to them. In the row's actions column, before its ⋮ (#614). */
   let { name, items, run }: { name: string; items: Quick[]; run: (e: MouseEvent, verb: QuickVerb) => void } = $props();
 </script>
 
@@ -36,20 +50,8 @@
 
 <style>
   .quick {
-    position: absolute;
-    right: 100%;
-    top: 0;
-    bottom: 0;
     display: flex;
     align-items: center;
-    gap: 2px;
-    padding: 0 2px 0 14px;
-    background:
-      linear-gradient(var(--row-bg, transparent), var(--row-bg, transparent)),
-      var(--bg);
-    /* Fades in over the cell it covers. */
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 12px);
-    mask-image: linear-gradient(to right, transparent, #000 12px);
   }
   .quick-btn {
     all: unset;
@@ -57,7 +59,9 @@
     align-items: center;
     justify-content: center;
     width: 24px;
-    height: 22px;
+    height: 24px;
+    /* Compact rows are 22 px. */
+    max-height: 100%;
     border-radius: 5px;
     color: var(--text-muted);
     cursor: pointer;

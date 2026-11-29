@@ -4,7 +4,7 @@
 // the table's width with `fitWidths` (columnFit.ts). The table passes what
 // it shows through `Source`; the layout is plain arithmetic on a resize.
 import { untrack } from "svelte";
-import { CELL_PAD, fitWidths, longest, middleCut, minTotal, rowsSignature, sample, settle } from "../columnFit";
+import { CELL_PAD, fitWidths, floorTotal, keepHidden, longest, middleCut, rowsSignature, sample, settle } from "../columnFit";
 import type { FitInput, Measure } from "../columnFit";
 import { cellWidth, STATUS_ICON_PX } from "../columns";
 import type { Column, Ctx, Row } from "../columns";
@@ -44,6 +44,8 @@ export class TableFit {
   #rows = 0;
   /** `rowsSignature` of the rows last measured. */
   #shown = "";
+  /** What `#kept` hid last, and for which width, rows and columns. */
+  #sticky: { at: string; hidden: Set<string> } | null = null;
   /** A cut generated name keeps its end (`logger-84…-x7k2p`). */
   #middle = cached((text, width) => (this.#cell ? middleCut(text, width, this.#cell) : text));
 
@@ -60,26 +62,56 @@ export class TableFit {
     return Math.max(cells, (this.#heads.get(key) ?? 0) + (this.src.sortKey() === key ? ARROW_PX : 0));
   }
 
-  readonly inputs: FitInput[] = $derived.by(() => {
+  /** Every column the user wants, with what it asks for. */
+  readonly #all: { col: Column; input: FitInput }[] = $derived.by(() => {
     const user = this.src.userWidths();
+    const sort = this.src.sortKey();
     return this.src.columns().map((c) => ({
-      fit: c.fit,
-      natural: this.natural(c.key) ?? c.fit.min,
-      user: this.dragging?.key === c.key ? this.dragging.px : user[c.key],
+      col: c,
+      input: {
+        // The sorted column is never hidden for room (#614).
+        fit: c.key === sort && c.fit.hide ? { ...c.fit, hide: undefined } : c.fit,
+        natural: this.natural(c.key) ?? c.fit.min,
+        user: this.dragging?.key === c.key ? this.dragging.px : user[c.key],
+      },
     }));
   });
+  /** The ones there is room for (#614): QoS, IP, then Node go when even
+   *  cut the columns are wider than the table. What the table draws.
+   *  On the same rows in the same width, with the same sizes and sort,
+   *  a column hidden comes back only with room to spare (`keepHidden`):
+   *  a cell's value changing back and forth does not blink it. */
+  readonly #kept = $derived.by(() => {
+    const all = this.#all;
+    const at = `${this.avail}|${this.#shown}|${all.map((a) => `${a.col.key}:${a.input.user ?? ""}:${a.input.fit.hide ?? ""}`).join(",")}`;
+    const before = this.#sticky;
+    const prev = before?.at === at ? new Set(all.flatMap((a, i) => (before.hidden.has(a.col.key) ? [i] : []))) : undefined;
+    const out = keepHidden(
+      all.map((a) => a.input),
+      this.avail,
+      prev,
+    );
+    this.#sticky = { at, hidden: new Set([...out].map((i) => all[i].col.key)) };
+    return out.size === 0 ? this.#all : this.#all.filter((_, i) => !out.has(i));
+  });
+  readonly columns: Column[] = $derived(this.#kept.map((a) => a.col));
+  /** The user's columns hidden for lack of room. */
+  readonly hidden: Column[] = $derived(
+    this.#kept === this.#all ? [] : this.#all.filter((a) => !this.#kept.includes(a)).map((a) => a.col),
+  );
+  readonly inputs: FitInput[] = $derived(this.#kept.map((a) => a.input));
   /** Each column's width, px. */
   readonly widths: number[] = $derived(fitWidths(this.inputs, this.avail));
   /** The columns' width together: at least what their minimums need. */
   readonly total: number = $derived(
     Math.max(
-      minTotal(this.inputs),
+      floorTotal(this.inputs),
       this.widths.reduce((a, b) => a + b, 0),
     ),
   );
   /** The px left for a cell's text, per column. */
   readonly textWidths: number[] = $derived(
-    this.widths.map((w, i) => w - CELL_PAD - (this.src.columns()[i]?.cls ? STATUS_ICON_PX : 0)),
+    this.widths.map((w, i) => w - CELL_PAD - (this.columns[i]?.cls ? STATUS_ICON_PX : 0)),
   );
 
   /** Measure in the fonts of `grid` (cells) and its first header. */
@@ -128,6 +160,15 @@ export class TableFit {
         for (const t of longest(entries.map((e) => col.text(e.row, ctx)))) w = Math.max(w, cellWidth(col, t, cell));
         next.set(col.key, Math.ceil(w));
       }
+      // No rows (a filter that matches nothing): the columns keep the
+      // widths of the last rows shown (#614), so Name does not take the
+      // whole table and the headers do not jump.
+      if (entries.length === 0) {
+        for (const [k, w] of this.#naturals) if (next.has(k)) next.set(k, w);
+        this.#naturals = new Map(next);
+        this.#heads = heads;
+        return;
+      }
       // A column narrowing a little keeps its width (no jitter), while the
       // same rows are shown; other rows (a filter, a namespace) fit afresh.
       const shown = rowsSignature(entries.map((e) => e.row.key));
@@ -150,7 +191,7 @@ export class TableFit {
     const room = this.textWidths[i];
     const cell = this.#cell;
     if (!cell || room === undefined || !text) return { text, cut: false };
-    if (this.src.columns()[i]?.fit.middle) {
+    if (this.columns[i]?.fit.middle) {
       const shown = this.#middle(text, room);
       return { text: shown, cut: shown !== text };
     }

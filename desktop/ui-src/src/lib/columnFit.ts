@@ -24,6 +24,17 @@ export interface Fit {
   /** A value at least this wide is expected (Age's `9m59s`), so the
    *  column does not widen and narrow as values change. */
   sample?: string;
+  /** Hidden when even the columns that give way leave the table short of
+   *  room, the lowest first (#614: Node, IP, QoS), so a number is never
+   *  cut and the table does not scroll sideways for them. 0 or missing:
+   *  always shown. */
+  hide?: number;
+  /** Below `min`, the narrowest it is cut to once the columns that may be
+   *  hidden are (#614): Name, middle-cut with its whole value in the
+   *  tooltip, rather than the table scrolling sideways. */
+  floor?: number;
+  /** Kept whole before the early hide ranks are (`HIDE_EARLY`): Name. */
+  whole?: boolean;
 }
 
 /** The horizontal padding of a cell (8 px each side). */
@@ -79,7 +90,20 @@ export function fitWidths(cols: readonly FitInput[], avail: number): number[] {
     const at = cols.map((c, i) => (c.user === undefined && c.fit.give === tier ? i : -1)).filter((i) => i >= 0);
     spare += cut(w, at, (i) => Math.min(cols[i].fit.min, w[i]), -spare);
   }
+  if (spare < 0) {
+    const at = cols.map((c, i) => (c.user === undefined && c.fit.floor !== undefined ? i : -1)).filter((i) => i >= 0);
+    cut(w, at, (i) => Math.min(cols[i].fit.floor!, w[i]), -spare);
+  }
   return w;
+}
+
+/** The narrowest the columns get once `floor`s are reached too: a table
+ *  narrower than this scrolls sideways. */
+export function floorTotal(cols: readonly FitInput[]): number {
+  return cols.reduce(
+    (sum, c) => sum + (c.user === undefined && c.fit.floor !== undefined ? Math.min(c.fit.floor, minTotal([c])) : minTotal([c])),
+    0,
+  );
 }
 
 /** Narrows the columns `at` of `w` by up to `need` px in all, the widest
@@ -195,4 +219,66 @@ export function sample<T>(items: readonly T[], max = 1000): T[] {
   if (items.length <= max) return items as T[];
   const step = items.length / max;
   return Array.from({ length: max }, (_, i) => items[Math.floor(i * step)]);
+}
+
+/** Hide ranks up to this go before a `whole` column (Name) is cut (#614):
+ *  Node, IP, QoS and the like; metrics and Namespace only when even cut
+ *  the columns do not fit. */
+export const HIDE_EARLY = 4;
+
+/**
+ * The indexes of `cols` to hide in `avail` px (#614), the lowest `hide`
+ * first: the early ranks while a `whole` column would be cut, then any
+ * rank while the columns at their narrowest (`minTotal`) are wider than
+ * the table. Nothing is hidden before the table's width is known, and
+ * never a column the user sized (`hideable`).
+ */
+export function hiddenForRoom(cols: readonly FitInput[], avail: number): Set<number> {
+  const out = new Set<number>();
+  if (avail <= 0) return out;
+  const order = cols
+    .map((c, i) => [hideable(c) ? c.fit.hide! : 0, i] as const)
+    .filter(([h]) => h > 0)
+    .sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const shed = (need: number, maxRank: number) => {
+    let total = need;
+    for (const [h, i] of order) {
+      if (total <= avail || h > maxRank) break;
+      if (out.has(i)) continue;
+      total -= minTotal([cols[i]]);
+      out.add(i);
+    }
+  };
+  // A whole Name first: what it asks for, the others at their narrowest.
+  shed(
+    cols.reduce((sum, c) => sum + (c.fit.whole && c.user === undefined ? wanted(c) : minTotal([c])), 0),
+    HIDE_EARLY,
+  );
+  shed(minTotal(cols.filter((_, i) => !out.has(i))), Infinity);
+  return out;
+}
+
+/** Whether a column may be hidden for room: it has a rank and the user
+ *  did not size it. */
+function hideable(c: FitInput): boolean {
+  return (c.fit.hide ?? 0) > 0 && c.user === undefined;
+}
+
+/** How much more room than it needs a hidden column waits for before it
+ *  comes back (`keepHidden`): more than a status word grows by. */
+export const UNHIDE_PX = 48;
+
+/**
+ * `hiddenForRoom` with no blinking (#614): a column goes as soon as there
+ * is no room for it, but one hidden before (`prev`) comes back only once
+ * it would with UNHIDE_PX less room too. A Status that turns from
+ * ErrImagePull to the wider ImagePullBackOff may hide Node; it does not
+ * show it again when the word turns back. Without `prev`: afresh.
+ */
+export function keepHidden(cols: readonly FitInput[], avail: number, prev?: ReadonlySet<number>): Set<number> {
+  const out = hiddenForRoom(cols, avail);
+  if (!prev || avail <= 0) return out;
+  const tight = hiddenForRoom(cols, avail - UNHIDE_PX);
+  for (const i of prev) if (cols[i] && hideable(cols[i]) && tight.has(i)) out.add(i);
+  return out;
 }

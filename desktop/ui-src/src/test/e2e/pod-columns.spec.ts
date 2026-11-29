@@ -83,7 +83,9 @@ test("the Controlled By link opens the owner's detail", async ({ page }) => {
 });
 
 test("columns that don't fit scroll sideways, the header with the rows", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  // Narrow: the default columns that may go have gone (#614), and the ones
+  // the user turned on still do not fit; those stay, and scroll.
+  await page.setViewportSize({ width: 1024, height: 800 });
   await openApp(page);
   await openKind(page, "Pods");
   const scroller = page.locator(".table .scroller");

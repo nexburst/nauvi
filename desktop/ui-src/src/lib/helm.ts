@@ -57,8 +57,9 @@ export function statusClass(status: string): string {
     case "failed":
       return "phase-Failed";
     case "superseded":
+      return "phase-Superseded";
     case "uninstalled":
-      return "";
+      return "phase-Uninstalled";
     default:
       // pending-install, pending-upgrade, pending-rollback, uninstalling
       return status ? "phase-Pending" : "";
