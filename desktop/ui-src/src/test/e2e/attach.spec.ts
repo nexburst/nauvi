@@ -62,7 +62,7 @@ test("All containers merges a pod's containers, each line tagged with its contai
   const call = await fake.lastCall("cmdStreamPodAllLogs");
   expect(call).toMatchObject({ namespace: "demo", name: "web-1", options: { container: null, tailLines: 200 } });
   // Previous logs are per container.
-  await expect(logs.getByRole("checkbox", { name: "Previous" })).toBeDisabled();
+  await expect(logs.getByRole("button", { name: "Previous" })).toBeDisabled();
   // The single-container stream was replaced.
   expect(await fake.activeLogStreams()).toEqual([call.streamId]);
 

@@ -23,7 +23,7 @@ test("with the dock hidden, one click on Terminal opens a local terminal at the 
   await expect(terminalButton(page)).toHaveText("Terminal");
   await expect(terminalButton(page)).toHaveAttribute("title", /\(Ctrl\+Shift\+` or Ctrl\+Shift\+J or Ctrl\+T\)$/);
   await terminalButton(page).click();
-  await expect(dock(page).getByRole("tab")).toHaveText(["kind-dev · default"]);
+  await expect(dock(page).getByRole("tab")).toHaveText(["Terminal · kind-dev/default"]);
   await expect.poll(() => fake.calls("cmdLocalShellStart")).toHaveLength(1);
   expect(await fake.lastCall("cmdLocalShellStart")).toMatchObject({ namespace: "default" });
 

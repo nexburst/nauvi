@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { after, before, describe, it } from "node:test";
 import { By } from "selenium-webdriver";
 import { deleteNamespace, kubectl, tempNamespace, waitPodReady } from "../lib/cluster.mjs";
-import { followButton, logLines, logStatus, openLogOptions, openPodLogs, pane } from "../lib/dock.mjs";
+import { followButton, logLines, logStatus, openLogOptions, openPodLogs, pane, previousButton } from "../lib/dock.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
 
 const T = { timeout: 180_000 };
@@ -322,7 +322,7 @@ describe("area 4: pod log viewer", { timeout: 20 * 60_000 }, () => {
     console.log(`prefix colours: ${JSON.stringify([...colors])}`);
     assert.notEqual(colors.get("[app]"), colors.get("[sidecar]"), "each container has its own colour");
     assert.ok(!prefixes.some(([n]) => n.includes("setup")), "the init container is not followed");
-    const previous = await checkbox(app, id, "Previous");
+    const previous = await previousButton(app, id);
     assert.equal(await previous.isEnabled(), false, "Previous is disabled with All containers");
     // The filter matches the prefix too.
     const input = await app.find(By.css(`${pane(id)} input[type="search"]`));
@@ -358,7 +358,7 @@ describe("area 4: pod log viewer", { timeout: 20 * 60_000 }, () => {
     const current = await app.waitFor(async () => (await logLines(app, rid)).find((l) => l.startsWith("boot ")), {
       message: "the current run's boot line",
     });
-    await (await checkbox(app, rid, "Previous")).click();
+    await (await previousButton(app, rid)).click();
     const prev = await app.waitFor(
       async () => {
         const l = await logLines(app, rid);

@@ -2,22 +2,23 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { openApp, openKind, row } from "./helpers";
 
-// #492: at 1280x800 with the pod's panel open, a log tab has one toolbar row
-// and room for at least 12 lines. #493: "Previous" says which run is shown,
-// a finished run is not followed, and the previous run is offered while the
-// current one has not logged anything.
+// #492, #616: at 1280x800 with the pod's panel open, a log tab has one row
+// of chrome (the toolbar) and room for at least 15 lines. #493: "Previous"
+// says which run is shown, a finished run is not followed, and the previous
+// run is offered while the current one has not logged anything.
 
 const dock = (page: Page) => page.getByTestId("dock");
 const panel = (page: Page) => page.getByTestId("detail-panel");
 const pane = (page: Page, tabId: string) => dock(page).locator(`[data-testid="dock-pane"][data-tab="${tabId}"]`);
-const context = (page: Page, tabId: string) => pane(page, tabId).getByTestId("dock-context");
+const run = (page: Page, tabId: string) => pane(page, tabId).getByTestId("log-run");
+const previous = (page: Page, tabId: string) => pane(page, tabId).getByRole("button", { name: "Previous", exact: true });
 
 async function openCrashedLogs(page: Page) {
   await row(page, "crashed").click({ button: "right" });
   await page.getByRole("menu").getByRole("menuitem", { name: "Logs", exact: true }).click();
 }
 
-test("one toolbar row and at least 12 lines at 1280x800 with the panel open", async ({ page }) => {
+test("one row of chrome and at least 15 lines at 1280x800 with the panel open", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const fake = await openApp(page);
   await openKind(page, "Pods");
@@ -37,10 +38,14 @@ test("one toolbar row and at least 12 lines at 1280x800 with the panel open", as
     expect(b.y).toBeGreaterThanOrEqual(box.y);
     expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height);
   }
-  // No second heading: the context line names the pod.
+  // No second heading and no context line (#616): the tab names the pod.
   await expect(p.locator("h3")).toHaveCount(0);
+  await expect(p.getByTestId("dock-context")).toHaveCount(0);
   const out = (await p.getByTestId("log-output").boundingBox())!;
-  expect(Math.floor(out.height / 18)).toBeGreaterThanOrEqual(12);
+  // The toolbar sits right under the tab strip.
+  const strip = (await dock(page).getByRole("tablist").boundingBox())!;
+  expect(box.y - (strip.y + strip.height)).toBeLessThan(4);
+  expect(Math.floor(out.height / 18)).toBeGreaterThanOrEqual(15);
   expect(fake.errors).toEqual([]);
 });
 
@@ -85,16 +90,16 @@ test("Previous names the run and its exit code; a finished run is not followed",
   const id = "logs:demo/crashed";
   await expect.poll(() => fake.calls("cmdStreamPodLogs")).toHaveLength(1);
   // Waiting to restart: the current log is the run that crashed.
-  await expect(context(page, id)).toContainText(
-    "container app, last run, exited with code 137 (OOMKilled), 3m ago; waiting to restart: CrashLoopBackOff, from all time",
-  );
+  await expect(run(page, id)).toHaveText("last run, exited with code 137 (OOMKilled), 3m ago; waiting to restart: CrashLoopBackOff");
+  await expect(previous(page, id)).toHaveAttribute("aria-pressed", "false");
   const follow = pane(page, id).getByTestId("log-follow");
   await expect(follow).toBeEnabled();
 
-  await pane(page, id).getByRole("checkbox", { name: "Previous" }).check();
+  await previous(page, id).click();
+  await expect(previous(page, id)).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => fake.calls("cmdStreamPodLogs")).toHaveLength(2);
   expect((await fake.lastCall("cmdStreamPodLogs")).previous).toBe(true);
-  await expect(pane(page, id).getByTestId("log-run")).toHaveText("previous run, exited with code 137 (OOMKilled), 3m ago");
+  await expect(run(page, id)).toHaveText("previous run, exited with code 137 (OOMKilled), 3m ago");
   await expect(follow).toBeDisabled();
   await expect(follow).toHaveAttribute("title", "A finished run cannot be followed");
 
@@ -104,15 +109,16 @@ test("Previous names the run and its exit code; a finished run is not followed",
   await expect(pane(page, id).getByTestId("log-line")).toHaveText(["FATAL: out of memory", "[end of the previous run]"]);
 
   // A previous run that is gone: the sentence, without an end marker.
-  await pane(page, id).getByRole("checkbox", { name: "Previous" }).uncheck();
-  await pane(page, id).getByRole("checkbox", { name: "Previous" }).check();
+  await previous(page, id).click();
+  await previous(page, id).click();
   await expect.poll(() => fake.calls("cmdStreamPodLogs")).toHaveLength(4);
   const gone = "The logs of the previous run are no longer on the node: Kubernetes keeps only the last finished run, and the container runtime may already have removed it.";
   await page.evaluate((m) => window.__fake.emitLogEnd(m), gone);
   await expect(pane(page, id).getByTestId("log-line")).toHaveText([gone]);
 
   // Off again: the current run, followed.
-  await pane(page, id).getByRole("checkbox", { name: "Previous" }).uncheck();
+  await previous(page, id).click();
+  await expect(previous(page, id)).toHaveAttribute("aria-pressed", "false");
   await expect(follow).toBeEnabled();
   await expect(follow).toHaveText("Following");
   expect(fake.errors).toEqual([]);
@@ -129,14 +135,14 @@ test("a restarted container that has not logged yet offers the run that crashed"
   await openCrashedLogs(page);
   const id = "logs:demo/crashed";
   await expect.poll(() => fake.calls("cmdStreamPodLogs")).toHaveLength(1);
-  await expect(context(page, id)).toContainText("current run, started 4s ago after 2 restarts");
+  await expect(run(page, id)).toHaveText("current run, started 4s ago after 2 restarts");
   const offer = pane(page, id).getByTestId("log-offer");
   await expect(offer).toContainText("This run has not logged anything yet.");
   await offer.getByRole("button", { name: "Show the run that crashed" }).click();
   await expect.poll(() => fake.calls("cmdStreamPodLogs")).toHaveLength(2);
   expect((await fake.lastCall("cmdStreamPodLogs")).previous).toBe(true);
-  await expect(pane(page, id).getByRole("checkbox", { name: "Previous" })).toBeChecked();
-  await expect(pane(page, id).getByTestId("log-run")).toHaveText("previous run, exited with code 1, 5s ago");
+  await expect(previous(page, id)).toHaveAttribute("aria-pressed", "true");
+  await expect(run(page, id)).toHaveText("previous run, exited with code 1, 5s ago");
   await expect(offer).toHaveCount(0);
   expect(fake.errors).toEqual([]);
 });

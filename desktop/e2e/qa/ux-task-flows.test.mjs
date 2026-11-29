@@ -28,7 +28,7 @@ import { after, before, describe, it } from "node:test";
 import { By, Key } from "selenium-webdriver";
 import { ARTIFACTS, CONTEXT, REPO, byTestId, xq } from "../lib/app.mjs";
 import { deleteNamespace, kubectl, tempNamespace } from "../lib/cluster.mjs";
-import { aliasKubeconfig, dockPaneIds, logLines, pane, paneTerminal } from "../lib/dock.mjs";
+import { aliasKubeconfig, dockPaneIds, logLines, pane, paneTerminal, previousButton } from "../lib/dock.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
 import { terminal } from "../lib/terminal.mjs";
 import { setTheme } from "../lib/theme.mjs";
@@ -281,7 +281,7 @@ describe("UX task flows (#486)", { timeout: 30 * 60_000 }, () => {
     step("3. Logs: open, previous, search", 2);
     const id = `logs:${shop}/payments-worker`;
     await app.find(By.css(pane(id)));
-    await (await app.find(By.xpath(`//*[@data-testid='dock']//label[contains(normalize-space(),'Previous')]`))).click();
+    await (await previousButton(app, id)).click();
     step("3. Logs: open, previous, search", 1);
     // The crashed run's lines, or (#486, #493) the plain "no longer on the node"
     // sentence when the runtime has already dropped them.

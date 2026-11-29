@@ -20,7 +20,7 @@ test("the palette opens a local terminal at the app's context, then closes it", 
   await runPalette(page, "local term", "New local terminal");
 
   // All namespaces and no context namespace: kubectl's `default`.
-  await expect(tabs(page)).toHaveText(["kind-dev · default"]);
+  await expect(tabs(page)).toHaveText(["Terminal · kind-dev/default"]);
   await expect(tabs(page).first()).toHaveAttribute("title", /does not change it/);
   await expect.poll(() => fake.calls("cmdLocalShellStart")).toHaveLength(1);
   expect(await fake.lastCall("cmdLocalShellStart")).toMatchObject({ namespace: "default" });
@@ -46,7 +46,7 @@ test("the palette opens a local terminal at the app's context, then closes it", 
     .poll(async () => (await fake.calls("cmdLocalShellInput")).map((c) => c.data).join(""))
     .toBe("kubectl get pods -A\recho one\recho two\r");
 
-  await dock(page).getByRole("button", { name: "Close kind-dev · default" }).click();
+  await dock(page).getByRole("button", { name: "Close Terminal · kind-dev/default" }).click();
   await expect.poll(() => fake.calls("cmdLocalShellClose")).toEqual([{ session: "local-1" }]);
   expect(fake.errors).toEqual([]);
 });
@@ -59,7 +59,7 @@ test("Ctrl+Shift+` opens a shell in the selected namespace; changing it later le
   await runPalette(page, "ns demo", "demo");
 
   await page.keyboard.press("Control+Shift+Backquote");
-  await expect(tabs(page)).toHaveText(["kind-dev · demo"]);
+  await expect(tabs(page)).toHaveText(["Terminal · kind-dev/demo"]);
   // The terminal loads with its tab (#353), then starts the shell.
   await expect.poll(() => fake.calls("cmdLocalShellStart")).toHaveLength(1);
   expect(await fake.lastCall("cmdLocalShellStart")).toMatchObject({ namespace: "demo" });
@@ -68,11 +68,11 @@ test("Ctrl+Shift+` opens a shell in the selected namespace; changing it later le
   // (The new terminal has the focus, and the palette key goes to the shell there.)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await runPalette(page, "ns kube", "kube-system");
-  await expect(tabs(page)).toHaveText(["kind-dev · demo"]);
+  await expect(tabs(page)).toHaveText(["Terminal · kind-dev/demo"]);
   // Also from inside the terminal, which otherwise keeps every key.
   await pane(page, "local:1").locator(".xterm").click();
   await page.keyboard.press("Control+Shift+Backquote");
-  await expect(tabs(page)).toHaveText(["kind-dev · demo", "kind-dev · kube-system"]);
+  await expect(tabs(page)).toHaveText(["Terminal · kind-dev/demo", "Terminal · kind-dev/kube-system"]);
   await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
   await expect
     .poll(async () => (await fake.calls("cmdLocalShellStart")).map((c) => c.namespace))

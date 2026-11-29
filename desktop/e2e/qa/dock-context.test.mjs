@@ -1,17 +1,18 @@
-// The dock's context line and the port-forward banner (#386).
-// Checks: a log tab and a shell tab start with one line naming the pod, the
-// container and the namespace (and for logs the "since" option); the pod's
-// name opens its panel again once closed. Starting a forward from the pod
-// panel and from a Service's ports shows a banner with Open and Port
-// Forwards; Port Forwards opens the view. Screenshots in light and dark.
+// What a dock tab is attached to (#386) and the port-forward banner.
+// Checks: a log tab's and a shell tab's tooltip names the pod, the
+// container and the namespace (and for logs the "since" option); since
+// #616 there is no line for it above the tab's content. Starting a forward
+// from the pod panel and from a Service's ports shows a banner with Open
+// and Port Forwards; Port Forwards opens the view. Screenshots in light and
+// dark.
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { By } from "selenium-webdriver";
 import { byTestId, xq } from "../lib/app.mjs";
 import { deleteNamespace, httpPodYaml, tempNamespace, waitPodReady } from "../lib/cluster.mjs";
-import { openPodLogs, pane, panelButton } from "../lib/dock.mjs";
-import { setTheme, waitPanelTitle } from "../lib/panels.mjs";
+import { openPodLogs, pane, panelButton, tabTooltip } from "../lib/dock.mjs";
+import { setTheme } from "../lib/panels.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
 
 const T = { timeout: 120_000 };
@@ -31,21 +32,18 @@ spec:
       targetPort: 8080
 `;
 
-/** The context line of a dock tab, as text. */
-function contextLine(app, id) {
-  return app.js(
-    `const el = document.querySelector(arguments[0] + ' [data-testid="dock-context"]'); return el ? el.textContent.replace(/\\s+/g, ' ').trim() : null;`,
-    pane(id),
-  );
-}
-
-/** The context line once it reads `want`; fails with what it read last. */
-async function waitLine(app, id, want) {
+/** The tab's tooltip once it starts with `want`; fails with what it read last. */
+async function waitTip(app, id, want) {
   let last = null;
-  await app.waitFor(async () => (last = await contextLine(app, id)) === want, { message: want }).catch((e) => {
-    throw new Error(`${e.message}; the line read ${JSON.stringify(last)}`);
+  await app.waitFor(async () => (last = await tabTooltip(app, id))?.startsWith(want), { message: want }).catch((e) => {
+    throw new Error(`${e.message}; the tooltip read ${JSON.stringify(last)}`);
   });
   return last;
+}
+
+/** Whether the pane of tab `id` still has a context line above its content. */
+function hasContextLine(app, id) {
+  return app.js(`return !!document.querySelector(arguments[0] + ' [data-testid="dock-context"]')`, pane(id));
 }
 
 function noticeText(app) {
@@ -71,30 +69,23 @@ describe("dock context line and forward banner (#386)", { timeout: 10 * 60_000 }
   after(() => deleteNamespace(ns));
   const s = appSession("dock-context");
 
-  it("a log tab names the pod, container, namespace and since", T, async () => {
+  it("a log tab's tooltip names the pod, container, namespace and since", T, async () => {
     const { app } = s;
     await waitLive(app);
     const id = await openPodLogs(app, ns, "web");
-    const want = `Logs of pod web in namespace ${ns}, container web, from all time`;
-    const line = await waitLine(app, id, want);
-    console.log(`log context: ${line}`);
+    const tip = await waitTip(app, id, `Logs of pod web in namespace ${ns}, container web, from all time`);
+    console.log(`log tab tooltip: ${tip}`);
+    assert.equal(await hasContextLine(app, id), false, "no context line above the toolbar (#616)");
     await shots(app, "logs-context");
-
-    // With the panel closed, the pod's name opens it again.
-    await (await app.find(By.css('[data-testid="detail-panel"] button[aria-label="Close details"]'))).click();
-    await app.waitFor(async () => (await app.driver.findElements(byTestId("detail-panel"))).length === 0, { message: "panel closed" });
-    await (await app.find(By.xpath(`//*[@data-testid='dock-context']//button[normalize-space()='web']`))).click();
-    await waitPanelTitle(app, `${ns}/web`);
-    await app.shot("logs-context-link-opened");
   });
 
-  it("a shell tab names the pod, container and namespace", T, async () => {
+  it("a shell tab's tooltip names the pod, container and namespace", T, async () => {
     const { app } = s;
     await panelButton(app, "Shell");
     const id = `shell:${ns}/web`;
-    const want = `Shell into pod web, container web, in namespace ${ns}`;
-    const line = await waitLine(app, id, want, { message: want });
-    console.log(`shell context: ${line}`);
+    const tip = await waitTip(app, id, `Shell into pod web, container web, in namespace ${ns}`);
+    console.log(`shell tab tooltip: ${tip}`);
+    assert.equal(await hasContextLine(app, id), false, "no context line above the terminal (#616)");
     await shots(app, "shell-context");
   });
 
