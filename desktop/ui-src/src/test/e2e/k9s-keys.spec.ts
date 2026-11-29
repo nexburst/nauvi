@@ -64,27 +64,30 @@ async function selectTwo(page: Page) {
   await expect(page.getByRole("toolbar", { name: "Selection" })).toContainText("2 selected");
 }
 
-test("j Space j Space Ctrl+D Enter deletes both pods; the confirm button has the focus", async ({ page }) => {
+test("j Space j Space Ctrl+D → Enter deletes both pods; the dialog starts on Cancel", async ({ page }) => {
   const fake = await openApp(page);
   await selectTwo(page);
   await page.keyboard.press("Control+d");
-  await expect(dialog(page)).toHaveAccessibleName("Delete 2 Pods");
-  await expect(confirmButton(page)).toBeFocused();
+  await expect(dialog(page)).toHaveAccessibleName("Delete 2 pods?");
+  // The safe choice first (#617): Enter alone deletes nothing.
+  const cancel = dialog(page).getByRole("button", { name: "Cancel" });
+  await expect(cancel).toBeFocused();
   // It shows the focus ring, though the dialog (not a Tab) focused it.
-  await expect(confirmButton(page)).not.toHaveCSS("outline-style", "none");
+  await expect(cancel).not.toHaveCSS("outline-style", "none");
 
   // Tab and the arrows stay between Cancel and Delete.
   await page.keyboard.press("Tab");
-  await expect(dialog(page).getByRole("button", { name: "Cancel" })).toBeFocused();
-  await page.keyboard.press("Tab");
   await expect(confirmButton(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(cancel).toBeFocused();
   await page.keyboard.press("Shift+Tab");
-  await expect(dialog(page).getByRole("button", { name: "Cancel" })).toBeFocused();
-  await page.keyboard.press("ArrowRight");
   await expect(confirmButton(page)).toBeFocused();
   await page.keyboard.press("ArrowLeft");
-  await expect(dialog(page).getByRole("button", { name: "Cancel" })).toBeFocused();
+  await expect(cancel).toBeFocused();
   await page.keyboard.press("ArrowRight");
+  await expect(confirmButton(page)).toBeFocused();
+  // On Delete the ring is red (#617).
+  await expect(confirmButton(page)).not.toHaveCSS("outline-style", "none");
 
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toHaveCount(0);
@@ -99,23 +102,26 @@ test("Escape cancels the dialog Ctrl+D opened; Enter on Cancel cancels too", asy
   const fake = await openApp(page);
   await selectTwo(page);
   await page.keyboard.press("Control+d");
-  await expect(confirmButton(page)).toBeFocused();
+  await expect(dialog(page).getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
 
   await page.keyboard.press("Control+d");
-  await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toHaveCount(0);
   expect(await fake.calls("cmdBulkDelete")).toEqual([]);
   expect(await fake.calls("cmdRunAction")).toEqual([]);
 });
 
-test("a delete from a menu focuses the confirm button too", async ({ page }) => {
+test("a delete from a menu starts on Cancel too; a restart on its confirm button", async ({ page }) => {
   await openApp(page);
   await openKind(page, "Deployments");
   await row(page, "web").click({ button: "right" });
   await page.getByRole("menu").getByRole("menuitem", { name: "Delete" }).click();
+  await expect(dialog(page).getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await row(page, "web").click({ button: "right" });
+  await page.getByRole("menu").getByRole("menuitem", { name: "Restart" }).click();
   await expect(confirmButton(page)).toBeFocused();
   // A dialog with a field starts on it.
   await page.keyboard.press("Escape");
@@ -128,6 +134,7 @@ test("on a protected cluster the same keys stop at the type-the-name field", asy
   const fake = await openApp(page, protectedDev);
   await selectTwo(page);
   await page.keyboard.press("Control+d");
+  await page.keyboard.press("ArrowRight");
   await expect(confirmButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
   const input = protectedConfirm(page).getByTestId("protected-confirm-input");
@@ -145,8 +152,8 @@ test("on a protected cluster the same keys stop at the type-the-name field", asy
   await page.keyboard.press("Escape");
   await expect(protectedConfirm(page)).toHaveCount(0);
   await expect(dialog(page)).toContainText("Cancelled: nothing was changed");
-  // Back on the action dialog's confirm button.
-  await expect(confirmButton(page)).toBeFocused();
+  // Back on the action dialog, on its Cancel (#617).
+  await expect(dialog(page).getByRole("button", { name: "Cancel" })).toBeFocused();
   expect(await fake.calls("cmdBulkDelete")).toEqual([]);
 });
 
@@ -355,9 +362,11 @@ test("at 1280x800 no key in ? runs into its description", async ({ page }) => {
     const out: string[] = [];
     for (const dt of el.querySelectorAll("dt")) {
       const dd = dt.nextElementSibling as HTMLElement;
-      const left = dd.getBoundingClientRect().left;
+      const b = dd.getBoundingClientRect();
       for (const k of dt.querySelectorAll("kbd, .or")) {
-        if (k.getBoundingClientRect().right > left + 0.5) out.push(`${k.textContent} / ${dd.textContent}`);
+        const a = k.getBoundingClientRect();
+        const hit = a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom && a.bottom > b.top;
+        if (hit) out.push(`${k.textContent} / ${dd.textContent}`);
       }
     }
     return out;

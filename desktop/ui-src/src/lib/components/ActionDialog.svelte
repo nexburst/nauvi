@@ -2,9 +2,10 @@
   import ClusterLabel from "./ClusterLabel.svelte";
   import ModeBadge from "./ModeBadge.svelte";
   import { contextMode, protect } from "../stores/contextMode.svelte";
-  import { currentContextName } from "../stores/app.svelte";
   import { contextLabel } from "../stores/catalog.svelte";
-  import { confirmCopy, isDestructive, listTargets } from "../actions";
+  import { controllerOf, confirmCopy, deleteLead, isDestructive, listTargets } from "../actions";
+  import type { ControllerInfo } from "../actions";
+  import { api } from "../cluster";
   import { actionUi, canConfirm, closeDialog, confirmRequest } from "../stores/actions.svelte";
   import ForwardDialog from "./ForwardDialog.svelte";
   import DebugDialog from "./DebugDialog.svelte";
@@ -13,11 +14,43 @@
 
   const req = $derived(actionUi.request);
   const copy = $derived(
-    req ? confirmCopy(req.action, req.kind.resource.kind, req.targets.length, req.replicas) : null,
+    req ? confirmCopy(req.action, req.kind.resource.kind, req.targets.length, req.replicas, req.targets[0]?.name) : null,
   );
   const danger = $derived(req ? isDestructive(req.action, req.replicas) : false);
   const drain = $derived(actionUi.drain);
   const failures = $derived(actionUi.failures);
+
+  /** Where the objects are: one namespace, several, or none (cluster scoped). */
+  const namespaces = $derived(req ? [...new Set(req.targets.map((t) => t.namespace).filter(Boolean))] : []);
+
+  // A delete says what owns the objects (#617): an owned pod comes back, so
+  // "permanently" would be wrong. Read from their owner references, for up
+  // to LOOKUPS objects; more, and the dialog makes no claim either way.
+  const LOOKUPS = 8;
+  let controllers = $state.raw<ControllerInfo[]>([]);
+  $effect(() => {
+    const r = req;
+    controllers = [];
+    if (!r || r.action.id !== "delete" || r.targets.length > LOOKUPS) return;
+    let live = true;
+    const cluster = api(r.cluster);
+    void Promise.all(
+      r.targets.map((t) =>
+        cluster.cmdGetResourceDetail(r.kind.resource, t.namespace, t.name).then(
+          (d): ControllerInfo => controllerOf(d.owners),
+          (): ControllerInfo => undefined,
+        ),
+      ),
+    ).then((found) => {
+      if (live) controllers = found;
+    });
+    return () => {
+      live = false;
+    };
+  });
+  const lead = $derived(
+    req?.action.id === "delete" ? deleteLead(controllers, req.kind.resource.kind) : (copy?.lead ?? ""),
+  );
 
   function onkeydown(e: KeyboardEvent) {
     if (!req) return;
@@ -69,7 +102,7 @@
       use:returnFocus
       onkeydown={(e) => dialogEl && dialogKeydown(e, dialogEl)}
     >
-      <h2 class:danger>{copy.title}</h2>
+      <h2>{copy.title}</h2>
 
       {#if drain}
         <p class="lead">Draining <strong>{drain.node}</strong></p>
@@ -106,16 +139,28 @@
           <button type="button" class="btn" onclick={closeDialog}>Close</button>
         </div>
       {:else}
-        <p class="lead">{copy.lead}</p>
-        <p class="where eyebrow" data-testid="action-cluster">
-          on <ClusterLabel id={currentContextName()} />
-          <ModeBadge mode={contextMode(currentContextName())} name={contextLabel(currentContextName())} />
+        <!-- Where it runs: the cluster in its colour and mode, then the
+             namespace (#617). -->
+        <p class="where" data-testid="action-cluster">
+          <span class="chip"><ClusterLabel id={req.cluster} /></span>
+          <ModeBadge mode={contextMode(req.cluster)} name={contextLabel(req.cluster)} />
+          {#if namespaces.length === 1}
+            <span class="sep" aria-hidden="true">·</span>
+            <span data-testid="action-namespace">namespace <span class="mono">{namespaces[0]}</span></span>
+          {:else if namespaces.length > 1}
+            <span class="sep" aria-hidden="true">·</span>
+            <span data-testid="action-namespace">{namespaces.length} namespaces</span>
+          {/if}
         </p>
-        <ul class="targets">
-          {#each listTargets(req.targets) as name, i (i)}
-            <li class="mono">{name}</li>
-          {/each}
-        </ul>
+        {#if lead}<p class="lead" data-testid="action-lead">{lead}</p>{/if}
+        <!-- One object is named in the title; several are listed. -->
+        {#if req.targets.length > 1 || req.action.id !== "delete"}
+          <ul class="targets">
+            {#each listTargets(req.targets) as name, i (i)}
+              <li class="mono">{name}</li>
+            {/each}
+          </ul>
+        {/if}
 
         {#if req.action.input === "replicas"}
           <label class="field">
@@ -155,7 +200,8 @@
             type="button"
             class="btn confirm"
             data-testid="action-confirm"
-            class:danger
+            class:primary={!danger}
+            class:danger-fill={danger}
             disabled={!canConfirm(req)}
             onclick={confirmRequest}
           >
@@ -170,9 +216,25 @@
 <style>
   .where {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    margin: -2px 0 8px;
+    margin: 0 0 10px;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 1px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .where .mono {
+    color: var(--text);
   }
   .backdrop {
     position: fixed;
@@ -195,9 +257,6 @@
   h2 {
     margin: 0 0 10px;
     font-size: 15px;
-  }
-  h2.danger {
-    color: var(--error-text);
   }
   .lead {
     margin: 0 0 8px;
@@ -250,10 +309,6 @@
     justify-content: flex-end;
     gap: 8px;
     margin-top: 8px;
-  }
-  .confirm.danger {
-    border-color: var(--red);
-    color: var(--error-text);
   }
   .btn:disabled {
     opacity: 0.4;

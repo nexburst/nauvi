@@ -26,7 +26,7 @@
       <p>You have edits that are not saved. They will be lost.</p>
       <div class="buttons">
         <button type="button" class="btn" use:focus onclick={() => answerDiscard(false)}>Keep editing</button>
-        <button type="button" class="btn danger" onclick={() => answerDiscard(true)}>Discard changes</button>
+        <button type="button" class="btn danger-fill" onclick={() => answerDiscard(true)}>Discard changes</button>
       </div>
     </div>
   </div>
@@ -62,9 +62,5 @@
     justify-content: flex-end;
     gap: 8px;
     margin-top: 12px;
-  }
-  .danger {
-    border-color: var(--red);
-    color: var(--error-text);
   }
 </style>

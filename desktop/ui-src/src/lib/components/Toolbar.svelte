@@ -75,7 +75,7 @@
     <ExportCsv {kind} />
   {/if}
   {#if !overview && app.view !== HELM_CHARTS_VIEW && app.view !== IMAGE_SECURITY_VIEW}
-    <button type="button" class="btn primary create" title="Create resources from YAML" onclick={openCreate}
+    <button type="button" class="btn accent create" title="Create resources from YAML" onclick={openCreate}
       >+ Create</button
     >
   {/if}

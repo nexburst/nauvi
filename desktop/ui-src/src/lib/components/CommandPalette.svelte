@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { completeQuery, rankItems, withReasons } from "../palette";
+  import { completeQuery, GROUP_LABELS, rankItems, withReasons, withSearch } from "../palette";
   import { visibleCluster } from "../cluster";
   import type { Ranked } from "../palette";
   import { reloadNamespaces } from "../stores/app.svelte";
   import { activeTable, closePalette, keyboard } from "../stores/keyboard.svelte";
-  import { paletteAccess, paletteItems, recentIds, rememberPick } from "../stores/palette.svelte";
+  import { paletteAccess, paletteItems, recentIds, rememberPick, searchItems } from "../stores/palette.svelte";
   import { isTab } from "../keys";
 
   /** Ctrl/Cmd+K: fuzzy search over kinds, namespaces, contexts, objects and actions. */
@@ -29,7 +29,9 @@
   // The item Tab completed to: it stays highlighted in the new results.
   let keep: string | null = null;
 
-  const results: Ranked[] = $derived(rankItems(withReasons(items, reasons), query, recentIds()));
+  const results: Ranked[] = $derived(
+    withSearch(rankItems(withReasons(items, reasons), query, recentIds()), query, searchItems(query)),
+  );
 
   $effect(() => {
     void query;
@@ -159,7 +161,7 @@
     <ul id="palette-list" role="listbox" aria-label="Results" bind:this={listEl}>
       {#each results as r, i (r.item.id)}
         {#if i === 0 || results[i - 1].group !== r.group}
-          <li class="group" role="presentation">{r.group}</li>
+          <li class="group" role="presentation">{GROUP_LABELS[r.group]}</li>
         {/if}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li
@@ -191,6 +193,13 @@
         <li class="none" role="presentation">No matches</li>
       {/each}
     </ul>
+    <!-- The keys, always in view (#617). -->
+    <p class="legend" data-testid="palette-legend">
+      <span><kbd>↵</kbd> open</span>
+      <span><kbd>↑↓</kbd> move</span>
+      <span><kbd>Tab</kbd> complete</span>
+      <span><kbd>Esc</kbd> close</span>
+    </p>
   </div>
 </div>
 
@@ -253,10 +262,26 @@
   }
   .group {
     padding: 8px 10px 2px;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
     color: var(--text-muted);
+  }
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 28px;
+    margin: 0;
+    padding: 0 12px;
+    border-top: 1px solid var(--border);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
   .label {
     overflow: hidden;

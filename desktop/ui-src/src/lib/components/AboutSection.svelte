@@ -60,15 +60,6 @@
     flex-direction: column;
     gap: 8px;
   }
-  legend {
-    padding: 0;
-    margin-bottom: 8px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-muted);
-  }
   .row {
     display: flex;
     align-items: center;

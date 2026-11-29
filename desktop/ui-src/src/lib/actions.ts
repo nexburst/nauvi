@@ -66,14 +66,16 @@ export interface Copy {
 }
 
 /** The wording of the confirmation: names the kind, the count and the effect. */
-export function confirmCopy(action: ActionDef, kind: string, count: number, replicas: number): Copy {
+export function confirmCopy(action: ActionDef, kind: string, count: number, replicas: number, name = ""): Copy {
   const noun = count === 1 ? kind : `${count} ${kind}s`;
   const verb = VERB[action.id];
   switch (action.id) {
     case "delete":
+      // What happens to it (an owner recreates it, or it is gone for good)
+      // is `deleteLead`'s, once the owners are known (#617).
       return {
-        title: `Delete ${noun}`,
-        lead: count === 1 ? `This permanently deletes the ${kind}:` : `This permanently deletes ${count} ${kind}s:`,
+        title: count === 1 ? `Delete ${kindNoun(kind)} ${name}?` : `Delete ${count} ${kindNoun(kind)}s?`,
+        lead: "",
         warning: "",
         button: count === 1 ? "Delete" : `Delete ${count}`,
       };
@@ -111,6 +113,49 @@ export function confirmCopy(action: ActionDef, kind: string, count: number, repl
     default:
       return { title: `${verb} ${noun}`, lead: `${verb}:`, warning: "", button: verb };
   }
+}
+
+/** A kind as a word in a sentence: "pod" for Pod, but "ConfigMap" stays
+ *  as it is (a lower-cased "configmap" reads as a typo). */
+export function kindNoun(kind: string): string {
+  return /^[A-Z][a-z]+$/.test(kind) ? kind.toLowerCase() : kind;
+}
+
+/** The controller that owns an object: `null` when nothing does,
+ *  `undefined` while it is not known (being read, or the read failed). */
+export type ControllerInfo = { kind: string; name: string } | null | undefined;
+
+/** Controllers that put a deleted object back (a pod of a ReplicaSet, a
+ *  ReplicaSet of a Deployment). Others (a Job, an operator's resource) may. */
+const RECREATES = new Set(["ReplicaSet", "StatefulSet", "DaemonSet", "ReplicationController", "Deployment"]);
+
+/** The controller among an object's owner references, if any. */
+export function controllerOf(owners: readonly { kind: string; name: string; controller: boolean }[]): ControllerInfo {
+  const c = owners.find((o) => o.controller);
+  return c ? { kind: c.kind, name: c.name } : null;
+}
+
+/**
+ * What a delete does to the objects (#617): their owner makes new ones, or
+ * nothing does and they are gone for good. "Permanently" only when it is
+ * known that nothing owns them; "" while that is not known.
+ */
+export function deleteLead(controllers: readonly ControllerInfo[], kind: string): string {
+  if (controllers.length === 0 || controllers.some((c) => c === undefined)) return "";
+  const noun = kindNoun(kind);
+  if (controllers.length === 1) {
+    const c = controllers[0]!;
+    if (c === null) return `Nothing owns this ${noun}, so it is deleted permanently.`;
+    return RECREATES.has(c.kind)
+      ? `Its ${c.kind} ${c.name} creates a replacement.`
+      : `Its owner, ${c.kind} ${c.name}, may create a replacement.`;
+  }
+  const owned = controllers.filter((c) => c !== null).length;
+  if (owned === 0) return `Nothing owns these ${noun}s, so they are deleted permanently.`;
+  if (owned === controllers.length) return "Each has an owner that may create a replacement.";
+  const rest = controllers.length - owned;
+  const have = owned === 1 ? "has" : "have";
+  return `${owned} of them ${have} an owner that may create a replacement; the other ${rest} are deleted permanently.`;
 }
 
 /** "3/5" in a workload's ready column: the desired count is the second number. */

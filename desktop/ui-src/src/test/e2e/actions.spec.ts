@@ -59,9 +59,13 @@ test("a delete is confirmed in a dialog that names the object", async ({ page })
   await openKind(page, "Deployments");
   await (await contextMenu(page, "web")).getByRole("menuitem", { name: "Delete" }).click();
 
-  await expect(dialog(page)).toHaveAccessibleName("Delete Deployment");
-  await expect(dialog(page)).toContainText("This permanently deletes the Deployment:");
-  await expect(dialog(page).getByRole("listitem")).toHaveText(["demo/web"]);
+  await expect(dialog(page)).toHaveAccessibleName("Delete deployment web?");
+  // Where (#617): the cluster, then the namespace; nothing owns it.
+  await expect(page.getByTestId("action-cluster")).toContainText("kind-dev");
+  await expect(page.getByTestId("action-namespace")).toHaveText("namespace demo");
+  await expect(page.getByTestId("action-lead")).toHaveText(
+    "Nothing owns this deployment, so it is deleted permanently.",
+  );
   expect(await fake.calls("cmdRunAction")).toEqual([]);
 
   // Cancel does nothing.
@@ -174,8 +178,10 @@ test("bulk delete names every object and lists partial failures", async ({ page 
 
   // The context menu on a selected row acts on the whole selection.
   await (await contextMenu(page, "db-0")).getByRole("menuitem", { name: "Delete 3 selected…" }).click();
-  await expect(dialog(page)).toHaveAccessibleName("Delete 3 Pods");
-  await expect(dialog(page)).toContainText("This permanently deletes 3 Pods:");
+  await expect(dialog(page)).toHaveAccessibleName("Delete 3 pods?");
+  await expect(page.getByTestId("action-lead")).toHaveText(
+    "1 of them has an owner that may create a replacement; the other 2 are deleted permanently.",
+  );
   await expect(dialog(page).getByRole("listitem")).toHaveText(["demo/crashed", "demo/db-0", "demo/web-1"]);
 
   await dialog(page).getByRole("button", { name: "Delete 3" }).click();

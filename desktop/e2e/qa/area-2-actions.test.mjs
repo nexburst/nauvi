@@ -291,7 +291,8 @@ describe("area 2: resource actions", { timeout: 20 * 60_000 }, () => {
     await menuItem(app, "Delete");
     const text = await app.waitFor(() => actionDialogText(app), { message: "the delete dialog" });
     console.log(`delete dialog: ${text}`);
-    assert.match(text, new RegExp(`${ns}/qa-stuck`));
+    assert.match(text, /Delete pod qa-stuck\?/);
+    assert.match(text, new RegExp(`namespace ${ns}`));
     await (await dialogButton(app, "Delete")).click();
     await waitActionDialogClosed(app);
     await app.waitFor(async () => /Terminating/.test((await cell(app, "qa-stuck", "Status")) ?? ""), {

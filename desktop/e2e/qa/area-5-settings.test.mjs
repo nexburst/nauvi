@@ -113,10 +113,9 @@ describe("area 5: Settings page and themes", { timeout: 10 * 60_000 }, () => {
       tail,
     );
     await app.js(`
-      for (const l of document.querySelectorAll('[data-testid="settings"] label.choice')) {
-        const t = l.textContent.trim();
-        const i = l.querySelector('input[type="checkbox"]');
-        if ((t === "Show timestamps" || t === "Wrap long lines") && !i.checked) i.click();
+      for (const id of ["set-timestamps", "set-wrap"]) {
+        const i = document.querySelector('[data-testid="settings"] #' + id);
+        if (!i.checked) i.click();
       }`);
     await app.waitFor(async () => {
       const logs = app.profile.settings()?.logs;

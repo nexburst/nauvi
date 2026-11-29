@@ -62,7 +62,7 @@
           <button type="button" class="btn" onclick={() => close(null)}>Cancel</button>
           <button
             type="button"
-            class="btn confirm"
+            class="btn primary confirm"
             data-testid="protected-confirm-button"
             disabled={!matches}
             onclick={confirm}

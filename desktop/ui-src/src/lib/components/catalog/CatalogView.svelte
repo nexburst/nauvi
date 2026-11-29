@@ -143,7 +143,7 @@
       </label>
     {/if}
     <button type="button" class="btn" onclick={() => void checkAll()}>Check all</button>
-    <button type="button" class="btn primary" aria-expanded={adding} onclick={() => (adding = !adding)}
+    <button type="button" class="btn accent" aria-expanded={adding} onclick={() => (adding = !adding)}
       >Add kubeconfig…</button
     >
   </div>
@@ -166,7 +166,7 @@
           ? "The pasted kubeconfig saved by nauvi is deleted."
           : "The file itself is not changed."}
       </span>
-      <button type="button" class="btn primary" onclick={confirmRemove}>Remove</button>
+      <button type="button" class="btn danger-fill" onclick={confirmRemove}>Remove</button>
       <button type="button" class="btn" onclick={() => (removing = null)}>Cancel</button>
     </div>
   {/if}

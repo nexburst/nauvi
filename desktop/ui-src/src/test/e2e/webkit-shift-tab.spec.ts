@@ -59,12 +59,13 @@ test("WebKitGTK's Shift+Tab goes round a confirm dialog's buttons", async ({ pag
   const fake = await openApp(page);
   await selectTwo(page);
   await page.keyboard.press("Control+d");
-  await expect(confirmButton(page)).toBeFocused();
+  // A delete starts on Cancel (#617).
   const cancel = dialog(page).getByRole("button", { name: "Cancel" });
-  expect(await webkitShiftTab(page)).toBe(true);
   await expect(cancel).toBeFocused();
   expect(await webkitShiftTab(page)).toBe(true);
   await expect(confirmButton(page)).toBeFocused();
+  expect(await webkitShiftTab(page)).toBe(true);
+  await expect(cancel).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
   expect(await fake.calls("cmdBulkDelete")).toEqual([]);
@@ -74,6 +75,7 @@ test("WebKitGTK's Shift+Tab stays in a protected cluster's type-the-name prompt"
   const fake = await openApp(page, protectedDev);
   await selectTwo(page);
   await page.keyboard.press("Control+d");
+  await page.keyboard.press("ArrowRight");
   await expect(confirmButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
   const input = protectedConfirm(page).getByTestId("protected-confirm-input");

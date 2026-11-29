@@ -35,7 +35,7 @@
   import { backgroundClusters } from "../stores/clusterStates.svelte";
 
   const mac = isMacPlatform();
-  const zoomHint = `${shortcutHint("zoomIn", mac)}, ${shortcutHint("zoomOut", mac)} and ${shortcutHint("zoomReset", mac)} zoom this window; other windows take the zoom when they open`;
+  const zoomHint = `${shortcutHint("zoomIn", mac)}, ${shortcutHint("zoomOut", mac)} and ${shortcutHint("zoomReset", mac)} zoom this window; others take it when they open`;
 
   /** The Settings page (gear in the header, Mod+, or the palette). Every
    *  change applies and is saved at once. */
@@ -197,6 +197,30 @@
   function focus(node: HTMLElement) {
     node.focus();
   }
+
+  // The section in view (#617): with every section on the page (All
+  // settings, a search), the list shows where the scroll is.
+  let inView = $state("");
+  function spy() {
+    const el = pane;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + 8;
+    let here = "";
+    for (const f of el.querySelectorAll<HTMLElement>("[data-section]")) {
+      if (f.hidden || f.classList.contains("nomatch") || f.getClientRects().length === 0) continue;
+      here ||= f.dataset.section ?? "";
+      if (f.getBoundingClientRect().bottom > top) {
+        here = f.dataset.section ?? "";
+        break;
+      }
+    }
+    inView = here;
+  }
+  $effect(() => {
+    void section;
+    void q;
+    queueMicrotask(spy);
+  });
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -218,36 +242,45 @@
               class="tab"
               class:all={s.id === "all"}
               aria-selected={!searching && section === s.id}
+              class:here={(searching ? matches > 0 : section === "all") && inView === s.id}
+              aria-current={(searching ? matches > 0 : section === "all") && inView === s.id ? "location" : undefined}
               onclick={() => pick(s.id)}>{s.label}</button
             >
           {/each}
         </div>
       </div>
-      <div class="pane" bind:this={pane} data-testid="settings-pane">
-    <fieldset hidden={!on("appearance")}>
-      <legend>Theme</legend>
-      <div class="choices" role="radiogroup" aria-label="Theme">
-        {#each THEMES as t (t.value)}
-          <label class="choice">
-            <input
-              type="radio"
-              name="theme"
-              value={t.value}
-              checked={current.theme === t.value}
-              onchange={() => setTheme(t.value)}
-            />
-            {t.label}
-          </label>
-        {/each}
+      <div class="pane" bind:this={pane} onscroll={spy} data-testid="settings-pane">
+    <!-- Each setting: its label and a one-line description on the left, the
+         control on the right; help is one sentence, the rest under
+         Details (#617). -->
+    <fieldset data-testid="zoom-settings" data-section="appearance" hidden={!on("appearance")}>
+      <legend>Theme and zoom</legend>
+      <div class="setting">
+        <div class="text">
+          <span class="name" id="set-theme">Theme</span>
+          <p class="desc">System follows your desktop's light or dark preference.</p>
+        </div>
+        <div class="segmented" role="radiogroup" aria-labelledby="set-theme" data-testid="theme-control">
+          {#each THEMES as t (t.value)}
+            <label class="seg">
+              <input
+                type="radio"
+                name="theme"
+                value={t.value}
+                checked={current.theme === t.value}
+                onchange={() => setTheme(t.value)}
+              />
+              <span>{t.label}</span>
+            </label>
+          {/each}
+        </div>
       </div>
-      <p class="muted hint">System follows your desktop's light or dark preference.</p>
-    </fieldset>
-
-    <fieldset data-testid="zoom-settings" hidden={!on("appearance")}>
-      <legend>Zoom and text</legend>
-      <div class="row">
-        <span>Zoom: <span data-testid="zoom-level">{current.zoom}%</span></span>
-        <span class="buttons">
+      <div class="setting">
+        <div class="text">
+          <span class="name">Zoom: <span data-testid="zoom-level">{current.zoom}%</span></span>
+          <p class="desc">{zoomHint}.</p>
+        </div>
+        <span class="controls">
           <button type="button" class="btn" aria-label="Zoom out" disabled={current.zoom <= ZOOM_STEPS[0]} onclick={zoomOut}
             >−</button
           >
@@ -261,10 +294,14 @@
           <button type="button" class="btn" disabled={current.zoom === DEFAULT_ZOOM} onclick={zoomReset}>Reset</button>
         </span>
       </div>
-      <label class="row">
-        <span>Terminal font size</span>
-        <span class="buttons">
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-term-font">Terminal font size</label>
+          <p class="desc">Applies to open terminals at once.</p>
+        </div>
+        <span class="controls">
           <input
+            id="set-term-font"
             class="input font"
             type="number"
             aria-label="Terminal font size"
@@ -279,36 +316,107 @@
           />
           px
         </span>
-      </label>
-      <p class="muted hint">
-        {zoomHint}. The terminal font size applies to open terminals at once.
-      </p>
+      </div>
     </fieldset>
 
-    <fieldset data-testid="kubectl-settings" hidden={!on("editor")}>
+    <fieldset data-testid="time-settings" data-section="appearance" hidden={!on("appearance")}>
+      <legend>Times</legend>
+      <div class="setting">
+        <div class="text">
+          <span class="name" id="set-zone">Time zone</span>
+          <p class="desc">For usage charts, notifications, the footer and Jump to time in logs.</p>
+        </div>
+        <div class="segmented" role="radiogroup" aria-label="Time zone">
+          {#each ZONES as z (z.value)}
+            <label class="seg">
+              <input
+                type="radio"
+                name="time-zone"
+                value={z.value}
+                checked={current.time_zone === z.value}
+                onchange={() => updateSettings({ time_zone: z.value })}
+              />
+              <span>{z.label}</span>
+            </label>
+          {/each}
+        </div>
+      </div>
+      <details class="more">
+        <summary>Details</summary>
+        <p>Log lines keep the time they were written with.</p>
+      </details>
+    </fieldset>
+
+    <fieldset data-testid="layout-settings" data-section="appearance" hidden={!on("appearance")}>
+      <legend>Layout</legend>
+      <div class="setting">
+        <div class="text">
+          <span class="name">Table rows</span>
+          <p class="desc">Compact fits more rows on the screen.</p>
+        </div>
+        <div class="segmented" role="radiogroup" aria-label="Table row height">
+          {#each ROW_HEIGHTS as r (r.value)}
+            <label class="seg">
+              <input
+                type="radio"
+                name="row-height"
+                value={r.value}
+                checked={current.row_height === r.value}
+                onchange={() => updateSettings({ row_height: r.value as RowHeight })}
+              />
+              <span>{r.label}</span>
+            </label>
+          {/each}
+        </div>
+      </div>
+      <div class="setting">
+        <div class="text">
+          <span class="name">Detail panel width: {current.detail_width}px</span>
+          <p class="desc">Drag the panel's left edge to resize it.</p>
+        </div>
+        <button type="button" class="btn" disabled={current.detail_width === DEFAULT_DETAIL_WIDTH} onclick={resetWidth}
+          >Reset</button
+        >
+      </div>
+      <details class="more">
+        <summary>Details</summary>
+        <p>The last context, view and namespaces, and each table's sort and columns, are remembered too.</p>
+      </details>
+    </fieldset>
+
+    <fieldset data-testid="kubectl-settings" data-section="editor" hidden={!on("editor")}>
       <legend>Local terminal</legend>
-      <label class="choice">
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-kubectl-match">Offer a kubectl that matches the cluster</label>
+          <p class="desc">When yours is more than one minor version off, download the matching one from dl.k8s.io.</p>
+        </div>
         <input
+          id="set-kubectl-match"
           type="checkbox"
           checked={current.kubectl_match}
           onchange={(e) => updateSettings({ kubectl_match: e.currentTarget.checked })}
         />
-        Offer a kubectl that matches the cluster
-      </label>
-      <p class="muted hint">
-        When your kubectl is more than one minor version from the cluster, a local terminal offers to download the
-        matching one from dl.k8s.io. Its SHA-256 is checked against the one dl.k8s.io itself publishes: that catches
-        a corrupted download, not a compromised dl.k8s.io. It is used only in this app's local terminals, never in
-        place of your own.
-      </p>
+      </div>
+      <details class="more">
+        <summary>Details</summary>
+        <p>
+          Its SHA-256 is checked against the one dl.k8s.io itself publishes: that catches a corrupted download, not a
+          compromised dl.k8s.io. It is used only in this app's local terminals, never in place of your own.
+        </p>
+      </details>
     </fieldset>
 
-    <fieldset data-testid="editor-settings" hidden={!on("editor")}>
+    <fieldset data-testid="editor-settings" data-section="editor" hidden={!on("editor")}>
       <legend>YAML editor</legend>
-      <label class="row">
-        <span>Font size</span>
-        <span class="buttons">
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-editor-font">Font size</label>
+          <p class="desc">Applies to open editors at once.</p>
+        </div>
+        <span class="controls">
           <input
+            id="set-editor-font"
             class="input font"
             type="number"
             aria-label="Editor font size"
@@ -323,10 +431,14 @@
           />
           px
         </span>
-      </label>
-      <label class="row">
-        <span>Tab size</span>
+      </div>
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-tab-size">Tab size</label>
+          <p class="desc">Tab and Enter indent by this much.</p>
+        </div>
         <select
+          id="set-tab-size"
           class="select"
           aria-label="Editor tab size"
           value={String(current.editor_tab_size)}
@@ -336,15 +448,18 @@
             <option value={String(n)}>{n} spaces</option>
           {/each}
         </select>
-      </label>
-      <p class="muted hint">Tab and Enter indent by the tab size. Both apply to open editors at once.</p>
+      </div>
     </fieldset>
 
-    <fieldset hidden={!on("editor")}>
+    <fieldset data-section="editor" hidden={!on("editor")}>
       <legend>Log defaults</legend>
-      <label class="row">
-        <span>Tail</span>
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-tail">Tail</label>
+          <p class="desc">How many lines a log view starts with.</p>
+        </div>
         <select
+          id="set-tail"
           class="select"
           aria-label="Default tail lines"
           value={TAIL_OPTIONS.includes(current.logs.tail) ? current.logs.tail : "200"}
@@ -354,48 +469,97 @@
             <option value={t}>{tailLabel(t)}</option>
           {/each}
         </select>
-      </label>
-      <label class="choice">
+      </div>
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-timestamps">Show timestamps</label>
+          <p class="desc">The time each line was written, before it.</p>
+        </div>
         <input
+          id="set-timestamps"
           type="checkbox"
           checked={current.logs.timestamps}
           onchange={(e) => setLogs({ timestamps: e.currentTarget.checked })}
         />
-        Show timestamps
-      </label>
-      <label class="choice">
-        <input type="checkbox" checked={current.logs.wrap} onchange={(e) => setLogs({ wrap: e.currentTarget.checked })} />
-        Wrap long lines
-      </label>
-    </fieldset>
-
-    <fieldset data-testid="time-settings" hidden={!on("appearance")}>
-      <legend>Times</legend>
-      <div class="choices" role="radiogroup" aria-label="Time zone">
-        {#each ZONES as z (z.value)}
-          <label class="choice">
-            <input
-              type="radio"
-              name="time-zone"
-              value={z.value}
-              checked={current.time_zone === z.value}
-              onchange={() => updateSettings({ time_zone: z.value })}
-            />
-            {z.label}
-          </label>
-        {/each}
       </div>
-      <p class="muted hint">
-        For the clocks in usage charts, notifications and the footer, and for HH:MM in the log viewer's Jump to time.
-        Log lines keep the time they were written with.
-      </p>
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-wrap">Wrap long lines</label>
+          <p class="desc">Off, a long line scrolls sideways.</p>
+        </div>
+        <input id="set-wrap" type="checkbox" checked={current.logs.wrap} onchange={(e) => setLogs({ wrap: e.currentTarget.checked })} />
+      </div>
     </fieldset>
 
-    <fieldset data-testid="idle-settings" hidden={!on("clusters")}>
+    <fieldset data-testid="startup-settings" data-section="app" hidden={!on("app")}>
+      <legend>Startup</legend>
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-autostart">Start nauvi when you log in</label>
+          <p class="desc">Adds the app to your desktop's startup applications.</p>
+        </div>
+        <input
+          id="set-autostart"
+          type="checkbox"
+          aria-label="Start at login"
+          checked={autostart === true}
+          disabled={autostart === null || autostartBusy}
+          onchange={(e) => setAutostart(e.currentTarget)}
+        />
+      </div>
+      {#if autostartError}
+        <p class="hint error" data-testid="autostart-error">{autostartError}</p>
+      {/if}
+    </fieldset>
+
+    <fieldset data-testid="update-settings" data-section="app" hidden={!on("app")}>
+      <legend>Updates</legend>
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-check-updates">Check for updates automatically</label>
+          <p class="desc">Asks GitHub for the latest release on start, then every 12 hours.</p>
+        </div>
+        <input
+          id="set-check-updates"
+          type="checkbox"
+          checked={current.check_updates}
+          onchange={(e) => updateSettings({ check_updates: e.currentTarget.checked })}
+        />
+      </div>
+      <div class="setting">
+        <div class="text">
+          <span class="name">Last check</span>
+          <p class="desc" data-testid="update-status">
+            {#if updates.checking}
+              Checking…
+            {:else if updates.checkError}
+              {updates.checkError}
+            {:else if updates.check}
+              {checkSummary(updates.check)}
+            {:else}
+              Not checked yet.
+            {/if}
+          </p>
+        </div>
+        <button type="button" class="btn" disabled={updates.checking} onclick={() => checkForUpdates(false)}
+          >Check for updates</button
+        >
+      </div>
+      <details class="more">
+        <summary>Details</summary>
+        <p>Nothing is downloaded or installed until you click Install and restart.</p>
+      </details>
+    </fieldset>
+
+    <fieldset data-testid="idle-settings" data-section="clusters" hidden={!on("clusters")}>
       <legend>Background clusters</legend>
-      <label class="row">
-        <span>Disconnect when idle for</span>
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-idle">Disconnect when idle for</label>
+          <p class="desc">A cluster this window does not show, left untouched this long.</p>
+        </div>
         <select
+          id="set-idle"
           class="select"
           aria-label="Disconnect idle clusters after"
           value={String(current.idle_disconnect_minutes)}
@@ -405,7 +569,7 @@
             <option value={String(n)}>{idleChoiceLabel(n)}</option>
           {/each}
         </select>
-      </label>
+      </div>
       {#if backgroundClusters(context).length}
         <ul class="background" data-testid="background-clusters">
           {#each backgroundClusters(context) as c (c.cluster)}
@@ -416,35 +580,46 @@
           {/each}
         </ul>
       {/if}
-      <p class="muted hint">
-        A cluster this window is connected to but does not show is disconnected after this long untouched, unless a
-        port-forward, terminal, log stream or drain runs there. Using it connects it again. Clusters that sign in
-        through a plugin stay connected.
-      </p>
+      <details class="more">
+        <summary>Details</summary>
+        <p>
+          It stays connected while a port-forward, terminal, log stream or drain runs there, and using it connects it
+          again. Clusters that sign in through a plugin stay connected.
+        </p>
+      </details>
     </fieldset>
 
-    <fieldset data-testid="registry-tags-settings" hidden={!on("clusters")}>
+    <fieldset data-testid="registry-tags-settings" data-section="clusters" hidden={!on("clusters")}>
       <legend>Container images</legend>
-      <label class="choice">
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-registry-tags">Show available tags</label>
+          <p class="desc">An Available tags button by each image, which asks its registry on a click.</p>
+        </div>
         <input
+          id="set-registry-tags"
           type="checkbox"
           checked={current.registry_tags}
           onchange={(e) => updateSettings({ registry_tags: e.currentTarget.checked })}
         />
-        Show available tags
-      </label>
-      <p class="muted hint">
-        Adds an Available tags button by each image in the pod and workload panels. A click asks the image's registry,
-        from this computer and over HTTPS only, which newer tags it has. Private registries use your docker login,
-        never the cluster's pull secrets. Nothing is asked until you click.
-      </p>
+      </div>
+      <details class="more">
+        <summary>Details</summary>
+        <p>
+          In the pod and workload panels. The registry is asked from this computer, over HTTPS only. Private
+          registries use your docker login, never the cluster's pull secrets. Nothing is asked until you click.
+        </p>
+      </details>
     </fieldset>
 
     {#if context}
-      <fieldset hidden={!on("clusters")}>
+      <fieldset data-section="clusters" hidden={!on("clusters")}>
         <legend>This cluster</legend>
-        <div class="row">
-          <span class="muted status">Display name, colour, namespaces and the local terminal's folder.</span>
+        <div class="setting">
+          <div class="text">
+            <span class="name">{contextLabel(context)}</span>
+            <p class="desc">Display name, colour, namespaces and the local terminal's folder.</p>
+          </div>
           <button
             type="button"
             class="btn"
@@ -457,11 +632,15 @@
       </fieldset>
     {/if}
 
-    <fieldset data-testid="prometheus-settings" hidden={!on("metrics")}>
+    <fieldset data-testid="prometheus-settings" data-section="metrics" hidden={!on("metrics")}>
       <legend>Prometheus</legend>
-      <label class="row">
-        <span>Service{context ? ` for ${context}` : ""}</span>
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-prometheus">Service{context ? ` for ${context}` : ""}</label>
+          <p class="desc">Empty detects it; namespace/service:port picks one; off uses only metrics-server.</p>
+        </div>
         <input
+          id="set-prometheus"
           class="input prom"
           aria-label="Prometheus Service"
           placeholder="Detect automatically"
@@ -470,22 +649,25 @@
           onchange={savePrometheus}
           onkeydown={(e) => e.key === "Enter" && savePrometheus()}
         />
-      </label>
+      </div>
       {#if promError}
         <p class="hint error" data-testid="prometheus-error">{promError}</p>
       {/if}
-      <div class="row">
-        <span class="muted status" data-testid="prometheus-status">
-          {#if promStatusError}
-            Could not check: {promStatusError}
-          {:else if !promStatus}
-            Checking…
-          {:else if promStatus.target}
-            Using {promStatus.target}{promStatus.from_settings ? " (from Settings)" : " (detected)"}.
-          {:else}
-            {promStatus.note}
-          {/if}
-        </span>
+      <div class="setting">
+        <div class="text">
+          <span class="name">In use</span>
+          <p class="desc" data-testid="prometheus-status">
+            {#if promStatusError}
+              Could not check: {promStatusError}
+            {:else if !promStatus}
+              Checking…
+            {:else if promStatus.target}
+              Using {promStatus.target}{promStatus.from_settings ? " (from Settings)" : " (detected)"}.
+            {:else}
+              {promStatus.note}
+            {/if}
+          </p>
+        </div>
         <button type="button" class="btn" disabled={promChecking} onclick={() => checkPrometheus(true)}
           >Detect again</button
         >
@@ -498,125 +680,50 @@
           onopen={closeSettings}
         />
       {/if}
-      <p class="muted hint">
-        Usage charts show 1h, 6h and 24h from Prometheus, through the API server's service proxy. Leave empty to detect
-        it, type namespace/service:port to choose one, or off to use only metrics-server.
-      </p>
+      <details class="more">
+        <summary>Details</summary>
+        <p>Usage charts show 1h, 6h and 24h from Prometheus, through the API server's service proxy.</p>
+      </details>
     </fieldset>
 
-    <fieldset data-testid="helm-repo-settings" hidden={!on("helm")}>
+    <fieldset data-testid="helm-repo-settings" data-section="helm" hidden={!on("helm")}>
       <legend>Helm repositories</legend>
+      <p class="desc">Shared with the helm command line (its repositories.yaml); the charts are under Helm → Charts.</p>
       <HelmRepos />
-      <p class="muted hint">Shared with the helm command line (its repositories.yaml). Charts are under Helm → Charts.</p>
     </fieldset>
 
-    <fieldset data-testid="startup-settings" hidden={!on("app")}>
-      <legend>Startup</legend>
-      <label class="choice">
-        <input
-          type="checkbox"
-          aria-label="Start at login"
-          checked={autostart === true}
-          disabled={autostart === null || autostartBusy}
-          onchange={(e) => setAutostart(e.currentTarget)}
-        />
-        Start nauvi when you log in
-      </label>
-      {#if autostartError}
-        <p class="hint error" data-testid="autostart-error">{autostartError}</p>
-      {/if}
-      <p class="muted hint">Off unless you turn it on. Adds the app to your desktop's startup applications.</p>
-    </fieldset>
+    <div data-section="agents" hidden={!on("agents")}><AskAiSettings /></div>
+    <div data-section="agents" hidden={!on("agents")}><AgentSettings /></div>
 
-    <fieldset data-testid="update-settings" hidden={!on("app")}>
-      <legend>Updates</legend>
-      <label class="choice">
-        <input
-          type="checkbox"
-          checked={current.check_updates}
-          onchange={(e) => updateSettings({ check_updates: e.currentTarget.checked })}
-        />
-        Check for updates automatically
-      </label>
-      <div class="row">
-        <span class="muted status" data-testid="update-status">
-          {#if updates.checking}
-            Checking…
-          {:else if updates.checkError}
-            {updates.checkError}
-          {:else if updates.check}
-            {checkSummary(updates.check)}
-          {:else}
-            Not checked yet.
-          {/if}
-        </span>
-        <button type="button" class="btn" disabled={updates.checking} onclick={() => checkForUpdates(false)}
-          >Check for updates</button
-        >
-      </div>
-      <p class="muted hint">
-        The check asks GitHub for the latest release: on start, then about every 12 hours while nauvi is open. Nothing is downloaded or installed until you click Install and
-        restart.
-      </p>
-    </fieldset>
+    <div data-section="image-security" hidden={!on("image-security")}><ImageSecuritySettings /></div>
 
-    <fieldset data-testid="layout-settings" hidden={!on("appearance")}>
-      <legend>Layout</legend>
-      <div class="row">
-        <span>Table rows</span>
-        <div class="choices" role="radiogroup" aria-label="Table row height">
-          {#each ROW_HEIGHTS as r (r.value)}
-            <label class="choice">
-              <input
-                type="radio"
-                name="row-height"
-                value={r.value}
-                checked={current.row_height === r.value}
-                onchange={() => updateSettings({ row_height: r.value as RowHeight })}
-              />
-              {r.label}
-            </label>
-          {/each}
-        </div>
-      </div>
-      <div class="row">
-        <span>Detail panel width: {current.detail_width}px</span>
-        <button type="button" class="btn" disabled={current.detail_width === DEFAULT_DETAIL_WIDTH} onclick={resetWidth}
-          >Reset</button
-        >
-      </div>
-      <p class="muted hint">
-        Drag the panel's left edge to resize it. The last context, view and namespaces, and each table's sort and
-        columns, are remembered too.
-      </p>
-    </fieldset>
-
-    <div hidden={!on("agents")}><AskAiSettings /></div>
-    <div hidden={!on("agents")}><AgentSettings /></div>
-
-    <div hidden={!on("image-security")}><ImageSecuritySettings /></div>
-
-    <fieldset data-testid="keyboard-settings" hidden={!on("keyboard")}>
+    <fieldset data-testid="keyboard-settings" data-section="keyboard" hidden={!on("keyboard")}>
       <legend>Keyboard</legend>
-      <label class="choice">
+      <div class="setting">
+        <div class="text">
+          <label class="name" for="set-k9s">k9s keys</label>
+          <p class="desc">Adds the k9s keys that mean something else in nauvi.</p>
+        </div>
         <input
+          id="set-k9s"
           type="checkbox"
           data-testid="k9s-keys"
           checked={current.k9s_keys}
           onchange={(e) => updateSettings({ k9s_keys: e.currentTarget.checked })}
         />
-        k9s keys
-      </label>
-      <p class="muted hint">
-        Adds the k9s keys that mean something else in nauvi: {mac ? "⌃K" : "Ctrl+K"} kills (force deletes) the
-        focused pod{mac ? "" : ", and the command palette stays on Ctrl+P"}, and {mac ? "⇧L" : "Shift+L"} opens
-        a pod's previous logs. The other k9s keys ({mac ? "⌃D" : "Ctrl+D"} delete, d describe, {mac ? "⇧F" : "Shift+F"}
-        port-forward, {mac ? "⇧J" : "Shift+J"} owner, o node, r restart, the sorts and :) always work. ? lists
-        them all.
-      </p>
+      </div>
+      <details class="more">
+        <summary>Details</summary>
+        <p>
+          {mac ? "⌃K" : "Ctrl+K"} kills (force deletes) the focused pod{mac ? "" : ", and the command palette stays on Ctrl+P"},
+          and {mac ? "⇧L" : "Shift+L"} opens a pod's previous logs. The other k9s keys ({mac ? "⌃D" : "Ctrl+D"} delete, d
+          describe, {mac ? "⇧F" : "Shift+F"} port-forward, {mac ? "⇧J" : "Shift+J"} owner, o node, r restart, the sorts
+          and :) always work. ? lists them all.
+        </p>
+      </details>
     </fieldset>
 
-    <div hidden={!on("about")}><AboutSection /></div>
+    <div data-section="about" hidden={!on("about")}><AboutSection /></div>
         {#if matches === 0}<p class="muted none">No setting matches "{q.trim()}".</p>{/if}
       </div>
     </div>
@@ -768,33 +875,121 @@
   fieldset {
     border: none;
     padding: 0;
-    margin: 16px 0 0;
+    margin: 20px 0 0;
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-  legend {
+  /* Section headings, also of the sections other components draw:
+     sentence case at the heading size (#617). */
+  .pane :global(legend) {
     padding: 0;
-    margin-bottom: 8px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-muted);
+    margin-bottom: 4px;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+    color: var(--text);
   }
-  .choices {
-    display: flex;
-    gap: 16px;
-  }
-  .choice,
-  .row {
+  /* One setting: what it is on the left, its control on the right. */
+  .setting {
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 32px;
     font-size: 13px;
   }
-  .row {
-    justify-content: space-between;
+  .setting .text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .setting .name {
+    color: var(--text);
+  }
+  .setting input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 4px;
+    flex-shrink: 0;
+  }
+  .desc {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .controls .btn {
+    min-width: 28px;
+    min-height: 26px;
+  }
+  /* A choice of a few: one control in segments (Theme, Time zone, rows). */
+  .segmented {
+    display: inline-flex;
+    flex-shrink: 0;
+    padding: 2px;
+    gap: 2px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-sunken);
+  }
+  .seg {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .seg input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    /* No look of its own (the segment is the look), but shown: WebDriver
+       clicks only what it sees. */
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+  }
+  .seg:hover {
+    color: var(--text);
+  }
+  .seg:has(input:checked) {
+    background: var(--bg-raised);
+    color: var(--text);
+    box-shadow: 0 0 0 1px var(--border-strong);
+  }
+  .more {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .more summary {
+    width: fit-content;
+    min-height: 24px;
+    display: flex;
+    align-items: center;
+    color: var(--accent);
+    cursor: pointer;
+  }
+  .more p {
+    margin: 4px 0 0;
+  }
+  .tab.here {
+    color: var(--text);
+    box-shadow: inset 2px 0 0 var(--accent);
   }
   .hint {
     margin: 0;
@@ -806,16 +1001,8 @@
   .input.prom {
     width: 260px;
   }
-  .buttons {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
   .input.font {
     width: 64px;
-  }
-  .status {
-    font-size: 12px;
   }
   .background {
     list-style: none;
