@@ -146,7 +146,11 @@ export function sameResource(a: ResourceRef, b: ResourceRef): boolean {
  *  one of the panel's own entries. */
 export type PanelActionId = ActionId | "logs" | "shell" | "edit" | "link" | "askAi" | "addToAskAi";
 
-/** One icon in the detail panel's action header (#218). */
+/** The row menu's groups (#607), in order: what opens a tab, what changes
+ *  the object, what goes to an AI, and the destructive ones last. */
+export type PanelGroup = "open" | "change" | "ai" | "danger";
+
+/** One action of the detail panel's header (#218, #615). */
 export type PanelAction<Spec> = {
   id: PanelActionId;
   /** The row menu's label: the button's accessible name. */
@@ -154,6 +158,7 @@ export type PanelAction<Spec> = {
   /** The tooltip: the label without its "…". */
   tip: string;
   danger: boolean;
+  group: PanelGroup;
 } & (
   | { run: "dock"; spec: Spec }
   | { run: "edit" }
@@ -163,21 +168,45 @@ export type PanelAction<Spec> = {
   | { run: "action"; action: ActionDef }
 );
 
+/** Registry actions that open a tab, as in the row menu. */
+const OPENS: ReadonlySet<ActionId> = new Set(["nodeShell", "attach", "debug"]);
+
 /**
- * The detail panel's actions: the row menu's dock entries (Logs, Shell) and
- * registry actions, plus Edit (the YAML editor) and Copy link (#299).
- * Opening things comes first (Edit too, #494), then the other actions,
- * Copy link, and the destructive ones last.
+ * The detail panel's actions, in the row menu's order and groups (#607):
+ * the dock entries (Logs, Shell) and the registry actions that open a tab,
+ * Edit YAML and the other changes, Ask AI and Add to Ask AI (`askAi`: when
+ * an AI CLI is found and the context is not read-only) and Copy link
+ * (#299), then the destructive ones.
  */
-export function panelActions<Spec>(dock: { label: string; spec: Spec }[], actions: ActionDef[]): PanelAction<Spec>[] {
-  const fromRegistry = (a: ActionDef): PanelAction<Spec> => ({
+export function panelActions<Spec>(
+  dock: { label: string; spec: Spec }[],
+  actions: ActionDef[],
+  askAi = false,
+): PanelAction<Spec>[] {
+  const fromRegistry = (a: ActionDef, group: PanelGroup): PanelAction<Spec> => ({
     id: a.id,
     label: a.label,
     tip: a.label.replace("…", ""),
     danger: a.destructive,
+    group,
     run: "action",
     action: a,
   });
+  const opens = (a: ActionDef) => OPENS.has(a.id) && !a.destructive;
+  const ai: PanelAction<Spec>[] = askAi
+    ? [
+        { id: "askAi", label: "Ask AI about this…", tip: "Ask AI about this", danger: false, group: "ai", run: "askAi" },
+        // Into the AI context list (#608), to ask about several together.
+        {
+          id: "addToAskAi",
+          label: "Add to Ask AI",
+          tip: "Add to the Ask AI list",
+          danger: false,
+          group: "ai",
+          run: "addToAskAi",
+        },
+      ]
+    : [];
   return [
     ...dock.map(
       (d): PanelAction<Spec> => ({
@@ -185,16 +214,47 @@ export function panelActions<Spec>(dock: { label: string; spec: Spec }[], action
         label: d.label,
         tip: d.label,
         danger: false,
+        group: "open",
         run: "dock",
         spec: d.spec,
       }),
     ),
-    // A node's Shell is the registry's, and goes with the dock tabs.
-    ...actions.filter((a) => a.id === "nodeShell").map(fromRegistry),
-    // Right after the tabs that open, as in the row menu (#494).
-    { id: "edit", label: "Edit YAML", tip: "Edit YAML", danger: false, run: "edit" },
-    ...actions.filter((a) => !a.destructive && a.id !== "nodeShell").map(fromRegistry),
-    { id: "link", label: "Copy link", tip: "Copy link", danger: false, run: "link" },
-    ...actions.filter((a) => a.destructive).map(fromRegistry),
+    ...actions.filter(opens).map((a) => fromRegistry(a, "open")),
+    { id: "edit", label: "Edit YAML", tip: "Edit YAML", danger: false, group: "change", run: "edit" },
+    ...actions.filter((a) => !opens(a) && !a.destructive).map((a) => fromRegistry(a, "change")),
+    ...ai,
+    { id: "link", label: "Copy link", tip: "Copy link", danger: false, group: "ai", run: "link" },
+    ...actions.filter((a) => a.destructive).map((a) => fromRegistry(a, "danger")),
   ];
 }
+
+/** How many labelled buttons the action bar holds before More (#615). */
+export const BAR_BUTTONS = 4;
+
+/** The everyday actions, which get a button first: the tabs that open
+ *  (Logs, a pod's or a node's Shell) and Edit YAML. */
+const EVERYDAY: ReadonlySet<PanelActionId> = new Set(["logs", "shell", "nodeShell", "edit"]);
+
+/**
+ * Splits the panel's actions into the bar's labelled buttons and the More
+ * menu (#615): up to `max` buttons, never a destructive one. The everyday
+ * actions first, then the kind's first change (Scale…, Rollout restart,
+ * Cordon), with Ask AI the last button when it is offered. The rest goes
+ * in More, in menu order. `drop` takes that many buttons off before Ask AI,
+ * for a panel too narrow for them all.
+ */
+export function splitBar<Spec>(
+  list: PanelAction<Spec>[],
+  max = BAR_BUTTONS,
+  drop = 0,
+): { bar: PanelAction<Spec>[]; more: PanelAction<Spec>[] } {
+  const ask = list.find((a) => a.id === "askAi");
+  const firstChange = list.find((a) => a.group === "change" && a.run === "action");
+  const candidates = [...list.filter((a) => EVERYDAY.has(a.id)), ...(firstChange ? [firstChange] : [])];
+  const room = Math.max(0, max - (ask ? 1 : 0) - drop);
+  const buttons = candidates.slice(0, room);
+  if (ask) buttons.push(ask);
+  const picked = new Set(buttons);
+  return { bar: buttons, more: list.filter((a) => !picked.has(a)) };
+}
+

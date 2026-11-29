@@ -38,7 +38,7 @@ test("the pod panel has the generic overview: owner, labels, annotations, condit
 
   // The owner link opens the ReplicaSet in the generic panel.
   await p.getByRole("button", { name: "ReplicaSet/web-5d8f" }).click();
-  await expect(panel(page).locator(".title")).toHaveText("ReplicaSet demo/web-5d8f");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("ReplicaSet demo/web-5d8f");
   // Leaving the pod panel stopped its detail watch; the new panel has its own.
   await expect.poll(() => fake.activeDetailWatches()).toEqual(["detail-2"]);
   expect(fake.errors).toEqual([]);
@@ -217,7 +217,7 @@ test("the generic panel updates live and shows deletion too", async ({ page }) =
   const fake = await openApp(page);
   await openKind(page, "Deployments");
   await row(page, "web").click();
-  await expect(panel(page).locator(".title")).toHaveText("Deployment demo/web");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Deployment demo/web");
   await expect.poll(() => fake.activeDetailWatches()).toHaveLength(1);
   await expect(panel(page).getByText("No events.")).toBeVisible();
 

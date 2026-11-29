@@ -39,7 +39,7 @@ test("the pod panel charts usage per container against requests and limits", asy
   await openKind(page, "Pods");
   await row(page, "web-1").click();
   const charts = panel(page).getByTestId("usage-charts");
-  await expect(charts.getByTestId("usage-since")).toHaveText(/^Collecting since \d\d:\d\d\./);
+  await expect(charts.getByTestId("usage-source")).toContainText(/^From metrics-server since \d\d:\d\d /);
   const cpu = charts.getByTestId("usage-chart-cpu");
   const mem = charts.getByTestId("usage-chart-memory");
   // The pod's total and one line per container.

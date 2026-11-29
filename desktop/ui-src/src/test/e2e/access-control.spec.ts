@@ -4,7 +4,7 @@ import { column, openApp, openKind, row, showAllKinds } from "./helpers";
 
 const panel = (page: Page) => page.locator("aside");
 const group = (page: Page, title: string) => panel(page).getByRole("region", { name: title, exact: true });
-const title = (page: Page) => panel(page).locator(".title");
+const title = (page: Page) => panel(page).getByRole("heading", { level: 2 });
 
 test("Access Control has the RBAC kinds, in Lens's order", async ({ page }) => {
   await openApp(page);

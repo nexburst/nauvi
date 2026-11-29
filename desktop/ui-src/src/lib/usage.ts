@@ -136,14 +136,17 @@ export const USAGE_RANGES: { value: UsageRange; label: string }[] = [
   { value: "24h", label: "24h" },
 ];
 
-/** Where the charts' samples come from, for the line above them. */
-export function usageSourceText(view: UsageHistoryView): string {
-  if (view.source === "prometheus") return `From Prometheus (${view.prometheus}), last ${view.range}.`;
-  return `Collecting since ${clockTime(view.history.since)}. History starts when a view with metrics opens and keeps 30 minutes.`;
-}
-
-/** Why Prometheus was not used, when a range asked for it ("" otherwise). */
-export function fallbackNote(view: UsageHistoryView): string {
-  if (!view.note) return "";
-  return `${view.note} Showing the metrics-server history instead.`;
+/** Where the charts' samples come from (#615): one line above them, and
+ *  what else there is to say (why Prometheus was not used, how far back
+ *  the history goes) for its Details. */
+export function usageSource(view: UsageHistoryView): { line: string; details: string[] } {
+  if (view.source === "prometheus") return { line: `From Prometheus (${view.prometheus}), last ${view.range}.`, details: [] };
+  const why = !view.note ? "" : /^No Prometheus/.test(view.note) ? " (no Prometheus found)" : " (Prometheus not used)";
+  return {
+    line: `From metrics-server since ${clockTime(view.history.since)}${why}.`,
+    details: [
+      ...(view.note ? [`${view.note} Showing the metrics-server history instead.`] : []),
+      "History starts when a view with metrics opens and keeps 30 minutes.",
+    ],
+  };
 }

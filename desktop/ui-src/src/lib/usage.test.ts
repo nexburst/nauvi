@@ -2,14 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { UsageHistoryView, UsageReference } from "./bindings";
 import {
   clockTime,
-  fallbackNote,
   frameFor,
   linePoints,
   niceMax,
   niceMaxBytes,
   refLines,
   sparkPoints,
-  usageSourceText,
+  usageSource,
   yOf,
 } from "./usage";
 
@@ -113,14 +112,22 @@ describe("usage source (#47 phase 2)", () => {
 
   it("names Prometheus and the range, or when collecting started", () => {
     const prom = view({ source: "prometheus", range: "6h", prometheus: "monitoring/prometheus-k8s:web" });
-    expect(usageSourceText(prom)).toBe("From Prometheus (monitoring/prometheus-k8s:web), last 6h.");
-    expect(usageSourceText(view({}))).toMatch(/^Collecting since 10:42\. /);
+    expect(usageSource(prom)).toEqual({ line: "From Prometheus (monitoring/prometheus-k8s:web), last 6h.", details: [] });
+    expect(usageSource(view({}))).toEqual({
+      line: "From metrics-server since 10:42.",
+      details: ["History starts when a view with metrics opens and keeps 30 minutes."],
+    });
   });
 
-  it("says why Prometheus was not used", () => {
-    expect(fallbackNote(view({}))).toBe("");
-    expect(fallbackNote(view({ note: "Not allowed to reach Prometheus." }))).toBe(
-      "Not allowed to reach Prometheus. Showing the metrics-server history instead.",
+  it("says in one short line why Prometheus was not used, the whole of it in the details", () => {
+    const none = usageSource(
+      view({ note: "No Prometheus Service found (looked for prometheus-k8s, kube-prometheus-stack-prometheus and the label app.kubernetes.io/name=prometheus)." }),
     );
+    expect(none.line).toBe("From metrics-server since 10:42 (no Prometheus found).");
+    expect(none.details[0]).toMatch(/^No Prometheus Service found \(looked for prometheus-k8s, .*\)\. Showing the metrics-server history instead\.$/);
+    expect(none.details).toHaveLength(2);
+    const refused = usageSource(view({ note: "Not allowed to reach Prometheus." }));
+    expect(refused.line).toBe("From metrics-server since 10:42 (Prometheus not used).");
+    expect(refused.details[0]).toBe("Not allowed to reach Prometheus. Showing the metrics-server history instead.");
   });
 });

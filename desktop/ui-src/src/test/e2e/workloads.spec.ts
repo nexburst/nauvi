@@ -288,7 +288,8 @@ test("a workload panel charts its pods' summed usage, from both sources", async 
   await row(page, "web").click();
   const charts = page.getByTestId("detail-panel").getByTestId("usage-charts");
   // No Prometheus: the metrics-server history, with why.
-  await expect(charts.getByTestId("usage-since")).toHaveText(/^Collecting since/);
+  await expect(charts.getByTestId("usage-source")).toContainText(/^From metrics-server since .* \(no Prometheus found\)\./);
+  await charts.getByRole("button", { name: "Details" }).click();
   await expect(charts.getByTestId("usage-note")).toContainText("No Prometheus Service found");
   const cpu = charts.getByTestId("usage-chart-cpu");
   await expect(cpu.locator('polyline[data-series="pods"]')).toHaveCount(1);

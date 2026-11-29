@@ -30,7 +30,7 @@ test("without an AI CLI there is no Ask AI button, and the palette says what to 
   await expect(page.getByTestId("ask-ai-header")).toHaveCount(0);
   await openKind(page, "Pods");
   await row(page, "web-1").click();
-  await expect(bar(page).getByRole("button", { name: "Copy link" })).toBeVisible();
+  await expect(bar(page).getByRole("button", { name: "More" })).toBeVisible();
   await expect(bar(page).getByRole("button", { name: "Ask AI about this…" })).toHaveCount(0);
 
   await runPalette(page, "ask ai", "Ask AI…");

@@ -13,7 +13,7 @@ async function openObject(page: Page, kindLabel: string, name: string, title: st
   const fake = await openApp(page);
   await openKind(page, kindLabel);
   await row(page, name).click();
-  await expect(panel(page).locator(".title")).toHaveText(title);
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(title);
   await expect.poll(() => fake.activeDetailWatches()).toHaveLength(1);
   return fake;
 }
@@ -47,14 +47,14 @@ test("a Deployment shows its summary, ReplicaSets and pods, and rows open them",
   await expect(group(page, "ConfigMaps")).toContainText("volume config, envFrom (app)");
   await expect(group(page, "Secrets")).toContainText("db-creds");
   await group(page, "ConfigMaps").getByRole("button", { name: "settings" }).click();
-  await expect(p.locator(".title")).toHaveText("ConfigMap demo/settings");
+  await expect(p.getByRole("heading", { level: 2 })).toHaveText("ConfigMap demo/settings");
   expect(fake.errors).toEqual([]);
 });
 
 test("the link in a row opens the ReplicaSet", async ({ page }) => {
   await openObject(page, "Deployments", "web", "Deployment demo/web");
   await group(page, "ReplicaSets").getByRole("button", { name: "web-5d8f" }).click();
-  await expect(panel(page).locator(".title")).toHaveText("ReplicaSet demo/web-5d8f");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("ReplicaSet demo/web-5d8f");
 });
 
 test("related objects reload when the detail watch reports a change, and on Refresh", async ({ page }) => {
@@ -103,7 +103,7 @@ test("plain rows, empty groups and a group that could not load", async ({ page }
 
   await openKind(page, "Config Maps");
   await row(page, "settings").click();
-  await expect(panel(page).locator(".title")).toHaveText("ConfigMap demo/settings");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("ConfigMap demo/settings");
   await expect(group(page, "Used by pods")).toContainText("pods is forbidden");
 });
 
@@ -129,7 +129,7 @@ test("a related link clears a filter that would hide the opened object, and keep
   await row(page, "web-1").click();
   await expect(panel(page).locator(".title")).toHaveText("demo/web-1");
   await group(page, "ConfigMaps").getByRole("button", { name: "settings" }).click();
-  await expect(panel(page).locator(".title")).toHaveText("ConfigMap demo/settings");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("ConfigMap demo/settings");
   await expect(filter).toHaveValue("");
   await expect(row(page, "settings")).toHaveClass(/selected/);
   await expect(page.getByTestId("empty-state")).toHaveCount(0);
@@ -138,9 +138,9 @@ test("a related link clears a filter that would hide the opened object, and keep
   await openKind(page, "Deployments");
   await filter.fill("web");
   await row(page, "web").click();
-  await expect(panel(page).locator(".title")).toHaveText("Deployment demo/web");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Deployment demo/web");
   await group(page, "ReplicaSets").getByRole("button", { name: "web-5d8f" }).click();
-  await expect(panel(page).locator(".title")).toHaveText("ReplicaSet demo/web-5d8f");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("ReplicaSet demo/web-5d8f");
   await expect(filter).toHaveValue("web");
   await expect(row(page, "web-5d8f")).toHaveClass(/selected/);
   expect(fake.errors).toEqual([]);

@@ -4,7 +4,7 @@
   import type { MetricsKind } from "../bindings";
   import { formatCpu, formatMemory } from "../format";
   import { UsageFeed } from "../stores/usage.svelte";
-  import { fallbackNote, refLines, USAGE_RANGES, usageSourceText } from "../usage";
+  import { refLines, USAGE_RANGES, usageSource } from "../usage";
   import type { ChartLine } from "../usage";
 
   /** CPU and memory charts of a pod or node (#47), or of all the pods of a
@@ -29,11 +29,13 @@
   onDestroy(() => feed.stop());
 
   const data = $derived(feed.data);
-  const note = $derived(data ? fallbackNote(data) : "");
+  const source = $derived(data ? usageSource(data) : null);
   const empty = $derived(!!data && data.history.samples.length === 0);
   const emptyWhy = $derived(
-    [`metrics-server has no sample for ${subject}, or is not installed.`, note].filter(Boolean).join("\n\n"),
+    [`metrics-server has no sample for ${subject}, or is not installed.`, data?.note ?? ""].filter(Boolean).join("\n\n"),
   );
+  /** The source's Details, open. */
+  let details = $state(false);
   const lines = $derived.by((): ChartLine[] => {
     const h = data?.history;
     if (!h) return [];
@@ -66,15 +68,30 @@
       </div>
     {/if}
   </div>
-  {#if note && !empty}
-    <p class="muted small note" data-testid="usage-note" title={note}>{note}</p>
-  {/if}
   {#if !data}
     <p class="muted small">{feed.error ? `Could not load usage: ${feed.error}` : "Loading…"}</p>
-  {:else if !empty}
-    <p class="muted small" data-testid={data.source === "prometheus" ? "usage-source" : "usage-since"}>
-      {usageSourceText(data)}
-    </p>
+  {:else if !empty && source}
+    <!-- One line (#615): where the numbers come from; why Prometheus was
+         not used, and how far back the history goes, are in Details. -->
+    <div class="source" data-testid="usage-source">
+      <span class="line muted" title={source.line}>{source.line}</span>
+      {#if source.details.length > 0}
+        <button
+          type="button"
+          class="details-toggle"
+          aria-expanded={details}
+          aria-controls="usage-details"
+          onclick={() => (details = !details)}>Details</button
+        >
+      {/if}
+    </div>
+    {#if details && source.details.length > 0}
+      <div class="details muted" id="usage-details" data-testid="usage-details">
+        {#each source.details as d, i (d)}
+          <p data-testid={i === 0 && data.note ? "usage-note" : undefined}>{d}</p>
+        {/each}
+      </div>
+    {/if}
     <UsageChart title="CPU" resource="cpu" {lines} refs={refLines(data.reference, "cpu")} format={formatCpu} />
     <UsageChart
       title="Memory"
@@ -87,18 +104,40 @@
 </section>
 
 <style>
-  /* One line: where the numbers come from. The whole of it is the tooltip,
-     and it opens in place under the pointer. */
-  .note {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
-    overflow: hidden;
+  /* One line, never wrapped: where the numbers come from, and Details. */
+  .source {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 8px;
+    font-size: var(--text-sm);
+    min-width: 0;
   }
-  .note:hover {
-    -webkit-line-clamp: unset;
-    line-clamp: unset;
+  .line {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .details-toggle {
+    flex-shrink: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+  }
+  .details-toggle:hover {
+    text-decoration: underline;
+  }
+  .details {
+    margin: -4px 0 8px;
+    font-size: var(--text-sm);
+  }
+  .details p {
+    margin: 0 0 4px;
+    overflow-wrap: anywhere;
   }
   .head {
     display: flex;

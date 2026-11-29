@@ -351,8 +351,11 @@ test("a read-only context hides the rows' and the panel's Ask AI", async ({ page
   await expect(menu(page).getByRole("menuitem", { name: "Ask AI about this…" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await row(page, "web-1").click();
-  await expect(page.getByTestId("detail-panel").getByRole("button", { name: "Copy link" })).toBeVisible();
+  await expect(page.getByTestId("detail-panel").getByRole("button", { name: "More" })).toBeVisible();
   await expect(page.getByTestId("detail-panel").getByRole("button", { name: "Ask AI about this…" })).toHaveCount(0);
+  await page.getByTestId("detail-panel").getByRole("button", { name: "More" }).click();
+  await expect(menu(page).getByRole("menuitem", { name: "Copy link" })).toBeVisible();
+  await expect(menu(page).getByRole("menuitem", { name: "Add to Ask AI" })).toHaveCount(0);
 });
 
 test("a protected context still asks for its name when a Problem group's Ask AI starts", async ({ page }) => {
