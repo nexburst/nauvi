@@ -2,7 +2,7 @@
 // (workloads overview, workload charts):
 // - Pods: sparklines appear in CPU/Memory after about 2 polls (40 s)
 // - demo/multi: charts with `pod`, `app` and `sidecar` lines and
-//   "Collecting since", in the dark and the light theme at 1280x800
+//   "From metrics-server since", in the dark and the light theme at 1280x800
 // - a CoreDNS pod: request lines (CPU, memory) and a memory limit line
 // - a node: allocatable lines
 // - a Deployment: the summed workload charts grow and match the sum of its
@@ -161,7 +161,7 @@ describe("area 3: usage history charts (#73, #92)", { timeout: 30 * 60_000 }, ()
     assert.ok(cells.some((p) => p >= 2), "a sparkline with 2+ points");
   });
 
-  it("demo/multi: pod, app and sidecar lines and Collecting since (dark)", T, async () => {
+  it("demo/multi: pod, app and sidecar lines and From metrics-server since (dark)", T, async () => {
     const { app } = s;
     await app.openDetail("Pods", "demo", "multi");
     await useLiveRange(app);
@@ -169,7 +169,7 @@ describe("area 3: usage history charts (#73, #92)", { timeout: 30 * 60_000 }, ()
     console.log(`multi: ${JSON.stringify({ ...u, text: undefined })}`);
     assert.deepEqual(Object.keys(u.cpu.series).sort(), ["app", "pod", "sidecar"]);
     assert.deepEqual(Object.keys(u.memory.series).sort(), ["app", "pod", "sidecar"]);
-    assert.match(u.since, /^Collecting since \d\d:\d\d\./);
+    assert.match(u.since, /^From metrics-server since \d\d:\d\d/);
     await setTheme(app, "dark");
     await scrollPanelTo(app, '[data-testid="usage-charts"]');
   });

@@ -130,9 +130,9 @@ describe("area 3: Prometheus settings and fallback (#75)", { timeout: 10 * 60_00
       );
       console.log(`after 1h: ${JSON.stringify({ ...f, text: undefined })}`);
       assert.match(f.note, /Showing the metrics-server history instead\.$/);
-      assert.ok(f.since.startsWith("Collecting since"), "the metrics-server history is shown");
+      assert.ok(f.since.startsWith("From metrics-server since"), "the metrics-server history is shown");
     } else {
-      assert.ok(u.since.startsWith("Collecting since") || u.empty, "metrics-server history");
+      assert.ok(u.since.startsWith("From metrics-server since") || u.empty, "metrics-server history");
     }
     await scrollPanelTo(app, '[data-testid="usage-charts"]');
     assert.ok(status.includes(BOGUS), `Settings names the Service set there: "${status}"`);

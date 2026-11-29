@@ -34,11 +34,12 @@ test("with a Prometheus, the pod charts show the last hour from it", async ({ pa
   }
   // The reference lines come from the pod spec as before.
   await expect(cpu.getByTestId("ref-request")).toHaveText("request 100m");
-  await expect(charts(page).getByTestId("usage-note")).toHaveCount(0);
+  // Nothing more to say: no Details.
+  await expect(charts(page).getByRole("button", { name: "Details" })).toHaveCount(0);
 
   // Live is the metrics-server history.
   await rangeButton(page, "Live").click();
-  await expect(charts(page).getByTestId("usage-since")).toHaveText(/^Collecting since \d\d:\d\d\./);
+  await expect(charts(page).getByTestId("usage-source")).toContainText(/^From metrics-server since \d\d:\d\d\./);
   await expect(rangeButton(page, "Live")).toHaveAttribute("aria-pressed", "true");
   expect((await cpu.locator('polyline[data-series="pod"]').getAttribute("points"))?.split(" ")).toHaveLength(12);
   const ranges = (await fake.calls("cmdUsageHistory")).map((c) => c.range);
@@ -50,11 +51,13 @@ test("a range Prometheus has no data for falls back and says so", async ({ page 
   await openApp(page, (_cluster, f) => f.installPrometheus());
   await openPod(page);
   await rangeButton(page, "6h").click();
+  await expect(charts(page).getByTestId("usage-source")).toContainText("(Prometheus not used).");
+  await charts(page).getByTestId("usage-source").getByRole("button", { name: "Details" }).click();
   await expect(charts(page).getByTestId("usage-note")).toHaveText(
     "Prometheus at monitoring/prometheus-k8s:web has no CPU and memory samples for this pod in the last 6h. " +
       "Showing the metrics-server history instead.",
   );
-  await expect(charts(page).getByTestId("usage-since")).toBeVisible();
+  await expect(charts(page).getByTestId("usage-source")).toContainText("From metrics-server since");
   // The choice stays, so the buttons still say what was asked for.
   await expect(rangeButton(page, "6h")).toHaveAttribute("aria-pressed", "true");
 });
@@ -67,18 +70,21 @@ test("a denied service proxy shows why, over the metrics-server history", async 
       "(needs get on services/proxy in monitoring).";
   });
   await openPod(page);
+  await charts(page).getByTestId("usage-source").getByRole("button", { name: "Details" }).click();
   await expect(charts(page).getByTestId("usage-note")).toContainText("needs get on services/proxy in monitoring");
   await expect(charts(page).getByTestId("usage-note")).toContainText("Showing the metrics-server history instead.");
-  await expect(charts(page).getByTestId("usage-since")).toBeVisible();
+  await expect(charts(page).getByTestId("usage-source")).toContainText("From metrics-server since");
   await expect(charts(page).getByTestId("usage-chart-cpu")).toBeVisible();
 });
 
 test("without a Prometheus there are no ranges, and the panel says it looked", async ({ page }) => {
   await openApp(page);
   await openPod(page);
+  await expect(charts(page).getByTestId("usage-source")).toContainText("(no Prometheus found).");
+  await charts(page).getByTestId("usage-source").getByRole("button", { name: "Details" }).click();
   await expect(charts(page).getByTestId("usage-note")).toContainText("No Prometheus Service found");
   await expect(charts(page).getByRole("group", { name: "Usage range" })).toHaveCount(0);
-  await expect(charts(page).getByTestId("usage-since")).toBeVisible();
+  await expect(charts(page).getByTestId("usage-source")).toContainText("From metrics-server since");
 });
 
 test("the node charts come from Prometheus too", async ({ page }) => {

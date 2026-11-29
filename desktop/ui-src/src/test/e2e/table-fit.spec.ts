@@ -264,7 +264,8 @@ test("Rollout restart asks first from the menu and the panel, as from Shift+R (#
   await expect(dialog).toHaveCount(0);
 
   await row(page, "web").click();
-  await panel(page).locator('button[data-action="restart"]').click();
+  await panel(page).getByRole("button", { name: "More" }).click();
+  await page.getByTestId("context-menu").locator('button[data-action="restart"]').click();
   await expect(dialog).toBeVisible();
   expect(await fake.calls("cmdRunAction")).toEqual([]);
 });

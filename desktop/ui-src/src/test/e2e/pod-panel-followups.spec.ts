@@ -54,6 +54,8 @@ test("a pod without usage data has Usage on one line, the why in its tooltip", a
   await panel(page).getByRole("button", { name: "Close details" }).click();
   await row(page, "web-1").click();
   await expect(usage.getByTestId("usage-chart-cpu")).toBeVisible();
+  await expect(usage.getByTestId("usage-source")).toContainText("(no Prometheus found).");
+  await usage.getByRole("button", { name: "Details" }).click();
   await expect(usage.getByTestId("usage-note")).toContainText("No Prometheus Service found");
   await expect(usage.getByTestId("usage-empty")).toHaveCount(0);
 });

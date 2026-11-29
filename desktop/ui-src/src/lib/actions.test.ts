@@ -9,6 +9,7 @@ import {
   panelActions,
   replicasFromRow,
   sameResource,
+  splitBar,
   targetLabel,
 } from "./actions";
 
@@ -128,28 +129,45 @@ describe("sameResource", () => {
 });
 
 describe("panelActions", () => {
-  it("puts the dock entries first, then Edit YAML, Copy link before the destructive ones", () => {
-    const dock = [
-      { label: "Logs", spec: "l" },
-      { label: "Shell", spec: "s" },
-    ];
-    const list = panelActions(dock, [
-      action("portForward", { label: "Port forward…" }),
-      action("delete", { label: "Delete", destructive: true }),
-      action("attach", { label: "Attach" }),
+  const podDock = [
+    { label: "Logs", spec: "l" },
+    { label: "Shell", spec: "s" },
+  ];
+  const podActions = [
+    action("portForward", { label: "Port forward…" }),
+    action("attach", { label: "Attach" }),
+    action("debug", { label: "Debug…" }),
+    action("evict", { label: "Evict", destructive: true }),
+    action("delete", { label: "Delete", destructive: true }),
+    action("forceDelete", { label: "Force delete…", destructive: true }),
+  ];
+
+  it("lists the row menu's groups: open, change, AI, then the destructive ones", () => {
+    const list = panelActions(podDock, podActions, true);
+    expect(list.map((a) => `${a.group}:${a.id}`)).toEqual([
+      "open:logs",
+      "open:shell",
+      "open:attach",
+      "open:debug",
+      "change:edit",
+      "change:portForward",
+      "ai:askAi",
+      "ai:addToAskAi",
+      "ai:link",
+      "danger:evict",
+      "danger:delete",
+      "danger:forceDelete",
     ]);
-    expect(list.map((a) => a.id)).toEqual(["logs", "shell", "edit", "portForward", "attach", "link", "delete"]);
-    expect(list.map((a) => a.tip)).toEqual([
-      "Logs",
-      "Shell",
-      "Edit YAML",
-      "Port forward",
-      "Attach",
-      "Copy link",
-      "Delete",
-    ]);
+    expect(list.find((a) => a.id === "portForward")?.tip).toBe("Port forward");
     expect(list.find((a) => a.id === "delete")?.danger).toBe(true);
     expect(list[1]).toMatchObject({ run: "dock", spec: "s" });
+  });
+
+  it("leaves Ask AI out when it is not offered", () => {
+    const ids = panelActions(podDock, podActions).map((a) => a.id);
+    expect(ids).not.toContain("askAi");
+    expect(ids).not.toContain("addToAskAi");
+    expect(ids).toContain("link");
   });
 
   it("gives a node its Shell from the registry", () => {
@@ -158,5 +176,81 @@ describe("panelActions", () => {
       [action("nodeShell", { label: "Shell" }), action("drain", { label: "Drain…", destructive: true })],
     );
     expect(list.map((a) => a.label)).toEqual(["Shell", "Edit YAML", "Copy link", "Drain…"]);
+  });
+});
+
+describe("splitBar", () => {
+  const ids = (l: { id: string }[]) => l.map((a) => a.id);
+  const pod = (ask: boolean) =>
+    panelActions(
+      [
+        { label: "Logs", spec: "l" },
+        { label: "Shell", spec: "s" },
+      ],
+      [
+        action("portForward", { label: "Port forward…" }),
+        action("attach", { label: "Attach" }),
+        action("evict", { label: "Evict", destructive: true }),
+        action("delete", { label: "Delete", destructive: true }),
+        action("forceDelete", { label: "Force delete…", destructive: true }),
+      ],
+      ask,
+    );
+  const deployment = panelActions(
+    [{ label: "Logs", spec: "l" }],
+    [
+      action("scale", { label: "Scale…", input: "replicas" }),
+      action("restart", { label: "Rollout restart" }),
+      action("portForward", { label: "Port forward…" }),
+      action("delete", { label: "Delete", destructive: true }),
+    ],
+    true,
+  );
+  const node = panelActions(
+    [],
+    [
+      action("nodeShell", { label: "Shell" }),
+      action("cordon", { label: "Cordon" }),
+      action("uncordon", { label: "Uncordon" }),
+      action("drain", { label: "Drain…", destructive: true }),
+      action("delete", { label: "Delete", destructive: true }),
+    ],
+    true,
+  );
+
+  it("gives a pod Logs, Shell, Edit YAML and Ask AI; the rest goes in More", () => {
+    const { bar, more } = splitBar(pod(true));
+    expect(ids(bar)).toEqual(["logs", "shell", "edit", "askAi"]);
+    expect(ids(more)).toEqual(["attach", "portForward", "addToAskAi", "link", "evict", "delete", "forceDelete"]);
+  });
+
+  it("gives a Deployment Logs, Edit YAML, Scale… and Ask AI", () => {
+    expect(ids(splitBar(deployment).bar)).toEqual(["logs", "edit", "scale", "askAi"]);
+  });
+
+  it("gives a node its Shell, Edit YAML, Cordon and Ask AI", () => {
+    expect(ids(splitBar(node).bar)).toEqual(["nodeShell", "edit", "cordon", "askAi"]);
+  });
+
+  it("never puts a destructive action on the bar", () => {
+    for (const list of [pod(true), pod(false), deployment, node]) {
+      expect(splitBar(list).bar.some((a) => a.danger)).toBe(false);
+    }
+    // Every action is in one place or the other, once.
+    const { bar, more } = splitBar(pod(true));
+    expect([...ids(bar), ...ids(more)].sort()).toEqual(ids(pod(true)).sort());
+  });
+
+  it("uses Ask AI's place for the kind's first change when there is no AI CLI", () => {
+    expect(ids(splitBar(pod(false)).bar)).toEqual(["logs", "shell", "edit", "portForward"]);
+    const configMap = panelActions([], [], false);
+    expect(ids(splitBar(configMap).bar)).toEqual(["edit"]);
+    expect(ids(splitBar(configMap).more)).toEqual(["link"]);
+  });
+
+  it("drops buttons before Ask AI when the panel is too narrow", () => {
+    expect(ids(splitBar(deployment, 4, 1).bar)).toEqual(["logs", "edit", "askAi"]);
+    expect(ids(splitBar(deployment, 4, 9).bar)).toEqual(["askAi"]);
+    expect(ids(splitBar(deployment, 4, 1).more)).toContain("scale");
   });
 });

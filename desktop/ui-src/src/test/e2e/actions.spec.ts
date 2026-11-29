@@ -41,11 +41,12 @@ test("the detail panel offers the same actions", async ({ page }) => {
   await openApp(page);
   await openKind(page, "Deployments");
   await row(page, "web").click();
-  // The row menu's items, Edit YAML after the dock tabs as there (#494).
-  await expect(page.getByRole("toolbar", { name: "Actions" }).getByRole("button")).toHaveText([
-    "Logs",
-    "Edit YAML",
-    "Scale…",
+  // The row menu's items, Edit YAML after the dock tabs as there (#494):
+  // the everyday ones on the bar, the rest in More (#615).
+  const bar = page.getByRole("toolbar", { name: "Actions" });
+  await expect(bar.getByRole("button")).toHaveText(["Logs", "Edit YAML", "Scale…", "More"]);
+  await bar.getByRole("button", { name: "More" }).click();
+  await expect(page.getByTestId("context-menu").getByRole("menuitem")).toHaveText([
     "Rollout restart",
     "Port forward…",
     "Copy link",

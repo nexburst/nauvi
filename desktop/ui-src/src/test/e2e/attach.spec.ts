@@ -39,7 +39,9 @@ test("attaching to a container without stdin says why in the terminal", async ({
   });
   await openKind(page, "Pods");
   await row(page, "web-1").click();
-  await panel(page).getByRole("button", { name: "Attach", exact: true }).click();
+  // From the detail panel's More (#615).
+  await panel(page).getByRole("button", { name: "More", exact: true }).click();
+  await page.getByTestId("context-menu").getByRole("menuitem", { name: "Attach", exact: true }).click();
   const term = pane(page, "attach:demo/web-1/").getByTestId("terminal");
   await expect(term).toContainText("Could not open terminal: container app was not started with stdin open");
 });

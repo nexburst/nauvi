@@ -57,7 +57,8 @@ test("the detail panel's Evict runs the same confirmation and closes the panel",
   const fake = await openApp(page);
   await openKind(page, "Pods");
   await row(page, "web-1").click();
-  await bar(page).getByRole("button", { name: "Evict", exact: true }).click();
+  await bar(page).getByRole("button", { name: "More" }).click();
+  await menu(page).getByRole("menuitem", { name: "Evict", exact: true }).click();
   await expect(dialog(page)).toHaveAccessibleName("Evict Pod");
   await dialog(page).getByRole("button", { name: "Evict", exact: true }).click();
   await expect(dialog(page)).toHaveCount(0);
@@ -71,8 +72,10 @@ test("Evict is greyed when RBAC refuses pods/eviction", async ({ page }) => {
   });
   await openKind(page, "Pods");
   await row(page, "web-1").click();
-  const evict = bar(page).getByRole("button", { name: "Evict", exact: true });
-  await expect(evict).toHaveAttribute("aria-disabled", "true");
+  await bar(page).getByRole("button", { name: "More" }).click();
+  const evict = menu(page).getByRole("menuitem", { name: "Evict", exact: true });
+  await expect(evict).toBeDisabled();
+  await expect(evict).toHaveAccessibleDescription("Not allowed: you can't create pods/eviction in namespace demo");
   await evict.click({ force: true });
   await expect(dialog(page)).toHaveCount(0);
 });

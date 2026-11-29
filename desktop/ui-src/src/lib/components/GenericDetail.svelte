@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { chart } from "../stores/chart.svelte";
   import { onDestroy, onMount } from "svelte";
-  import ActionBar from "./ActionBar.svelte";
+  import DetailHeader from "./DetailHeader.svelte";
   import ConditionsTable from "./ConditionsTable.svelte";
   import DetailNotices from "./DetailNotices.svelte";
   import EventsTable from "./EventsTable.svelte";
@@ -22,7 +22,7 @@
   import { isCronJob, isWorkloadResource } from "../dock";
   import { crdInstancesKind, isCrdDefinitions } from "../crd";
   import { kinds, setView } from "../stores/app.svelte";
-  import { closeDetail, detail } from "../stores/detail.svelte";
+  import { detail } from "../stores/detail.svelte";
   import { registerTabs } from "../stores/keyboard.svelte";
   import type { Target } from "../stores/detail.svelte";
   import { LiveDetail } from "../stores/live-detail.svelte";
@@ -97,39 +97,20 @@
 </script>
 
 <aside data-testid="detail-panel">
-  <div class="top">
-    <div class="header">
-      <!-- A long title breaks after the namespace's slash first (#384). -->
-      <span class="title"
-        ><span class="muted">{target.resource.kind}</span>
-        {#if target.namespace}{target.namespace}/<wbr />{/if}{target.name}</span
-      >
-      <button type="button" class="close" aria-label="Close details" title="Close (Esc)" onclick={closeDetail}>✕</button>
-    </div>
-    <ActionBar {target} disabled={live.deleted} onEdit={() => (tab = "yaml")} />
-  </div>
+  <DetailHeader {target} disabled={live.deleted} {tabs} bind:tab>
+    {#snippet extra()}
+      {#if instances}
+        {@const to = instances}
+        <button
+          type="button"
+          class="btn instances"
+          title={`Opens the table of ${to.label}`}
+          onclick={() => setView(to.id)}>View instances</button
+        >
+      {/if}
+    {/snippet}
+  </DetailHeader>
   <DetailNotices {live} kind={target.resource.kind} />
-
-  <div class="tabs" role="tablist">
-    {#each tabs as t (t.id)}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === t.id}
-        class:active={tab === t.id}
-        onclick={() => (tab = t.id)}>{t.label}</button
-      >
-    {/each}
-    {#if instances}
-      {@const to = instances}
-      <button
-        type="button"
-        class="btn instances"
-        title={`Opens the table of ${to.label}`}
-        onclick={() => setView(to.id)}>View instances</button
-      >
-    {/if}
-  </div>
 
   {#if tab === "overview"}
     <div class="body">
@@ -186,63 +167,8 @@
   aside > :global(*) {
     flex-shrink: 0;
   }
-  /* The title and the actions stay in view while the panel scrolls. */
-  .top {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    background: var(--bg-raised);
-    border-bottom: 1px solid var(--border);
-  }
-  .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px 16px 2px;
-    font-weight: 600;
-    font-size: 13px;
-    overflow-wrap: anywhere;
-  }
-  /* Clear of the Widen button, which App.svelte lays over the header's
-     right end: a long title wraps before it, never under it (#384). */
-  .title {
-    min-width: 0;
-    padding-right: 34px;
-  }
-  .close {
-    background: transparent;
-    color: var(--text-muted);
-    border: none;
-    font-size: 14px;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .close:hover {
-    color: var(--text);
-  }
-  .tabs {
-    display: flex;
-    gap: 4px;
-    padding: 0 12px;
-    border-bottom: 1px solid var(--border);
-  }
-  .tabs button[role="tab"] {
-    background: transparent;
-    border: none;
-    border-bottom: 2px solid transparent;
-    color: var(--text-muted);
-    padding: 8px 10px;
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .tabs button[role="tab"].active {
-    color: var(--text);
-    border-bottom-color: var(--accent);
-  }
-  .tabs .instances {
+  .instances {
     margin: 4px 0 4px auto;
-    align-self: center;
   }
   .body {
     padding: 12px 16px;

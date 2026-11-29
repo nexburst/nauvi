@@ -39,20 +39,19 @@ test("Copy link in the detail panel and the row menu", async ({ page }) => {
   const fake = await openApp(page);
   await openKind(page, "Pods");
   await row(page, "web-1").click();
-  // After the other actions, before the destructive ones; not part of the access check.
-  await expect(bar(page).getByRole("button")).toHaveText([
-    "Logs",
-    "Shell",
-    "Edit YAML",
-    "Port forward…",
+  // In More, after the other actions, before the destructive ones; not
+  // part of the access check.
+  await bar(page).getByRole("button", { name: "More" }).click();
+  await expect(menu(page).getByRole("menuitem")).toHaveText([
     "Attach",
     "Debug…",
+    "Port forward…",
     "Copy link",
     "Evict",
     "Delete",
     "Force delete…",
   ]);
-  await bar(page).getByRole("button", { name: "Copy link" }).click();
+  await menu(page).getByRole("menuitem", { name: "Copy link" }).click();
   await expect(page.getByRole("status")).toContainText("Copied the link to Pod web-1");
   expect(await copied(page)).toEqual(["nauvi://kind-dev/core/v1/Pod/demo/web-1"]);
   expect((await fake.lastCall("cmdCheckActions")).ids).not.toContain("link");

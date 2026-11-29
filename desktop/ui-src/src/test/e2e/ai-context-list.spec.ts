@@ -150,8 +150,12 @@ test("one list per context; entries removable; the 21st refused with the reason"
   );
   await page.keyboard.press("Escape");
   await row(page, "web-1").click();
-  const add = page.getByTestId("detail-panel").getByRole("button", { name: "Add to Ask AI" });
-  await expect(add).toHaveAttribute("aria-disabled", "true");
+  // The panel's More has it too, greyed with the same reason (#615).
+  await page.getByTestId("detail-panel").getByRole("button", { name: "More" }).click();
+  await expect(menu(page).getByRole("menuitem", { name: "Add to Ask AI" })).toBeDisabled();
+  await expect(menu(page).getByTestId("menu-reason")).toHaveText(
+    "The list holds 20 objects. Remove one to add another.",
+  );
 });
 
 test("the count pulses once per change, not under reduced motion; the key strip hints Alt+click", async ({ page }) => {

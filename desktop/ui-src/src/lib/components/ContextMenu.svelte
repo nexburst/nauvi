@@ -6,6 +6,8 @@
   import type { IconName } from "../icons/icons";
 
   export interface MenuItem {
+    /** The action's id, as `data-action` on its item (the detail panel's More, #615). */
+    id?: string;
     label: string;
     danger?: boolean;
     /** Shown but not offered (e.g. while it is already running). */
@@ -28,8 +30,12 @@
     title: string;
     items: MenuItem[];
     onclose: () => void;
+    /** "end": `x` is the menu's right edge (a menu under a button, #615). */
+    align?: "start" | "end";
+    /** The menu's id, for a button's `aria-controls`. */
+    id?: string;
   }
-  let { x, y, title, items, onclose }: Props = $props();
+  let { x, y, title, items, onclose, align = "start", id }: Props = $props();
 
   let el = $state<HTMLDivElement | null>(null);
   let left = $state(0);
@@ -39,7 +45,7 @@
   $effect(() => {
     const w = el?.offsetWidth ?? 0;
     const h = el?.offsetHeight ?? 0;
-    left = Math.max(4, Math.min(x, window.innerWidth - w - 4));
+    left = Math.max(4, Math.min(align === "end" ? x - w : x, window.innerWidth - w - 4));
     top = Math.max(4, Math.min(y, window.innerHeight - h - 4));
   });
 
@@ -96,6 +102,8 @@
 <div
   class="menu"
   role="menu"
+  aria-label={title}
+  {id}
   data-testid="context-menu"
   bind:this={el}
   style:left="{left}px"
@@ -117,6 +125,7 @@
         class:danger={item.danger}
         class:denied={!!item.reason}
         class:keyed={!!item.key}
+        data-action={item.id}
         disabled={off(item)}
         title={item.reason || undefined}
         aria-describedby={item.reason ? `menu-deny-${i}` : undefined}

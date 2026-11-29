@@ -77,7 +77,7 @@ test("the filter's options are labelled toggles, their state plain", async ({ pa
   await expect(page.getByRole("searchbox", { name: "Filter" })).toHaveAttribute("placeholder", "Filter (regex)…");
 });
 
-test("the detail panel names Logs, Shell and Edit YAML; Delete stands apart", async ({ page }) => {
+test("the detail panel names Logs, Shell and Edit YAML; Delete is in More, by name", async ({ page }) => {
   await openApp(page);
   await openKind(page, "Pods");
   await row(page, "web-1").click();
@@ -87,13 +87,13 @@ test("the detail panel names Logs, Shell and Edit YAML; Delete stands apart", as
     await expect(word).toBeVisible();
     await expect(word).toHaveText(name);
   }
-  // Copy link has only its icon: its name shows on hover.
-  await bar.getByRole("button", { name: "Copy link" }).hover();
-  await expect(page.getByTestId("action-tip")).toHaveText("Copy link");
-  // The destructive group is right of a divider, right of the rest.
-  const edit = (await bar.getByRole("button", { name: "Edit YAML", exact: true }).boundingBox())!;
-  const evict = (await bar.getByRole("button", { name: "Evict", exact: true }).boundingBox())!;
-  expect(evict.x).toBeGreaterThan(edit.x);
+  // No icon-only buttons (#615): the rest is in More, by name, the
+  // destructive ones last, after a rule.
+  await expect(bar.getByRole("button", { name: "Evict" })).toHaveCount(0);
+  await bar.getByRole("button", { name: "More" }).click();
+  const items = page.getByTestId("context-menu").getByRole("menuitem");
+  await expect(items.last()).toHaveText("Force delete…");
+  await expect(items.nth(-3)).toHaveText("Evict");
 });
 
 test("a title shows as the app's tooltip, on hover and on keyboard focus", async ({ page }) => {

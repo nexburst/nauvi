@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { flushSync, onMount } from "svelte";
   import ActionIcon from "./ActionIcon.svelte";
+  import ContextMenu from "./ContextMenu.svelte";
+  import type { MenuItem } from "./ContextMenu.svelte";
+  import Icon from "../icons/Icon.svelte";
   import { api, visibleCluster } from "../cluster";
   import type { ActionAccess } from "../bindings";
-  import { panelActions } from "../actions";
+  import { panelActions, splitBar } from "../actions";
   import type { PanelAction } from "../actions";
   import { dockMenuFor } from "../dock";
   import type { DockTabSpec } from "../dock";
@@ -15,11 +18,12 @@
   import { addToAiContext, aiContextRefused } from "../stores/aiContext.svelte";
   import type { AiObject } from "../askAi";
 
-  /** The detail panel's header of action icons (#218): the row menu's Logs
-   *  and Shell, every action the registry lists for the kind, Edit and Copy
-   *  link (#299, never greyed: it only reads the kubeconfig).
-   *  Actions RBAC would refuse are greyed, with the reason in the tooltip.
-   *  `disabled` once the object is gone. */
+  /** The detail panel's action bar (#218, #615): one row of up to four
+   *  labelled buttons (the everyday ones, the kind's first change, Ask AI
+   *  last), then More, which opens the row menu's groups (#607) with the
+   *  rest, the destructive ones last. Never a destructive button on the bar.
+   *  Actions RBAC would refuse are greyed, with the reason in the tooltip
+   *  (or under the menu item). `disabled` once the object is gone. */
   interface Props {
     target: Target;
     disabled?: boolean;
@@ -31,37 +35,19 @@
   let { target, disabled = false, onEdit, dockSpec = (s) => s }: Props = $props();
 
   const kind = $derived(kindOfResource(target.resource));
-  /** Ask AI about this object (#376), when an AI CLI is found and the
-   *  context is not read-only: labelled, after the other labelled buttons
-   *  (Edit YAML), so it stays on the bar's first row when the icons wrap
-   *  (#607). */
-  const ASK_AI: PanelAction<DockTabSpec> = {
-    id: "askAi",
-    label: "Ask AI about this…",
-    tip: "Ask AI about this",
-    danger: false,
-    run: "askAi",
-  };
-  /** Next to it (#608): into the AI context list, to ask about several
-   *  objects together. Refused when it is there or the list is full. */
-  const ADD_TO_ASK_AI: PanelAction<DockTabSpec> = {
-    id: "addToAskAi",
-    label: "Add to Ask AI",
-    tip: "Add to the Ask AI list",
-    danger: false,
-    run: "addToAskAi",
-  };
   const aiObject = $derived<AiObject>({
     namespace: target.namespace,
     kind: target.resource.kind,
     name: target.name,
   });
-  const items = $derived.by(() => {
-    const list = panelActions(dockMenuFor(target.resource, target.namespace, target.name), kind?.actions ?? []);
-    if (!askAiOffered()) return list;
-    const at = list.findIndex((a) => a.id === "edit") + 1;
-    return [...list.slice(0, at), ASK_AI, ADD_TO_ASK_AI, ...list.slice(at)];
-  });
+  /** Ask AI and Add to Ask AI only when an AI CLI is found and the context
+   *  is not read-only (#376, #608). */
+  const items = $derived(
+    panelActions(dockMenuFor(target.resource, target.namespace, target.name), kind?.actions ?? [], askAiOffered()),
+  );
+  /** Buttons taken off the bar because the panel is too narrow for them. */
+  let drop = $state(0);
+  const split = $derived(splitBar(items, undefined, drop));
 
   /** Answers of the access check, by id. Until it answers, everything is offered. */
   let access = $state.raw(new Map<string, ActionAccess>());
@@ -79,10 +65,12 @@
     return () => (live = false);
   });
 
-  /** The everyday actions carry their name beside the icon (#483). */
-  const LABELLED = new Set(["logs", "shell", "nodeShell", "edit", "askAi"]);
   /** A shorter word on the button than its name, where the name is long. */
-  const WORD: Partial<Record<string, string>> = { askAi: "Ask AI" };
+  const WORD: Partial<Record<string, string>> = {
+    askAi: "Ask AI",
+    restart: "Restart",
+    trigger: "Trigger",
+  };
 
   const denied = (a: PanelAction<DockTabSpec>) => {
     if (a.id === "addToAskAi") return aiContextRefused(aiObject);
@@ -96,25 +84,78 @@
     if (a.run === "dock") openDockTab(dockSpec(a.spec));
     else if (a.run === "edit") onEdit();
     else if (a.run === "link") void copyLink(target.resource, target.namespace, target.name);
-    else if (a.run === "askAi")
-      openAskAi({ namespace: target.namespace, kind: target.resource.kind, name: target.name });
+    else if (a.run === "askAi") openAskAi({ namespace: target.namespace, kind: target.resource.kind, name: target.name });
     else if (a.run === "addToAskAi") addToAiContext(aiObject);
     else if (kind) requestAction(kind, [{ namespace: target.namespace, name: target.name }], a.action);
   }
 
+  // More: the row menu, under its button, right-aligned with it.
+  let moreEl = $state<HTMLButtonElement | null>(null);
+  let menu = $state<{ x: number; y: number } | null>(null);
+  const uid = $props.id();
+  const menuId = `${uid}-more`;
+  const ICONS: Partial<Record<string, MenuItem["icon"]>> = { askAi: "sparkles", addToAskAi: "plus" };
+  const menuItems = $derived(
+    split.more.map(
+      (a): MenuItem => ({
+        id: a.id,
+        label: a.label,
+        danger: a.danger,
+        group: a.group,
+        icon: ICONS[a.id],
+        reason: denied(a) || undefined,
+        run: () => run(a),
+      }),
+    ),
+  );
+  function openMore() {
+    if (!moreEl || disabled) return;
+    if (menu) {
+      menu = null;
+      return;
+    }
+    tip = null;
+    const r = moreEl.getBoundingClientRect();
+    menu = { x: r.right, y: r.bottom + 4 };
+  }
+
   // One tooltip for the bar, under the hovered or focused button, kept
   // inside the panel.
+  let wrap = $state<HTMLDivElement | null>(null);
   let bar = $state<HTMLDivElement | null>(null);
   let tipEl = $state<HTMLDivElement | null>(null);
-  let tip = $state<{ a: PanelAction<DockTabSpec>; center: number } | null>(null);
+  let tip = $state<{ label: string; reason: string; center: number } | null>(null);
   let tipLeft = $state(0);
-  function showTip(a: PanelAction<DockTabSpec>, el: HTMLElement) {
-    tip = { a, center: el.offsetLeft + el.offsetWidth / 2 };
+  function showTip(label: string, reason: string, el: HTMLElement) {
+    tip = { label, reason, center: el.offsetLeft + el.offsetWidth / 2 };
   }
   $effect(() => {
-    if (!tip || !tipEl || !bar) return;
+    if (!tip || !tipEl || !wrap) return;
     const w = tipEl.offsetWidth;
-    tipLeft = Math.max(4, Math.min(tip.center - w / 2, bar.clientWidth - w - 4));
+    tipLeft = Math.max(4, Math.min(tip.center - w / 2, wrap.clientWidth - w - 4));
+  });
+
+  /** One row, always (#615): when the panel is too narrow for every
+   *  button, the last ones before Ask AI move into More. */
+  function fit() {
+    if (!bar) return;
+    drop = 0;
+    flushSync();
+    while (bar.scrollWidth > bar.clientWidth + 1 && split.bar.length > 1) {
+      drop += 1;
+      flushSync();
+    }
+  }
+  $effect(() => {
+    if (!bar) return;
+    const ro = new ResizeObserver(() => fit());
+    ro.observe(bar);
+    return () => ro.disconnect();
+  });
+  // The buttons change when Ask AI comes or goes (an AI CLI found, the context's mode).
+  $effect(() => {
+    void items;
+    queueMicrotask(fit);
   });
 
   /** Left and Right move along the bar (the WAI-ARIA toolbar pattern); Tab
@@ -135,131 +176,146 @@
   {@const reason = denied(a)}
   <button
     type="button"
-    class="icon"
-    class:labelled={LABELLED.has(a.id)}
-    class:danger={a.danger}
+    class="btn-act"
     class:denied={!!reason}
     class:ai-action={a.id === "askAi"}
     aria-label={WORD[a.id] ? a.label : undefined}
-    data-tip={a.tip}
     data-action={a.id}
     {disabled}
     aria-disabled={reason ? "true" : undefined}
     aria-describedby={reason ? `deny-${a.id}` : undefined}
     onclick={() => run(a)}
-    onmouseenter={(e) => showTip(a, e.currentTarget)}
+    onmouseenter={(e) => showTip(a.tip, reason, e.currentTarget)}
     onmouseleave={() => (tip = null)}
-    onfocus={(e) => showTip(a, e.currentTarget)}
+    onfocus={(e) => showTip(a.tip, reason, e.currentTarget)}
     onblur={() => (tip = null)}
   >
     <ActionIcon id={a.id} />
-    <span class={LABELLED.has(a.id) ? "word" : "sr"}>{WORD[a.id] ?? a.label}</span>
+    <span class="word">{WORD[a.id] ?? a.label}</span>
   </button>
   <!-- Outside the button, so its text stays the label. -->
   {#if reason}<span class="sr" id="deny-{a.id}">{reason}</span>{/if}
 {/snippet}
 
-{#if items.length > 0}
+<div class="wrap" bind:this={wrap}>
   <!-- The toolbar's buttons take the focus, not the toolbar. -->
   <!-- svelte-ignore a11y_interactive_supports_focus -->
   <div class="bar" role="toolbar" aria-label="Actions" bind:this={bar} {onkeydown}>
-    {#each items.filter((a) => !a.danger) as a (a.id)}{@render action(a)}{/each}
-    {#if items.some((a) => a.danger)}
-      <!-- Delete and the like, together and apart on the right. -->
-      <span class="danger-group">
-        {#each items.filter((a) => a.danger) as a (a.id)}{@render action(a)}{/each}
-      </span>
-    {/if}
-    {#if tip}
-      <div class="tip" role="tooltip" data-testid="action-tip" bind:this={tipEl} style:left="{tipLeft}px">
-        <span class="tip-label">{tip.a.tip}</span>
-        {#if denied(tip.a)}<span class="tip-reason">{denied(tip.a)}</span>{/if}
-      </div>
+    {#each split.bar as a (a.id)}{@render action(a)}{/each}
+    {#if split.more.length > 0}
+      <button
+        type="button"
+        class="btn-act more"
+        data-action="more"
+        aria-haspopup="menu"
+        aria-controls={menu ? menuId : undefined}
+        aria-expanded={!!menu}
+        {disabled}
+        bind:this={moreEl}
+        onclick={openMore}
+        onmouseenter={(e) => showTip("More actions", "", e.currentTarget)}
+        onmouseleave={() => (tip = null)}
+        onfocus={(e) => showTip("More actions", "", e.currentTarget)}
+        onblur={() => (tip = null)}
+        ><span class="word">More</span><Icon name="chevronDown" size={14} /></button
+      >
     {/if}
   </div>
+  {#if tip}
+    <div class="tip" role="tooltip" data-testid="action-tip" bind:this={tipEl} style:left="{tipLeft}px">
+      <span class="tip-label">{tip.label}</span>
+      {#if tip.reason}<span class="tip-reason">{tip.reason}</span>{/if}
+    </div>
+  {/if}
+</div>
+
+{#if menu}
+  <ContextMenu
+    x={menu.x}
+    y={menu.y}
+    align="end"
+    id={menuId}
+    title={target.namespace ? `${target.namespace}/${target.name}` : target.name}
+    items={menuItems}
+    onclose={() => (menu = null)}
+  />
 {/if}
 
 <style>
-  .bar {
+  .wrap {
     position: relative;
+  }
+  /* One row: what does not fit goes into More (see `fit`). */
+  .bar {
     display: flex;
-    flex-wrap: wrap;
-    gap: 2px;
-    padding: 4px 12px 6px;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 4px 12px 8px;
+    overflow: hidden;
   }
-  .icon {
+  .btn-act {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
-    justify-content: center;
-    width: 30px;
+    gap: 5px;
     height: 28px;
-    padding: 0;
+    padding: 0 8px 0 7px;
     background: transparent;
-    color: var(--text-muted);
-    border: 1px solid transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
     border-radius: 6px;
-    cursor: pointer;
-  }
-  .icon:hover {
-    color: var(--text);
-    background: var(--bg-hover);
-  }
-  /* Logs, Shell, Edit: icon and name, in a light outline. */
-  .icon.labelled {
-    width: auto;
-    gap: 6px;
-    padding: 0 10px 0 8px;
-    color: var(--text);
-    border-color: var(--border);
     font-size: var(--text-sm);
     font-weight: var(--weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
   }
-  .icon.labelled:hover {
+  .btn-act :global(svg) {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: var(--text-muted);
+  }
+  .btn-act:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+  }
+  /* More sits at the end of the row, its chevron after the word. */
+  .more {
+    margin-left: auto;
+    gap: 3px;
+    padding: 0 5px 0 8px;
+  }
+  .more[aria-expanded="true"] {
+    background: var(--bg-hover);
     border-color: var(--border-strong);
   }
   /* Ask AI: accented, as in the header (#607, `.ai-action` in app.css). */
-  .icon.labelled.ai-action {
+  .btn-act.ai-action {
     background: var(--accent-soft);
     border-color: var(--accent);
     color: var(--ai-label);
   }
-  .icon.labelled.ai-action:hover,
-  .icon.labelled.ai-action:focus-visible {
+  .btn-act.ai-action:hover,
+  .btn-act.ai-action:focus-visible {
     background: color-mix(in srgb, var(--accent) 20%, transparent);
     color: var(--ai-label);
   }
-  .icon.ai-action :global(svg) {
+  .btn-act.ai-action :global(svg) {
     color: var(--accent);
   }
-  /* Delete and the like, apart from the rest: on the right, after a rule
-     (on a line of their own, still on the right, when the bar wraps). */
-  .danger-group {
-    display: flex;
-    gap: 2px;
-    margin-left: auto;
-    padding-left: 6px;
-    border-left: 1px solid var(--border);
-  }
-  .icon:focus-visible {
+  .btn-act:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -1px;
-    color: var(--text);
   }
-  .icon.danger {
-    color: var(--error-text);
-  }
-  .icon.danger:hover {
-    border-color: var(--red);
-  }
-  .icon:disabled,
-  .icon.denied {
+  .btn-act:disabled,
+  .btn-act.denied {
     opacity: 0.4;
     cursor: not-allowed;
   }
-  .icon:disabled:hover,
-  .icon.denied:hover {
+  .btn-act:disabled:hover,
+  .btn-act.denied:hover {
     background: transparent;
-    border-color: transparent;
+    border-color: var(--border);
   }
   .sr {
     position: absolute;
@@ -271,7 +327,7 @@
   }
   .tip {
     position: absolute;
-    top: calc(100% - 2px);
+    top: calc(100% - 4px);
     z-index: 5;
     max-width: calc(100% - 8px);
     display: flex;
