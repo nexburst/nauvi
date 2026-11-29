@@ -320,7 +320,9 @@ describe("dialogs, palette and Settings (#617)", { timeout: 20 * 60_000 }, () =>
           return document.activeElement?.getAttribute("role") === "grid";`),
       { message: "the table focused" },
     );
-    await press(app, "?");
+    // This WebKitWebDriver keymap drops Shift (">" arrives as "."), so "?"
+    // would be "/", the filter key: send the key event itself.
+    await app.js(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "?", bubbles: true, cancelable: true }))`);
     await app.find(byTestId("shortcut-help"));
     const tall = await app.js(`return Array.from(document.querySelectorAll('[data-testid="shortcut-help"] dd'))
       .filter((dt) => { const lh = parseFloat(getComputedStyle(dt).lineHeight); return dt.getBoundingClientRect().height > 2 * (Number.isFinite(lh) ? lh : 18) + 2; })
