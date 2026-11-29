@@ -78,14 +78,20 @@ test("Level ≥ warn in Options shows only the warn, error and fatal lines", asy
 });
 
 test("Previous is a toggle button; while on, the chip names the run and nothing repeats the tab", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   const fake = await openApp(page);
   await openKind(page, "Pods");
-  await row(page, "crashed").click({ button: "right" });
-  await page.getByRole("menu").getByRole("menuitem", { name: "Logs", exact: true }).click();
+  await row(page, "crashed").click();
+  await panel(page).getByRole("toolbar", { name: "Actions" }).getByRole("button", { name: "Logs", exact: true }).click();
   await expect.poll(() => fake.calls("cmdStreamPodLogs")).toHaveLength(1);
   const p = dock(page).locator('[data-testid="dock-pane"][data-tab="logs:demo/crashed"]');
   const previous = p.getByRole("button", { name: "Previous", exact: true });
+  const toolbarHeight = async () => (await p.getByTestId("log-toolbar").boundingBox())!.height;
   await expect(previous).toHaveAttribute("aria-pressed", "false");
+  // Waiting to restart: the chip says the lines are the run that crashed,
+  // and the toolbar stays one row with the panel open.
+  await expect(p.getByTestId("log-run")).toContainText("last run, exited with code 137");
+  expect(await toolbarHeight()).toBeLessThan(44);
   await previous.click();
   await expect(previous).toHaveAttribute("aria-pressed", "true");
   await expect(p.getByTestId("log-run")).toHaveText("previous run, exited with code 137 (OOMKilled), 3m ago");
@@ -93,6 +99,8 @@ test("Previous is a toggle button; while on, the chip names the run and nothing 
   await expect(p.getByTestId("log-toolbar").getByTestId("log-run")).toBeVisible();
   await expect(p.getByTestId("dock-context")).toHaveCount(0);
   await expect(p).not.toContainText("Logs of pod");
+  expect(await toolbarHeight()).toBeLessThan(44);
+  await page.screenshot({ path: test.info().outputPath("previous-1280.png") });
   expect(fake.errors).toEqual([]);
 });
 
