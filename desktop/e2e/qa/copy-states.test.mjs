@@ -23,7 +23,7 @@ import { By } from "selenium-webdriver";
 import { byTestId, CONTEXT } from "../lib/app.mjs";
 import { appSession, unreachableKubeconfig, waitLive } from "../lib/qa.mjs";
 import { setTheme } from "../lib/theme.mjs";
-import { expandCluster, treeNode, waitNodeState } from "../lib/tree.mjs";
+import { collapseCluster, expandCluster, treeNode, waitNodeState } from "../lib/tree.mjs";
 import { resizeWindow } from "../lib/window.mjs";
 
 const T = { timeout: 180_000 };
@@ -159,6 +159,12 @@ describe("a cluster in the tree that is not shown and does not answer (#618)", {
     console.log(`node error: ${error}`);
     assert.match(error, /Cannot reach the cluster for qa-unreachable/);
     assert.doesNotMatch(await app.js("return document.querySelector('nav').innerText"), /`/, "no backticks in the tree");
+    // The shown cluster folded, so the failed node and its error are in view.
+    await collapseCluster(app, CONTEXT);
+    await app.js(
+      `document.querySelector(arguments[0]).scrollIntoView({ block: "center" }); document.scrollingElement.scrollTop = 0;`,
+      treeNode("qa-unreachable"),
+    );
     await bothThemes(app, "tree-failed-node");
   });
 });
