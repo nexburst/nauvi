@@ -154,8 +154,11 @@ describe("motion (#619)", { timeout: 15 * 60_000 }, () => {
     await closeMenu(app);
     const menus = (await motion(app)).filter((m) => m.name === "menu-in");
     assert.equal(menus.length, 2, JSON.stringify(menus));
-    // 180 ms, give or take a few frames of a busy test machine.
-    for (const m of menus) assert.ok(m.ms >= 150 && m.ms <= 400, `menu-in took ${m.ms} ms`);
+    // 180 ms (the CSS says so exactly, above), give or take a few frames of
+    // a busy test machine: animationstart is dispatched a frame or two after
+    // the animation starts, so the time between the events can be shorter
+    // (144 ms in one run).
+    for (const m of menus) assert.ok(m.ms >= 110 && m.ms <= 400, `menu-in took ${m.ms} ms`);
   });
 
   it("the palette enters in 180 ms from the top centre", T, async () => {
