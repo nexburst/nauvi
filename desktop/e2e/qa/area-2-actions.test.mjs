@@ -370,7 +370,22 @@ describe("area 2: resource actions", { timeout: 20 * 60_000 }, () => {
       else await app.filter(name);
       const { items } = await contextMenu(app, name, namespace || undefined);
       await closeMenu(app);
-      await app.clickRow(name, namespace || undefined);
+      // A click the row never gets (the Pods table re-renders its rows on
+      // every metrics update; a press and release on different nodes makes no
+      // click) opens nothing and says nothing: check the panel is this
+      // object's, as contextMenu does for the right-click.
+      for (let attempt = 1; ; attempt++) {
+        await app.clickRow(name, namespace || undefined);
+        try {
+          await app.waitFor(
+            () => app.js(`return document.querySelector('[data-testid="detail-panel"] h2.name .title')?.textContent.trim() ?? ""`).then((t) => t === (namespace ? `${namespace}/${name}` : name)),
+            { timeout: 5000, message: `${name}'s panel` },
+          );
+          break;
+        } catch (e) {
+          if (attempt >= 3) throw e;
+        }
+      }
       await app.waitFor(async () => (await actionBarLabels(app)).length > 0, { message: `${name}'s action bar` });
       const bar = await actionBarLabels(app);
       report.push(`${label}: menu ${JSON.stringify(items)} / panel ${JSON.stringify(bar)}`);
