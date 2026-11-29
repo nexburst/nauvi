@@ -171,11 +171,19 @@ spec:
          .find((b) => b.getAttribute("aria-label") === arguments[0])?.click()`,
       `${ns}/half-failed`,
     );
+    // The problem entry selects the pod and opens its detail panel. With the
+    // panel open the table hides the Namespace column for room (#614), so the
+    // row is the selected half-failed one, and the panel names its namespace.
     const row = await app.waitFor(
-      async () => (await tableData(app))?.rows.find((r) => r.Name === "half-failed" && r.Namespace === ns),
-      { timeout: 30_000, message: "half-failed in the Pods table" },
+      async () => (await tableData(app))?.rows.find((r) => r.Name === "half-failed" && r._selected),
+      { timeout: 30_000, message: "half-failed selected in the Pods table" },
     );
     console.log(`pods row: ${JSON.stringify(row)}`);
+    if ("Namespace" in row) assert.equal(row.Namespace, ns);
+    const title = await app.js(
+      `return document.querySelector('[data-testid="detail-panel"] h2.name .title')?.textContent.trim() ?? ""`,
+    );
+    assert.equal(title, `${ns}/half-failed`, "the detail panel shows the pod of the problem entry");
     assert.equal(row.Status, "Error");
     assert.equal(row._problem, "Error");
     await app.nav("Overview");
@@ -183,6 +191,8 @@ spec:
 
   it("Refresh reloads the Overview: Connecting… then Live again", T, async () => {
     const { app } = s;
+    // On the Overview even when the test before stopped elsewhere.
+    await app.nav("Overview");
     // Record every status text from now on.
     await app.js(`
       const el = document.querySelector('[data-testid="connection-status"]');

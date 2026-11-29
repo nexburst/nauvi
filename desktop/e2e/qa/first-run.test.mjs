@@ -136,7 +136,28 @@ describe("first run: with kind", { timeout: 10 * 60_000 }, () => {
 
   it("✕ hides the tips for good; a restart opens on the Overview with neither", T, async () => {
     const { app } = s;
+    // TEMP diagnostics (qa-fix-wave-regressions): what is under the button.
+    console.log(
+      "tips hit-test: " +
+        (await app.js(`
+      const b = document.querySelector('[data-testid="tips-strip"] button[aria-label="Hide the tips"]');
+      const r = b.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      window.__qaTipsClicks = 0;
+      b.addEventListener("click", () => window.__qaTipsClicks++);
+      const d = (e) => e ? e.tagName + (e.className?.baseVal ?? e.className ? "." + (e.className?.baseVal ?? e.className) : "") + (e.getAttribute?.("data-testid") ? "[" + e.getAttribute("data-testid") + "]" : "") : "null";
+      return JSON.stringify({ rect: [r.left, r.top, r.width, r.height], hit: d(hit), inside: b.contains(hit), parent: d(hit?.parentElement), vw: innerWidth, vh: innerHeight });
+    `)),
+    );
     await (await app.find(By.css('[data-testid="tips-strip"] button[aria-label="Hide the tips"]'))).click();
+    await sleep(1000);
+    console.log(
+      "tips after click: " +
+        (await app.js(
+          `return JSON.stringify({ clicks: window.__qaTipsClicks, strip: !!document.querySelector('[data-testid="tips-strip"]'), active: document.activeElement?.outerHTML.slice(0, 200) })`,
+        )),
+    );
     await app.waitFor(async () => (await app.driver.findElements(byTestId("tips-strip"))).length === 0, {
       message: "the tips strip gone",
     });
