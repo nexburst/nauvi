@@ -10,10 +10,12 @@
 //   its end (the two pods still read differently) and has its whole value
 //   as tooltip and name; Ready, Status, Restarts and Age are never cut.
 // - Status cells lead with an icon.
-// - Hovering a row shows its Logs, Shell and Edit YAML; Edit YAML opens the
-//   YAML tab.
+// - Hovering a row shows its first two quick actions, 24 px targets that do
+//   not overlap (#614): a pod's Logs and Shell, a Deployment's Logs and Edit
+//   YAML; Edit YAML opens the YAML tab.
 // - The ⋮ menu of a Deployment and of a Pod has Edit YAML (with its key) after
-//   Logs/Shell; Rollout restart from the menu asks first.
+//   what opens a tab (#607: Logs, Shell, Attach, Debug…); Rollout restart
+//   from the menu asks first.
 // - A header edge drags to resize; the width is kept across kinds; a
 //   double-click fits the column again.
 //
@@ -206,7 +208,7 @@ describe("tables: fitted columns, row actions, Edit YAML (#482, #494)", { timeou
     assertNamesWhole("all namespaces", l);
   });
 
-  it("a hovered row shows Logs, Shell and Edit YAML; Edit YAML opens the YAML tab", T, async () => {
+  it("a hovered row shows its quick actions; a Deployment's Edit YAML opens the YAML tab", T, async () => {
     const { app } = s;
     await showPods(app, ns);
     const [first] = payments(await layout(app));
@@ -223,14 +225,42 @@ describe("tables: fitted columns, row actions, Edit YAML (#482, #494)", { timeou
       },
       { message: "the row's quick actions" },
     );
-    assert.deepEqual(quick, [`Logs of ${name}`, `Shell of ${name}`, `Edit YAML of ${name}`]);
+    assert.deepEqual(quick, [`Logs of ${name}`, `Shell of ${name}`]);
+    // WCAG 2.5.8 (#614): 24 px targets, the ⋮ included, side by side.
+    const boxes = await app.js(
+      `return Array.from(arguments[0].querySelectorAll('[data-testid="row-quick"] button, [data-testid="row-menu"]'), (b) => {
+         const r = b.getBoundingClientRect(); return { x: r.x, w: r.width, h: r.height }; });`,
+      row,
+    );
+    console.log(`quick targets: ${JSON.stringify(boxes)}`);
+    assert.equal(boxes.length, 3);
+    boxes.forEach((b, i) => {
+      assert.ok(b.w >= 24 && b.h >= 24, `target ${i} is ${b.w}x${b.h}`);
+      if (i > 0) assert.ok(b.x >= boxes[i - 1].x + boxes[i - 1].w - 0.5, `target ${i} overlaps the one before`);
+    });
     await app.shot("hover-light");
     await setTheme(app, "dark");
     await app.driver.actions().move({ origin: row, x: 5 }).perform();
     await app.shot("hover-dark");
-    await (await row.findElement(By.css('[data-testid="row-edit"]'))).click();
-    await waitPanelTitle(app, `${ns}/${name}`);
-    // A pod's panel scrolls to its YAML editor.
+    // A Deployment's quick actions: Logs and Edit YAML.
+    await app.nav("Deployments");
+    await app.filter("payments-worker");
+    const deploy = await app.find(app.row("payments-worker", ns));
+    await app.driver.actions().move({ origin: deploy }).perform();
+    const want = JSON.stringify(["Logs of payments-worker", "Edit YAML of payments-worker"]);
+    await app.waitFor(
+      async () =>
+        JSON.stringify(
+          await app.js(
+            `return Array.from(arguments[0].querySelectorAll('[data-testid="row-quick"] button'), (b) => b.getAttribute("aria-label"))`,
+            deploy,
+          ),
+        ) === want,
+      { message: "the Deployment's Logs and Edit YAML" },
+    );
+    await (await deploy.findElement(By.css('[data-testid="row-edit"]'))).click();
+    await waitPanelTitle(app, `${ns}/payments-worker`);
+    // The panel scrolls to its YAML editor.
     await app.waitFor(
       () =>
         app.js(`const e = document.querySelector('[data-testid="detail-panel"] [data-testid="yaml-editor"]');
@@ -258,7 +288,7 @@ describe("tables: fitted columns, row actions, Edit YAML (#482, #494)", { timeou
           focused: row ? row.querySelectorAll('[data-testid="row-quick"] button').length : -1,
           all: document.querySelectorAll('[data-testid="row-quick"]').length,
         };`);
-    await app.waitFor(async () => (await focusedQuick()).focused === 3, { message: "the focused row's quick actions" });
+    await app.waitFor(async () => (await focusedQuick()).focused === 2, { message: "the focused row's quick actions" });
     assert.equal((await focusedQuick()).all, 1, "only the focused row shows them");
     for (const theme of ["light", "dark"]) {
       await setTheme(app, theme);
@@ -271,7 +301,8 @@ describe("tables: fitted columns, row actions, Edit YAML (#482, #494)", { timeou
 
   for (const [kind, name, first] of [
     ["Deployments", "payments-worker", ["Logs", "Edit YAML"]],
-    ["Pods", null, ["Logs", "Shell", "Edit YAML"]],
+    // What opens a tab first, then Edit YAML (#607).
+    ["Pods", null, ["Logs", "Shell", "Attach", "Debug…", "Edit YAML"]],
   ]) {
     it(`the ${kind} row menu has Edit YAML with its key`, T, async () => {
       const { app } = s;
@@ -282,6 +313,7 @@ describe("tables: fitted columns, row actions, Edit YAML (#482, #494)", { timeou
       const row = await app.find(app.row(target));
       await (await row.findElement(byTestId("row-menu"))).click();
       await app.find(byTestId("context-menu"));
+      try {
       const items = await app.js(`
         return Array.from(document.querySelectorAll('[data-testid="context-menu"] .item'), (i) =>
           [i.querySelector('[role="menuitem"]').textContent.trim(), i.querySelector("kbd")?.textContent ?? ""]);`);
@@ -298,7 +330,11 @@ describe("tables: fitted columns, row actions, Edit YAML (#482, #494)", { timeou
         await app.waitFor(async () => (await app.driver.findElements(byTestId("action-dialog"))).length === 0, {
           message: "the dialog to close",
         });
-      } else await closeMenu(app);
+      }
+      } finally {
+        // Never leave the menu over the next test's clicks.
+        if ((await app.driver.findElements(byTestId("context-menu"))).length) await closeMenu(app);
+      }
     });
   }
 

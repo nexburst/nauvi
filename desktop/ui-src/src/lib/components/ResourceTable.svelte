@@ -44,7 +44,7 @@
   import type { Metrics, Row } from "../columns";
   import { MAX_DRAG, MIN_DRAG, TableFit } from "../stores/tableFit.svelte";
   import Icon from "../icons/Icon.svelte";
-  import RowQuickActions, { actionsWidth, type Quick } from "./RowQuickActions.svelte";
+  import RowQuickActions, { actionsWidth, MAX_QUICK, type Quick } from "./RowQuickActions.svelte";
   import type { KeyedStore } from "../stores/keyed.svelte";
   import type { Sort } from "../view";
   import { activeFilter, ListFilter, shownHay } from "../stores/tableFilter.svelte";
@@ -108,14 +108,16 @@
   // In the order the user put them in (#547).
   const order = $derived(kindSettings(kind.id).order ?? []);
   const allColumns = $derived(shownColumns(orderColumns(columnsFor(kind), order), hidden, metrics, shownExtra));
-  /** The row's quick actions, shown on hover (#482): its dock tabs and its YAML. */
+  /** The row's quick actions, shown on hover (#482): the first two of its
+   *  dock tabs and its YAML, at 24 px each (WCAG 2.5.8), so with the ⋮ they
+   *  fit 72 px (#614). A pod's Edit YAML is on E and in the ⋮ menu. */
   const quick = $derived.by(() => {
     const dock = dockMenuFor(kind.resource, "", "x").map((d) => d.label);
     const out: Quick[] = [];
     if (dock.includes("Logs")) out.push({ verb: "logs", label: "Logs", key: "L", icon: "logs" });
     if (dock.includes("Shell")) out.push({ verb: "shell", label: "Shell", key: "S", icon: "terminal" });
     out.push({ verb: "edit", label: "Edit YAML", key: "E", icon: "edit" });
-    return out;
+    return out.slice(0, MAX_QUICK);
   });
   // The checkbox, the columns, then the row's actions: its quick actions
   // and its ⋮ menu (#382), in a column of their own (#614), so they never
@@ -1525,8 +1527,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
+    /* Compact rows are 22 px. */
+    max-height: 100%;
     border-radius: 5px;
     color: var(--text-muted);
     cursor: pointer;

@@ -10,9 +10,12 @@
     icon: IconName;
   }
 
-  /** A quick action's button, and the row's ⋮ (px): 72 px for a pod's
-   *  three and its ⋮, as the audit asked (#614). */
-  const BUTTON_PX = 18;
+  /** A quick action's button, and the row's ⋮ (px): 24 px, the smallest
+   *  target WCAG 2.5.8 passes without spacing, as the buttons touch. */
+  const BUTTON_PX = 24;
+  /** Quick actions a row shows: two and the ⋮ fill the 72 px the audit
+   *  asked for (#614). */
+  export const MAX_QUICK = 2;
   /** The actions column's padding, both sides together. */
   const PAD_PX = 0;
 
@@ -40,7 +43,7 @@
       data-testid="row-{q.verb}"
       aria-label="{q.label} of {name}"
       title="{q.label} ({q.key})"
-      onclick={(e) => run(e, q.verb)}><Icon name={q.icon} size={14} /></button
+      onclick={(e) => run(e, q.verb)}><Icon name={q.icon} size={15} /></button
     >
   {/each}
 </div>
@@ -55,8 +58,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
+    /* Compact rows are 22 px. */
+    max-height: 100%;
     border-radius: 5px;
     color: var(--text-muted);
     cursor: pointer;
