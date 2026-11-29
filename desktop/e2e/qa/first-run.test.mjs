@@ -159,6 +159,23 @@ describe("first run: with kind", { timeout: 10 * 60_000 }, () => {
       return JSON.stringify({ rect: [r.left, r.top, r.width, r.height], hit: d(hit), inside: b.contains(hit), parent: d(hit?.parentElement), vw: innerWidth, vh: innerHeight });
     `)),
     );
+    console.log("tips page overflow: " + (await app.js(`
+      const H = () => document.documentElement.scrollHeight;
+      const base = H();
+      const path = [];
+      let el = document.querySelector(".main");
+      for (let depth = 0; el && depth < 14; depth++) {
+        let found = null;
+        for (const c of el.children) {
+          const old = c.style.display;
+          c.style.display = "none";
+          const h = H();
+          c.style.display = old;
+          if (h < base) { found = c; path.push(c.tagName + "." + (c.className?.baseVal ?? c.className) + "[" + (c.getAttribute("data-testid") ?? "") + "] -> " + h); break; }
+        }
+        el = found;
+      }
+      return JSON.stringify({ base, path });`)));
     await (await app.find(By.css('[data-testid="tips-strip"] button[aria-label="Hide the tips"]'))).click();
     await sleep(1000);
     console.log(
