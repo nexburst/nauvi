@@ -1473,7 +1473,7 @@
     align-items: center;
     justify-content: flex-end;
     align-self: stretch;
-    padding: 0 4px;
+    padding: 0;
   }
   .th.end {
     justify-content: flex-end;
@@ -1525,7 +1525,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
+    width: 18px;
     height: 22px;
     border-radius: 5px;
     color: var(--text-muted);

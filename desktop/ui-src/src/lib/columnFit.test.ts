@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitWidths, hiddenForRoom, longest, middleCut, minTotal, rowsSignature, sample, settle } from "./columnFit";
+import { fitWidths, floorTotal, hiddenForRoom, longest, middleCut, minTotal, rowsSignature, sample, settle } from "./columnFit";
 import type { Fit, FitInput } from "./columnFit";
 
 const NAME: Fit = { min: 168, max: 640, grow: 2, give: 3, middle: true };
@@ -134,5 +134,15 @@ describe("hiddenForRoom (#614)", () => {
 
   it("never hides a column without a rank", () => {
     expect([...hiddenForRoom(cols, 10)]).toEqual([1, 2, 4]);
+  });
+
+  it("cuts Name below its minimum only down to its floor", () => {
+    const name = col({ ...NAME, floor: 120 }, 300);
+    const short = col(SHORT, 48);
+    // 168 + 48 do not fit 180: Name goes to 132, not further than 120.
+    expect(fitWidths([name, short], 180)).toEqual([132, 48]);
+    expect(fitWidths([name, short], 100)).toEqual([120, 48]);
+    expect(floorTotal([name, short])).toBe(168);
+    expect(minTotal([name, short])).toBe(216);
   });
 });

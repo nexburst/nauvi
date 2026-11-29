@@ -10,10 +10,11 @@
     icon: IconName;
   }
 
-  /** A quick action's button, and the row's ⋮ (px). */
-  const BUTTON_PX = 22;
+  /** A quick action's button, and the row's ⋮ (px): 72 px for a pod's
+   *  three and its ⋮, as the audit asked (#614). */
+  const BUTTON_PX = 18;
   /** The actions column's padding, both sides together. */
-  const PAD_PX = 8;
+  const PAD_PX = 0;
 
   /** The width of a table's actions column (#614): room for `n` quick
    *  actions and the ⋮, reserved on every row, so they never cover a cell. */
@@ -39,7 +40,7 @@
       data-testid="row-{q.verb}"
       aria-label="{q.label} of {name}"
       title="{q.label} ({q.key})"
-      onclick={(e) => run(e, q.verb)}><Icon name={q.icon} size={15} /></button
+      onclick={(e) => run(e, q.verb)}><Icon name={q.icon} size={14} /></button
     >
   {/each}
 </div>
@@ -54,7 +55,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
+    width: 18px;
     height: 22px;
     border-radius: 5px;
     color: var(--text-muted);

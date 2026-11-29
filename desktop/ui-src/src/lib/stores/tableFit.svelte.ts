@@ -4,7 +4,7 @@
 // the table's width with `fitWidths` (columnFit.ts). The table passes what
 // it shows through `Source`; the layout is plain arithmetic on a resize.
 import { untrack } from "svelte";
-import { CELL_PAD, fitWidths, hiddenForRoom, longest, middleCut, minTotal, rowsSignature, sample, settle } from "../columnFit";
+import { CELL_PAD, fitWidths, floorTotal, hiddenForRoom, longest, middleCut, rowsSignature, sample, settle } from "../columnFit";
 import type { FitInput, Measure } from "../columnFit";
 import { cellWidth, STATUS_ICON_PX } from "../columns";
 import type { Column, Ctx, Row } from "../columns";
@@ -92,7 +92,7 @@ export class TableFit {
   /** The columns' width together: at least what their minimums need. */
   readonly total: number = $derived(
     Math.max(
-      minTotal(this.inputs),
+      floorTotal(this.inputs),
       this.widths.reduce((a, b) => a + b, 0),
     ),
   );

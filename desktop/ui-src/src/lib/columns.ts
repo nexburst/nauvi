@@ -153,7 +153,8 @@ function baseFit(def: ColumnDef): Fit {
   }
   // Name takes the spare width (#384, #482) and gives way last; the end of
   // a cut name stays, where generated names differ.
-  if (def.key === "name") return { min: 232, max: 640, grow: 2, give: 3, middle: true };
+  // Below 232 px only once the columns that may go have gone (#614).
+  if (def.key === "name") return { min: 232, max: 640, grow: 2, give: 3, middle: true, floor: 160 };
   // Then the places it runs in.
   if (def.key === "namespace") return { min: 84, max: 320, grow: 1, give: 2, middle: true };
   if (def.key === "node" || def.key === "nominated") return { min: 84, max: 320, grow: 1, give: 2, middle: true };

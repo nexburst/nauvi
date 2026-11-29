@@ -29,6 +29,10 @@ export interface Fit {
    *  cut and the table does not scroll sideways for them. 0 or missing:
    *  always shown. */
   hide?: number;
+  /** Below `min`, the narrowest it is cut to once the columns that may be
+   *  hidden are (#614): Name, middle-cut with its whole value in the
+   *  tooltip, rather than the table scrolling sideways. */
+  floor?: number;
 }
 
 /** The horizontal padding of a cell (8 px each side). */
@@ -84,7 +88,20 @@ export function fitWidths(cols: readonly FitInput[], avail: number): number[] {
     const at = cols.map((c, i) => (c.user === undefined && c.fit.give === tier ? i : -1)).filter((i) => i >= 0);
     spare += cut(w, at, (i) => Math.min(cols[i].fit.min, w[i]), -spare);
   }
+  if (spare < 0) {
+    const at = cols.map((c, i) => (c.user === undefined && c.fit.floor !== undefined ? i : -1)).filter((i) => i >= 0);
+    cut(w, at, (i) => Math.min(cols[i].fit.floor!, w[i]), -spare);
+  }
   return w;
+}
+
+/** The narrowest the columns get once `floor`s are reached too: a table
+ *  narrower than this scrolls sideways. */
+export function floorTotal(cols: readonly FitInput[]): number {
+  return cols.reduce(
+    (sum, c) => sum + (c.user === undefined && c.fit.floor !== undefined ? Math.min(c.fit.floor, minTotal([c])) : minTotal([c])),
+    0,
+  );
 }
 
 /** Narrows the columns `at` of `w` by up to `need` px in all, the widest
