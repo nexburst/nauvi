@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitWidths, longest, middleCut, minTotal, rowsSignature, sample, settle } from "./columnFit";
+import { fitWidths, hiddenForRoom, longest, middleCut, minTotal, rowsSignature, sample, settle } from "./columnFit";
 import type { Fit, FitInput } from "./columnFit";
 
 const NAME: Fit = { min: 168, max: 640, grow: 2, give: 3, middle: true };
@@ -110,5 +110,29 @@ describe("settle, longest, sample", () => {
     expect(s[0]).toBe(0);
     expect(s[99]).toBe(9900);
     expect(sample([1, 2, 3], 100)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("hiddenForRoom (#614)", () => {
+  const QOS: Fit = { ...TEXT, hide: 1 };
+  const NODE: Fit = { ...NS, hide: 4 };
+  const CPU: Fit = { ...SHORT, hide: 6 };
+  // Name, QoS, Node, Ready, CPU: at their narrowest 168 + 72 + 96 + 48 + 60.
+  const cols = [col(NAME, 300), col(QOS, 90), col(NODE, 200), col(SHORT, 48), col(CPU, 60)];
+
+  it("hides nothing while the columns fit, cut", () => {
+    expect([...hiddenForRoom(cols, 500)]).toEqual([]);
+    // Before the table's width is known.
+    expect([...hiddenForRoom(cols, 0)]).toEqual([]);
+  });
+
+  it("hides the lowest first, only as many as it takes", () => {
+    expect([...hiddenForRoom(cols, 440)]).toEqual([1]);
+    expect([...hiddenForRoom(cols, 300)]).toEqual([1, 2]);
+    expect([...hiddenForRoom(cols, 250)]).toEqual([1, 2, 4]);
+  });
+
+  it("never hides a column without a rank", () => {
+    expect([...hiddenForRoom(cols, 10)]).toEqual([1, 2, 4]);
   });
 });

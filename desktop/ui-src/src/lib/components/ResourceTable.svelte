@@ -969,13 +969,14 @@
       {/each}
       <div class="th more" role="columnheader" aria-label="Actions">
         {#if fit.hidden.length > 0}
-          <!-- Columns hidden for lack of room (#614): back when the table is wider. -->
+          <!-- Columns hidden for lack of room (#614): back when the table is
+               wider. Drawn (::after), so a header's text stays its label. -->
           <span
             class="cols-hidden"
             data-testid="cols-hidden"
+            data-count="+{fit.hidden.length}"
             title="Hidden for lack of room: {fit.hidden.map((c) => c.label).join(', ')}"
-            >+{fit.hidden.length}</span
-          >
+          ></span>
         {/if}
       </div>
       <!-- The columns' right edges: drag to resize, double-click to fit
@@ -1487,6 +1488,9 @@
   .cols-hidden {
     font-size: var(--text-xs);
     padding: 0 4px;
+  }
+  .cols-hidden::after {
+    content: attr(data-count);
   }
   /* A column's right edge in the header: a thin line on hover, the cursor
      says it resizes. */

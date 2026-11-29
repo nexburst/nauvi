@@ -67,10 +67,17 @@ test("at 1280 px Name gives way last, keeping its end; short columns are whole",
   await openApp(page, longNames);
   await openKind(page, "Pods");
   await expect(rows(page)).toHaveCount(7);
-  // The node and namespace columns gave way before Name.
+  // The node and namespace columns gave way before Name; with no room left
+  // at all the Node column goes (#614), and the table does not scroll.
   const name = nameCell(page, CANARY);
   await expect(name).toHaveText(/^payments-worker-ca.*-x7k2p$/);
-  await expect(rowOf(page, CANARY).getByRole("gridcell", { name: NODE })).toHaveClass(/\bcut\b/);
+  await expect(grid(page).getByRole("columnheader", { name: "Node", exact: true })).toHaveCount(0);
+  await expect(grid(page).getByTestId("cols-hidden")).toHaveAttribute("title", /Node/);
+  const overflow = await page
+    .getByTestId("resource-table")
+    .locator(".scroller")
+    .evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
   for (const n of ["Ready", "Status", "Restarts", "Age"]) {
     const i = await grid(page)
       .getByRole("columnheader")

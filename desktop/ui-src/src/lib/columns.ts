@@ -97,13 +97,15 @@ function numberLike(def: ColumnDef): boolean {
 
 function fitFor(def: ColumnDef): Fit {
   const fit = baseFit(def);
-  const hide = hideRank(def);
+  // A column the user turned on (an off-by-default one, a custom one) stays:
+  // the table scrolls sideways for it rather than hide what was just asked for.
+  const hide = def.default_hidden || isCustomKey(def.key) ? undefined : hideRank(def);
   return hide ? { ...fit, hide } : fit;
 }
 
 /**
- * Which columns go when the table has no room left even with the long ones
- * cut (#614), the lowest first: other text (QoS, IP, labels), then images,
+ * Which of the default columns go when the table has no room left even
+ * with the long ones cut (#614), the lowest first: other text, then images,
  * owners and containers, then the nodes, then the metrics (the detail panel
  * has the pod's usage), Namespace last. Name, Status, the numbers and Age
  * stay.

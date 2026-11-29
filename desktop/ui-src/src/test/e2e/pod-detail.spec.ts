@@ -187,8 +187,8 @@ test("the table header stays out of the open panel at 1280x800", async ({ page }
   const grid = (await table.getByRole("grid").boundingBox())!;
   // The table, which clips its header and rows, ends where the panel starts.
   expect(grid.x + grid.width).toBeLessThanOrEqual(box.x);
-  // Columns that do not fit run on under the panel: what is drawn there must
-  // be the panel, not the header labels (#57).
+  // Columns that do not fit are hidden (#614) or run on under the panel:
+  // what is drawn there must be the panel, not the header labels (#57).
   const underPanel = await table.getByRole("columnheader").evaluateAll(
     (ths, left) =>
       ths.flatMap((th) => {
@@ -200,6 +200,5 @@ test("the table header stays out of the open panel at 1280x800", async ({ page }
       }),
     box.x,
   );
-  expect(underPanel.length).toBeGreaterThan(0);
   expect(underPanel.filter((h) => !h.panelOnTop)).toEqual([]);
 });
