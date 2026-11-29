@@ -176,7 +176,7 @@
     padding: 0;
     background: color-mix(in srgb, var(--bg-sunken) 55%, transparent);
     cursor: default;
-    animation: scrim 160ms ease-out;
+    animation: scrim var(--dur-2) var(--ease-out);
   }
   nav.floating {
     position: absolute;
@@ -189,15 +189,12 @@
     border-right: 1px solid var(--border-strong);
     box-shadow: var(--shadow-pop);
     transform-origin: left center;
-    animation: unroll 220ms var(--ease-out);
+    animation: unroll var(--dur-3) var(--ease-out);
   }
   @keyframes unroll {
     from {
-      clip-path: inset(0 100% 0 0);
-      opacity: 0.6;
-    }
-    to {
-      clip-path: inset(0 0 0 0);
+      transform: translateX(-12px);
+      opacity: 0;
     }
   }
   @keyframes scrim {

@@ -96,3 +96,34 @@ describe("KeyedStore", () => {
     expect(seen).toEqual([0, 2, 0]);
   });
 });
+
+describe("KeyedStore.watchChanges (#619)", () => {
+  const value = (row: R) => row.value;
+
+  it("names the rows a batch changed, not new, unchanged or removed ones", () => {
+    const s = store();
+    const seen: string[][] = [];
+    s.watchChanges(value, (k) => seen.push([...k]));
+    // The first load is no change.
+    s.applyBatch({ snapshot: true, applied: [r("a"), r("b"), r("c")], deleted: [] });
+    expect(seen).toEqual([]);
+    s.applyBatch({ snapshot: false, applied: [r("a", "a2"), r("b"), r("d")], deleted: ["c"] });
+    expect(seen).toEqual([["a"]]);
+    // A snapshot after a reconnect: only what differs.
+    s.applyBatch({ snapshot: true, applied: [r("a", "a2"), r("b", "b2"), r("d")], deleted: [] });
+    expect(seen).toEqual([["a"], ["b"]]);
+  });
+
+  it("says nothing after a clear, and stops when asked", () => {
+    const s = store();
+    const seen: string[][] = [];
+    const stop = s.watchChanges(value, (k) => seen.push([...k]));
+    s.applyBatch({ snapshot: true, applied: [r("a")], deleted: [] });
+    s.clear();
+    s.applyBatch({ snapshot: true, applied: [r("a", "other")], deleted: [] });
+    expect(seen).toEqual([]);
+    stop();
+    s.applyBatch({ snapshot: false, applied: [r("a", "again")], deleted: [] });
+    expect(seen).toEqual([]);
+  });
+});

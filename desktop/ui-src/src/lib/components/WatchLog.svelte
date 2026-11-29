@@ -190,12 +190,12 @@
   }
   /* Just earned: the plate turns over once and glints. */
   .fresh svg {
-    animation: earn 900ms var(--ease-out);
+    animation: earn var(--dur-data) var(--ease-out);
   }
   @keyframes earn {
     0% {
       transform: scale(0.6) rotate(-30deg);
-      filter: brightness(2);
+      opacity: 0;
     }
     60% {
       transform: scale(1.12) rotate(4deg);

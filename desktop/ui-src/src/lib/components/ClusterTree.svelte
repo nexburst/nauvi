@@ -246,7 +246,7 @@
   .chevron :global(.chevron),
   summary :global(.chevron) {
     opacity: 0.7;
-    transition: transform 140ms var(--ease-out);
+    transition: transform var(--dur-1) var(--ease-out);
   }
   .group-title[aria-expanded="false"] :global(.chevron),
   .chevron[aria-expanded="false"] :global(.chevron) {

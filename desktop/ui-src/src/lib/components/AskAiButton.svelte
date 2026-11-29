@@ -109,7 +109,7 @@
   }
   /* Once per change of the count; nothing under reduced motion (app.css). */
   .badge.pulse {
-    animation: pulse 180ms var(--ease-out);
+    animation: pulse var(--dur-2) var(--ease-out);
   }
   @keyframes pulse {
     50% {

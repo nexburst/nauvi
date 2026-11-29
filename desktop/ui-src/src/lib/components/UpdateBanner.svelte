@@ -56,7 +56,7 @@
           aria-valuemax="100"
           aria-valuenow={percent ?? undefined}
         >
-          <span class="fill" class:unknown={percent === null} style:width={percent === null ? "30%" : `${percent}%`}
+          <span class="fill" class:unknown={percent === null} style:--pct={percent === null ? "30%" : `${percent}%`}
           ></span>
         </span>
         <span class="muted">{progressLabel(updates.progress)}</span>
@@ -140,8 +140,11 @@
   .fill {
     display: block;
     height: 100%;
+    width: 100%;
     background: var(--accent);
-    transition: width 0.15s linear;
+    /* Moved left by what is still to come (transform, not width). */
+    transform: translateX(calc(var(--pct) - 100%));
+    transition: transform var(--dur-1) linear;
   }
   .fill.unknown {
     opacity: 0.6;

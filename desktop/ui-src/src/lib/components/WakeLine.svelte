@@ -108,16 +108,15 @@
     top: 6px;
     height: 1px;
     background: var(--border);
-    transition:
-      background-color 600ms ease,
-      top 600ms var(--ease-out);
+    /* Rough water sinks (transform, not top); its colour changes at once. */
+    transform-origin: top;
+    transition: transform var(--dur-data) var(--ease-out);
   }
   .hour.calm::after {
     background: var(--accent);
   }
   .hour.rough::after {
-    top: 10px;
-    height: 2px;
+    transform: translateY(4px) scaleY(2);
     background: var(--amber);
   }
   /* Drawn, not text: the footer still reads as its status line. */
@@ -146,7 +145,7 @@
     transform: rotate(45deg);
     background: var(--brass);
     box-shadow: 0 0 0 2px var(--bg-sunken);
-    animation: tie 600ms var(--ease-out);
+    animation: tie var(--dur-data) var(--ease-out);
   }
   .knot:hover {
     background: var(--text);

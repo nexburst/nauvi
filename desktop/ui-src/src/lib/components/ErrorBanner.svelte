@@ -31,7 +31,7 @@
     background: color-mix(in srgb, var(--red) 12%, transparent);
     border-bottom: 1px solid color-mix(in srgb, var(--red) 40%, transparent);
     color: var(--error-text);
-    animation: band 200ms var(--ease-out);
+    animation: band var(--dur-2) var(--ease-out);
   }
   .banner::before {
     content: "";

@@ -16,6 +16,11 @@ export interface BatchLike<T> {
   deleted: string[];
 }
 
+interface Watcher<T> {
+  sig: (row: T) => string;
+  fn: (keys: ReadonlySet<string>) => void;
+}
+
 /**
  * Keyed rows updated by watch batches.
  *
@@ -41,6 +46,20 @@ export class KeyedStore<T extends object> {
     this.#keyOf = keyOf;
   }
 
+  /** Who wants to hear of rows whose signature a batch changed (#619). */
+  #watchers = new Set<Watcher<T>>();
+
+  /**
+   * Call `fn` after each batch that replaces rows the store already had with
+   * rows of another `sig` (a status), with their keys. New rows, removed
+   * rows and a `clear` are not changes. Returns the way to stop.
+   */
+  watchChanges(sig: (row: T) => string, fn: (keys: ReadonlySet<string>) => void): () => void {
+    const w = { sig, fn };
+    this.#watchers.add(w);
+    return () => this.#watchers.delete(w);
+  }
+
   get size(): number {
     return this.#map.size;
   }
@@ -58,13 +77,25 @@ export class KeyedStore<T extends object> {
       for (const row of batch.applied) keep.add(this.#keyOf(row));
       for (const [key, from] of this.#sourceOf) if (from === source && !keep.has(key)) this.#delete(key);
     }
+    const changed = this.#watchers.size > 0 ? new Map<Watcher<T>, Set<string>>() : null;
     for (const row of batch.applied) {
       const key = this.#keyOf(row);
+      if (changed) {
+        const before = this.#map.get(key)?.row;
+        if (before && before !== row)
+          for (const w of this.#watchers)
+            if (w.sig(before) !== w.sig(row)) {
+              let keys = changed.get(w);
+              if (!keys) changed.set(w, (keys = new Set()));
+              keys.add(key);
+            }
+      }
       this.#map.set(key, { key, row });
       this.#sourceOf.set(key, source);
     }
     for (const key of batch.deleted) this.#delete(key);
     this.entries = [...this.#map.values()];
+    if (changed) for (const [w, keys] of changed) w.fn(keys);
   }
 
   /** Drop every row of `source` (a stopped watch) and publish. */

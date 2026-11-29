@@ -158,19 +158,15 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     display: flex;
     flex-direction: column;
-    /* In from where it was opened (the origin is set at the pointer); no
-       exit, so a pick is never kept waiting. */
-    animation: menu-in 140ms var(--ease-out);
+    /* In from where it was opened (the origin is set at the pointer), like
+       a dialog but quicker (#619); no exit, so a pick is never kept
+       waiting. Nothing under reduced motion (app.css). */
+    animation: menu-in var(--dur-2) var(--ease-out);
   }
   @keyframes menu-in {
     from {
       opacity: 0;
       transform: scale(0.98);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .menu {
-      animation: none;
     }
   }
   .sep {

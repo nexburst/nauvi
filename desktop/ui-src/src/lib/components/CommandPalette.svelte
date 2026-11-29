@@ -223,6 +223,16 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    /* In like a menu (#619): quick, from the top centre, where the eye
+       already is; no exit. Nothing under reduced motion (app.css). */
+    transform-origin: top center;
+    animation: palette-in var(--dur-2) var(--ease-out);
+  }
+  @keyframes palette-in {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
   }
   .input {
     margin: 10px;

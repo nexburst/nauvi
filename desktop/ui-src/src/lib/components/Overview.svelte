@@ -386,7 +386,7 @@
                       aria-valuemin={0}
                       aria-valuemax={100}
                     >
-                      <div class="fill" class:high={bar.high} style:width="{bar.percent}%"></div>
+                      <div class="fill" class:high={bar.high} style:--pct="{bar.percent}%"></div>
                       {#if bar.limitPercent !== null}
                         <div
                           class="limit"
@@ -507,7 +507,6 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card);
-    transition: border-color 140ms ease;
   }
   .card:hover {
     border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
@@ -725,7 +724,10 @@
     height: 100%;
     border-radius: 4px;
     background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, transparent), var(--accent));
-    transition: width 700ms var(--ease-out);
+    /* The whole width, moved left by what is not used: a change of the
+       value slides it (transform), the shape of its end stays. */
+    transform: translateX(calc(var(--pct) - 100%));
+    transition: transform var(--dur-data) var(--ease-out);
   }
   .fill.high {
     background: var(--amber);

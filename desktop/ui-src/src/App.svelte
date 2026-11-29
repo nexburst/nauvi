@@ -213,7 +213,7 @@
     flex-direction: column;
     min-height: 0;
     min-width: 0;
-    transition: opacity 300ms ease;
+    transition: opacity var(--dur-3) var(--ease-out);
   }
   /* Not when it shows only the out-of-reach state (#462) or the welcome
      screen (#485): nothing in it is stale, and it is what to read while

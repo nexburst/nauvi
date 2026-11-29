@@ -326,6 +326,8 @@
     padding: 6px 12px;
     font-size: var(--text-base);
     color: var(--accent);
+    /* 2.6 s, longer than any duration token: the line is content (what
+       cleared), read and then gone, not decoration (#619). */
     animation: cleared 2600ms var(--ease-out) both;
   }
   .cleared svg {
@@ -335,9 +337,8 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .cleared path {
-    stroke-dasharray: 10;
-    animation: tick 500ms var(--ease-out) 150ms both;
+  .cleared svg {
+    animation: tick var(--dur-3) var(--ease-out) var(--dur-1) both;
   }
   .cleared .what {
     font-size: var(--text-sm);
@@ -345,7 +346,8 @@
   }
   @keyframes tick {
     from {
-      stroke-dashoffset: 10;
+      opacity: 0;
+      transform: scale(0.6);
     }
   }
   @keyframes cleared {

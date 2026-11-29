@@ -346,9 +346,6 @@
     color: var(--text-muted);
     background: color-mix(in srgb, var(--state) 10%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--state) 28%, transparent);
-    transition:
-      background-color 300ms ease,
-      box-shadow 300ms ease;
   }
   .cluster.ok {
     --state: var(--green);
@@ -362,14 +359,13 @@
     height: 8px;
     border-radius: 50%;
     background: var(--state);
-    transition: background-color 300ms ease;
   }
   .ping {
     position: absolute;
     inset: 0;
     border-radius: 50%;
     border: 1.5px solid var(--state);
-    animation: ping 1100ms var(--ease-out) both;
+    animation: ping var(--dur-data) var(--ease-out) both;
     pointer-events: none;
   }
   @keyframes ping {
@@ -466,7 +462,7 @@
     border-radius: 6px;
     cursor: pointer;
     opacity: 0.6;
-    transition: opacity 140ms ease;
+    transition: opacity var(--dur-1) var(--ease-out);
   }
   .new-window:hover,
   .new-window:focus-visible,
@@ -524,7 +520,6 @@
     color: var(--text-muted);
     font-size: 12px;
     cursor: text;
-    transition: border-color 140ms ease;
   }
   .goto:hover {
     border-color: var(--border-strong);
@@ -559,9 +554,6 @@
     border-radius: 999px;
     padding: 2px 10px 2px 4px;
     cursor: pointer;
-    transition:
-      border-color 140ms ease,
-      background-color 140ms ease;
   }
   /* Nothing counted yet (#618): focusable, so its tooltip says why, but inert. */
   .dial[aria-disabled="true"] {
@@ -593,7 +585,7 @@
     stroke: var(--accent);
     transform-box: fill-box;
     transform-origin: center;
-    animation: dial-ring 1200ms var(--ease-out) both;
+    animation: dial-ring var(--dur-data) var(--ease-out) both;
   }
   @keyframes dial-ring {
     from {
@@ -618,10 +610,7 @@
     border-radius: 6px;
     padding: 6px;
     cursor: pointer;
-    transition:
-      color 140ms ease,
-      background-color 140ms ease,
-      transform 140ms var(--ease-out);
+    transition: transform var(--dur-1) var(--ease-out);
   }
   .refresh:hover {
     color: var(--text);
@@ -643,7 +632,7 @@
     display: flex;
   }
   .turn.spun {
-    animation: turn 600ms var(--ease-out);
+    animation: turn var(--dur-data) var(--ease-out);
   }
   @keyframes turn {
     from {
