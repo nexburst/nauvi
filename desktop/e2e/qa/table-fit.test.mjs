@@ -74,7 +74,7 @@ const layout = (app) =>
         const c = cells[i];
         if (!l || !c) return;
         const inner = c.querySelector('.linked-text, .cell-link') ?? c;
-        o[l] = { text: c.textContent.trim(), cut: c.classList.contains("cut") || inner.scrollWidth > inner.clientWidth + 1,
+        o[l] = { text: c.textContent.trim(), hit: c.classList.contains("hit"), cut: c.classList.contains("cut") || inner.scrollWidth > inner.clientWidth + 1,
                  title: c.getAttribute("title") ?? "", name: c.getAttribute("aria-label") ?? "",
                  icon: c.querySelector("svg[data-icon]")?.dataset.icon ?? "" };
       });
@@ -113,7 +113,8 @@ function assertCutsExplained(what, l) {
   for (const r of l.rows)
     for (const [k, c] of Object.entries(r)) {
       if (!c.cut || k === "") continue;
-      assert.ok(c.name && c.title === c.name, `${what}: ${k} "${c.text}" is cut without its whole value (${c.title})`);
+      const title = c.hit ? `${c.name} (matches the filter)` : c.name;
+      assert.ok(c.name && c.title === title, `${what}: ${k} "${c.text}" is cut without its whole value (${c.title})`);
     }
   for (const r of l.rows) for (const k of SHORT) if (r[k]) assert.ok(!r[k].cut, `${what}: ${k} "${r[k].text}" is cut`);
 }
@@ -137,8 +138,12 @@ function assertCutWell(what, l, { canary = false } = {}) {
   for (const r of [a, b]) {
     if (!r.Name.cut) continue;
     const whole = r.Name.name;
-    assert.equal(r.Name.title, whole, `${what}: tooltip of ${r.Name.text}`);
     const [head, tail] = r.Name.text.split("…");
+    // When the cut hides the filter ("payments" shown as "payment…"), the
+    // tooltip says the row matches it there (#512).
+    const hidesFilter = !r.Name.text.includes("payments");
+    assert.equal(r.Name.hit, hidesFilter, `${what}: ${r.Name.text} is marked as matching the filter where it is cut`);
+    assert.equal(r.Name.title, hidesFilter ? `${whole} (matches the filter)` : whole, `${what}: tooltip of ${r.Name.text}`);
     assert.ok(whole.startsWith(head) && whole.endsWith(tail), `${what}: ${r.Name.text} is cut from ${whole}`);
     assert.ok(whole.endsWith(whole.slice(whole.lastIndexOf("-"))) && r.Name.text.endsWith(whole.slice(whole.lastIndexOf("-"))), `${what}: ${r.Name.text} keeps its suffix`);
   }
@@ -199,6 +204,8 @@ describe("tables: fitted columns, row actions, Edit YAML (#482, #494)", { timeou
 
   it("all namespaces, filter payments: namespace and age whole (#486)", T, async () => {
     const { app } = s;
+    await resizeWindow(app, 1280, 800);
+    if ((await app.driver.findElements(byTestId("detail-panel"))).length) await closePanel(app);
     await setTheme(app, "light");
     await app.nav("Pods");
     await pickNamespaces(app, []);
