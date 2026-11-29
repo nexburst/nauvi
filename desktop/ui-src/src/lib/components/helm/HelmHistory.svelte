@@ -4,6 +4,8 @@
   import { api, visibleCluster } from "../../cluster";
   import type { HelmRelease } from "../../bindings";
   import { ageOf, defaultDiffPair, statusClass } from "../../helm";
+  import { phaseState } from "../../stateGlyph";
+  import StateGlyph from "../StateGlyph.svelte";
 
   /** The History tab: the stored revisions and a diff of any two of them. */
   let {
@@ -69,9 +71,12 @@
     </thead>
     <tbody>
       {#each release.history as h (h.revision)}
+        {@const state = phaseState(statusClass(h.status))}
         <tr data-testid="helm-revision">
           <td>{h.revision}</td>
-          <td class={statusClass(h.status)}>{h.status}</td>
+          <td class={statusClass(h.status)}
+            ><span class="status">{#if state}<StateGlyph {state} />{/if}{h.status}</span></td
+          >
           <td>{ageOf(h.updated, now)}</td>
           <td class="right">
             {#if h.revision !== newest}
@@ -138,6 +143,11 @@
   }
   .right {
     text-align: right;
+  }
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
   .small {
     font-size: 12px;

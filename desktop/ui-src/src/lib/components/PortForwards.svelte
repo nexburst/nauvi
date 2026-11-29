@@ -245,9 +245,6 @@
   }
   th {
     text-align: left;
-    font-weight: 600;
-    font-size: 12px;
-    color: var(--text-muted);
     padding: 6px 8px;
     border-bottom: 1px solid var(--border);
   }

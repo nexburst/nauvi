@@ -184,7 +184,7 @@
     <div class="head" role="row" style:grid-template-columns={template} style:padding-right="{gutter}px">
       {#each HEADERS as h (h.label)}
         <div
-          class="th"
+          class="th col-head"
           role="columnheader"
           aria-sort={h.sort && sort.key === h.sort ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
         >
@@ -294,10 +294,6 @@
   }
   .th {
     padding: 0 10px;
-    color: var(--text-muted);
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     white-space: nowrap;
   }
   .sort {

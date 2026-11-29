@@ -37,11 +37,14 @@
   import type { RowMove, RowVerb } from "../stores/keyboard.svelte";
   import { askLogs } from "../stores/logAsk.svelte";
   import type { ResourceKind } from "../bindings";
-  import { columnsFor, shownColumns, statusIcon } from "../columns";
+  import { columnsFor, shownColumns } from "../columns";
+  import { phaseState } from "../stateGlyph";
+  import { rowStripe } from "../rowStripe";
+  import StateGlyph from "./StateGlyph.svelte";
   import type { Metrics, Row } from "../columns";
   import { MAX_DRAG, MIN_DRAG, TableFit } from "../stores/tableFit.svelte";
   import Icon from "../icons/Icon.svelte";
-  import RowQuickActions, { type Quick } from "./RowQuickActions.svelte";
+  import RowQuickActions, { actionsWidth, type Quick } from "./RowQuickActions.svelte";
   import type { KeyedStore } from "../stores/keyed.svelte";
   import type { Sort } from "../view";
   import { activeFilter, ListFilter, shownHay } from "../stores/tableFilter.svelte";
@@ -104,10 +107,21 @@
   const shownExtra = $derived(kindSettings(kind.id).shown ?? []);
   // In the order the user put them in (#547).
   const order = $derived(kindSettings(kind.id).order ?? []);
-  const columns = $derived(shownColumns(orderColumns(columnsFor(kind), order), hidden, metrics, shownExtra));
-  // The checkbox, the columns, then the row's ⋮ menu (#382).
+  const allColumns = $derived(shownColumns(orderColumns(columnsFor(kind), order), hidden, metrics, shownExtra));
+  /** The row's quick actions, shown on hover (#482): its dock tabs and its YAML. */
+  const quick = $derived.by(() => {
+    const dock = dockMenuFor(kind.resource, "", "x").map((d) => d.label);
+    const out: Quick[] = [];
+    if (dock.includes("Logs")) out.push({ verb: "logs", label: "Logs", key: "L", icon: "logs" });
+    if (dock.includes("Shell")) out.push({ verb: "shell", label: "Shell", key: "S", icon: "terminal" });
+    out.push({ verb: "edit", label: "Edit YAML", key: "E", icon: "edit" });
+    return out;
+  });
+  // The checkbox, the columns, then the row's actions: its quick actions
+  // and its ⋮ menu (#382), in a column of their own (#614), so they never
+  // cover a value.
   const CHECK_PX = 32;
-  const MORE_PX = 28;
+  const MORE_PX = $derived(actionsWidth(quick.length));
 
   // Fitted columns (#482): each as wide as its widest value and header,
   // the spare width to Name, the long text columns giving way (Name last)
@@ -115,12 +129,16 @@
   // remembered per kind. See tableFit.svelte.ts and columnFit.ts.
   const userWidths = $derived(kindSettings(kind.id).widths ?? {});
   const fit = new TableFit({
-    columns: () => columns,
+    columns: () => allColumns,
     rows: () => visible,
     ctx: () => ({ metrics, now: untrack(() => now) }),
     sortKey: () => sort?.key,
     userWidths: () => userWidths,
   });
+  /** Every column of the kind: a row's stripe reads its status (#614). */
+  const kindColumns = $derived(columnsFor(kind));
+  /** What the table draws: the user's columns there is room for (#614). */
+  const columns = $derived(fit.columns);
   const template = $derived([CHECK_PX, ...fit.widths, MORE_PX].map((w) => `${w}px`).join(" "));
   // Columns that don't fit (extra ones turned on, the detail panel open)
   // scroll sideways, the header with the rows, instead of being cut off.
@@ -129,7 +147,7 @@
   const edges = $derived(fit.widths.reduce<number[]>((acc, w) => [...acc, (acc.at(-1) ?? CHECK_PX) + w], []));
   $effect(() => {
     // The shown rows, the columns or the metrics changed.
-    void columns;
+    void allColumns;
     void visible;
     void metrics;
     void findings.list;
@@ -137,7 +155,7 @@
   });
   // The Vulns column (#535) is filled from the image security listing:
   // read (or taken from the cache) while the column is shown.
-  const wantsVulns = $derived(columns.some((c) => c.key === "vulns"));
+  const wantsVulns = $derived(allColumns.some((c) => c.key === "vulns"));
   $effect(() => {
     if (!wantsVulns) return;
     const namespaces = [...app.selectedNamespaces];
@@ -212,7 +230,7 @@
   // not on each metrics refresh.
   const hay = shownHay(
     () => kind.columns,
-    () => columns,
+    () => allColumns,
   );
   const filter = new ListFilter(() => (void hay.current, store.entries), {
     key: (e) => e.key,
@@ -221,7 +239,7 @@
   });
   // The clock is read untracked there: an age tick redraws the Age cells only.
   const rows = visibleRows(
-    () => ({ entries: store.entries, match: filter.match, sort, columns, metrics, status }),
+    () => ({ entries: store.entries, match: filter.match, sort, columns: allColumns, metrics, status }),
     () => now,
   );
   const visible = $derived(rows.value);
@@ -262,8 +280,8 @@
   $effect(() => {
     const row = selectedKey ? store.entries.find((e) => e.key === selectedKey)?.row : undefined;
     // With how often it restarted, when the table has that column.
-    const at = columns.findIndex((c) => c.key === "restarts");
-    const restarts = row && at >= 0 ? Number(columns[at].text(row, { metrics, now: 0 })) : 0;
+    const at = allColumns.findIndex((c) => c.key === "restarts");
+    const restarts = row && at >= 0 ? Number(allColumns[at].text(row, { metrics, now: 0 })) : 0;
     chart.verdict = row?.problem ? `${row.problem}${restarts > 0 ? ` · ${restarts} restart${restarts === 1 ? "" : "s"}` : ""}` : "";
   });
 
@@ -645,8 +663,8 @@
   });
   /** A prompt about the row for the user's own agent, on the clipboard. */
   async function copyPrompt(row: Row) {
-    const at = columns.findIndex((c) => c.key === "restarts");
-    const restarts = at >= 0 ? Number(columns[at].text(row, { metrics, now })) : 0;
+    const at = allColumns.findIndex((c) => c.key === "restarts");
+    const restarts = at >= 0 ? Number(allColumns[at].text(row, { metrics, now })) : 0;
     const text = agentPrompt({
       cluster: visibleCluster(),
       kind: kind.resource.kind,
@@ -713,21 +731,12 @@
 
   /** Shift+C/M/N/A/S (k9s): sort by a column the table shows; again, the other way. */
   function sortBy(key: string) {
-    const col = columns.find((c) => c.key === key);
+    const col = allColumns.find((c) => c.key === key);
     if (!col) return setNotice(true, `This table has no ${key === "cpu" ? "CPU" : key} column.`, { level: "info" });
     sort = sort?.key === key && sort.dir === "asc" ? { key, dir: "desc" } : { key, dir: "asc" };
     updateSettings({ kinds: { [kind.id]: withSort(kindSettings(kind.id), sort) } });
   }
 
-  /** The row's quick actions, shown on hover (#482): its dock tabs and its YAML. */
-  const quick = $derived.by(() => {
-    const dock = dockMenuFor(kind.resource, "", "x").map((d) => d.label);
-    const out: Quick[] = [];
-    if (dock.includes("Logs")) out.push({ verb: "logs", label: "Logs", key: "L", icon: "logs" });
-    if (dock.includes("Shell")) out.push({ verb: "shell", label: "Shell", key: "S", icon: "terminal" });
-    out.push({ verb: "edit", label: "Edit YAML", key: "E", icon: "edit" });
-    return out;
-  });
   /** The row under the pointer, for its quick actions. */
   let hoverKey = $state<string | null>(null);
   /** The grid has the DOM focus: the focused row shows its quick actions
@@ -862,7 +871,7 @@
       rows: () => visible.length,
       csv: () =>
         tableCsv(
-          columns,
+          allColumns,
           visible.map((e) => e.row),
           { metrics, now },
         ),
@@ -946,7 +955,8 @@
       {#each columns as col (col.key)}
         <button
           type="button"
-          class="th"
+          class="th col-head"
+          class:end={col.align === "end"}
           role="columnheader"
           aria-sort={sort?.key === col.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
           title={headerTitle(col)}
@@ -957,7 +967,17 @@
           {#if sort?.key === col.key}<span class="arrow">{sort.dir === "asc" ? "▲" : "▼"}</span>{/if}
         </button>
       {/each}
-      <div class="th more" role="columnheader" aria-label="Actions"></div>
+      <div class="th more" role="columnheader" aria-label="Actions">
+        {#if fit.hidden.length > 0}
+          <!-- Columns hidden for lack of room (#614): back when the table is wider. -->
+          <span
+            class="cols-hidden"
+            data-testid="cols-hidden"
+            title="Hidden for lack of room: {fit.hidden.map((c) => c.label).join(', ')}"
+            >+{fit.hidden.length}</span
+          >
+        {/if}
+      </div>
       <!-- The columns' right edges: drag to resize, double-click to fit
            (#482). A pointer aid only, so not in the accessibility tree. -->
       {#each columns as col, i (col.key)}
@@ -988,6 +1008,7 @@
       {#snippet row(i)}
         {@const entry = visible[i]}
         {#if entry}
+          {@const stripe = rowStripe(kindColumns, entry.row)}
           <!-- Rows take no focus: the grid does, and points at the focused row
                (aria-activedescendant); keys are handled in stores/keyboard.svelte.ts. -->
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
@@ -999,8 +1020,10 @@
             class:selected={entry.key === selectedKey}
             class:checked={selected.has(entry.key)}
             class:focused={i === focusedIndex}
-            class:problem={!!entry.row.problem}
+            class:problem={!!stripe}
+            class:warn={stripe === "warn"}
             data-problem={entry.row.problem || undefined}
+            data-stripe={stripe ?? undefined}
             role="row"
             aria-rowindex={i + 2}
             aria-selected={selected.has(entry.key)}
@@ -1051,6 +1074,7 @@
               <!-- The whole value in the tooltip when the cell cuts it (#482). -->
               <div
                 class="td {cls}"
+                class:end={col.align === "end"}
                 data-col={col.key}
                 class:cut={shown.cut}
                 class:hit
@@ -1068,8 +1092,8 @@
               >
                 <!-- A state as an icon too, not by colour alone (#482). No
                      space between it and the text: STATUS_ICON_PX is all it takes. -->
-                {#if col.cls}{@const icon = statusIcon(cls)}<span class="st-icon"
-                    >{#if icon}<Icon name={icon} size={14} />{/if}</span
+                {#if col.cls}{@const state = phaseState(cls)}<span class="st-icon"
+                    >{#if state}<StateGlyph {state} />{/if}</span
                   >{/if}{#if link && col.link === "owner"}
                   <!-- The owner's name is the link (#378). Out of the tab order
                        like the rows: the grid has the focus. -->
@@ -1139,8 +1163,8 @@
               {#if entry.key === hoverKey || (gridFocused && i === focusedIndex)}
                 <!-- The row's own actions on hover (#482) and on the
                      keyboard's row while the grid has the focus (#507), so
-                     the ⋮ menu is not the only way to them. Only on those
-                     rows: they cover the end of the last cell. -->
+                     the ⋮ menu is not the only way to them. In room kept
+                     for them on every row (#614). -->
                 <RowQuickActions name={entry.row.name} items={quick} run={(e, verb) => quickVerb(e, entry.row, verb)} />
               {/if}
               <button
@@ -1254,13 +1278,7 @@
     padding: 0 8px;
     background: transparent;
     border: none;
-    color: var(--text-muted);
-    font: inherit;
-    font-family: var(--font-num);
-    font-size: 10.5px;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    /* The rest of its look is the shared `.col-head` (app.css, #614). */
     cursor: pointer;
     white-space: nowrap;
   }
@@ -1296,7 +1314,6 @@
     height: 14px;
     margin-right: 6px;
     vertical-align: -2.5px;
-    --icon-stroke: 2;
   }
   .tr.clickable {
     cursor: pointer;
@@ -1309,15 +1326,15 @@
   .tr.checked {
     --row-bg: color-mix(in srgb, var(--accent) 16%, transparent);
   }
-  /* Needs attention (the backend's `problem`): a red edge and a faint tint. */
+  /* Needs attention (the backend's `problem`): a stripe in the colour of
+     the row's status (#614), amber while it waits, red when it is broken.
+     No tint at rest: a table of many problems stays readable, and only
+     hover and selection colour a row. */
   .tr.problem {
-    box-shadow: inset 2px 0 0 var(--red);
+    box-shadow: inset 3px 0 0 var(--red);
   }
-  .tr.problem:not(.selected, .checked) {
-    --row-bg: color-mix(in srgb, var(--red) 7%, transparent);
-  }
-  .tr.problem:not(.selected, .checked):hover {
-    --row-bg: color-mix(in srgb, var(--red) 12%, transparent);
+  .tr.problem.warn {
+    box-shadow: inset 3px 0 0 var(--amber);
   }
   .tr.problem.focused {
     box-shadow: inset 3px 0 0 var(--accent);
@@ -1446,22 +1463,30 @@
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
-  /* The ⋮ stays at the right edge when the columns scroll sideways, over
-     the cells, in the row's own tint. */
+  /* The row's actions column (#614): its quick actions, then its ⋮, at
+     the right end of the row. Its width is reserved on every row
+     (`actionsWidth`), so they never cover a value; not sticky, since a
+     sticky cell would cover the columns scrolled under it. */
   .td.more {
-    position: sticky;
-    right: 0;
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-end;
     align-self: stretch;
-    padding: 0;
-    background:
-      linear-gradient(var(--row-bg, transparent), var(--row-bg, transparent)),
-      var(--bg);
+    padding: 0 4px;
+  }
+  .th.end {
+    justify-content: flex-end;
+  }
+  .td.end {
+    text-align: right;
   }
   .th.more {
     cursor: default;
+    justify-content: flex-end;
+  }
+  .cols-hidden {
+    font-size: var(--text-xs);
+    padding: 0 4px;
   }
   /* A column's right edge in the header: a thin line on hover, the cursor
      says it resizes. */
@@ -1490,11 +1515,6 @@
     width: 2px;
     left: 3.5px;
     background: var(--accent);
-  }
-  /* The row's quick actions sit over the end of the last cells, in the
-     row's tint, only while it is hovered. */
-  .td.more {
-    overflow: visible;
   }
   .more-btn {
     all: unset;

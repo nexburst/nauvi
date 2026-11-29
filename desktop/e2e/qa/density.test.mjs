@@ -1,6 +1,6 @@
 // Table and detail density (#384), and the toolbar beside the inspector
 // (part of #392), in WebKitGTK at 1280x800:
-// - table headers keep the #390 style (mono capitals); labels are sentence case;
+// - table headers are sentence case in the UI font, no capitals (#614);
 // - the default Pods table still fits without scrolling sideways;
 // - Deployments: the short columns stay narrow and Name takes the slack;
 // - the detail panel opens at 420 px; a long pod name is one line, cut, with
@@ -103,7 +103,7 @@ describe("table and detail density (#384), toolbar one row (#392)", { timeout: 2
     await app.find(app.row(POD, ns), { timeout: 60_000 });
     const t = await tableStyle(app);
     console.log(`pods ${theme} ${rows}: ${JSON.stringify(t)}`);
-    assert.equal(t.transform, "uppercase", "headers keep the #390 capitals");
+    assert.equal(t.transform, "none", "headers are not in capitals (#614)");
     assert.ok(t.labels.includes("Name") && t.labels.includes("Restarts"), `sentence-case labels: ${t.labels}`);
     assert.ok(t.sideways <= 0, `the default Pods table fits 1280 px (${t.sideways} px over)`);
     assert.equal(Math.round(t.rowHeight), rows === "compact" ? 22 : 28, "row height");

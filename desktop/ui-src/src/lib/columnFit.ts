@@ -24,6 +24,11 @@ export interface Fit {
   /** A value at least this wide is expected (Age's `9m59s`), so the
    *  column does not widen and narrow as values change. */
   sample?: string;
+  /** Hidden when even the columns that give way leave the table short of
+   *  room, the lowest first (#614: Node, IP, QoS), so a number is never
+   *  cut and the table does not scroll sideways for them. 0 or missing:
+   *  always shown. */
+  hide?: number;
 }
 
 /** The horizontal padding of a cell (8 px each side). */
@@ -195,4 +200,26 @@ export function sample<T>(items: readonly T[], max = 1000): T[] {
   if (items.length <= max) return items as T[];
   const step = items.length / max;
   return Array.from({ length: max }, (_, i) => items[Math.floor(i * step)]);
+}
+
+/**
+ * The indexes of `cols` to hide in `avail` px (#614): while the columns
+ * at their narrowest (`minTotal`) are wider than the table, the column of
+ * the lowest `hide` goes, then the next. Nothing is hidden before the
+ * table's width is known.
+ */
+export function hiddenForRoom(cols: readonly FitInput[], avail: number): Set<number> {
+  const out = new Set<number>();
+  if (avail <= 0) return out;
+  let total = minTotal(cols);
+  const order = cols
+    .map((c, i) => [c.fit.hide ?? 0, i] as const)
+    .filter(([h]) => h > 0)
+    .sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  for (const [, i] of order) {
+    if (total <= avail) break;
+    total -= minTotal([cols[i]]);
+    out.add(i);
+  }
+  return out;
 }

@@ -12,6 +12,8 @@
   import { listEmptyState } from "../../emptyState";
   import { setNamespaces, setView } from "../../stores/app.svelte";
   import { HELM_CHARTS_VIEW } from "../../helmCharts";
+  import { phaseState } from "../../stateGlyph";
+  import StateGlyph from "../StateGlyph.svelte";
 
   /** The Helm releases table. Rows come from labels; charts fill in after. */
 
@@ -19,6 +21,8 @@
   const ROW_HEIGHT = $derived(rowHeightPx(32, settings.current.row_height));
   const template = "minmax(140px, 2fr) minmax(100px, 1fr) 80px minmax(140px, 1.5fr) 110px 120px 80px";
   const HEADERS = ["Name", "Namespace", "Revision", "Chart", "App version", "Status", "Updated"];
+  /** Numbers line up on the right, as in the resource tables (#614). */
+  const END = new Set(["Revision", "Updated"]);
 
   // The header leaves the space the rows' scrollbar takes, so its columns
   // stay over the cells (#123).
@@ -73,7 +77,7 @@
   <div class="grid" role="grid" aria-label="Helm releases" aria-rowcount={visible.length + 1}>
     <div class="head" role="row" style:grid-template-columns={template} style:padding-right="{gutter}px">
       {#each HEADERS as h (h)}
-        <div class="th" role="columnheader">{h}</div>
+        <div class="th col-head" class:end={END.has(h)} role="columnheader">{h}</div>
       {/each}
     </div>
     <VirtualList count={visible.length} rowHeight={ROW_HEIGHT} {getKey} bind:scrollEl>
@@ -82,6 +86,7 @@
         {#if r}
           {@const c = helm.charts.get(releaseKey(r))}
           {@const chart = c && c.revision === r.revision ? c : null}
+          {@const state = phaseState(statusClass(r.status))}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
           <div
             class="tr"
@@ -93,7 +98,7 @@
           >
             <div class="td" role="gridcell" title={r.name}>{r.name}</div>
             <div class="td" role="gridcell">{r.namespace}</div>
-            <div class="td" role="gridcell">{r.revision}</div>
+            <div class="td end" role="gridcell">{r.revision}</div>
             <div class="td" role="gridcell" title={chart?.error ?? ""}>
               {#if chart?.error}<span class="muted">?</span>{:else if chart}{chartLabel(
                   chart.chart,
@@ -101,8 +106,11 @@
                 )}{:else}<span class="muted">…</span>{/if}
             </div>
             <div class="td" role="gridcell">{chart?.app_version ?? ""}</div>
-            <div class="td {statusClass(r.status)}" role="gridcell">{r.status}</div>
-            <div class="td" role="gridcell">{ageOf(r.updated, now)}</div>
+            <!-- The glyph of its state, as a pod's or a Deployment's (#614). -->
+            <div class="td status {statusClass(r.status)}" role="gridcell">
+              {#if state}<StateGlyph {state} />{/if}<span class="word">{r.status}</span>
+            </div>
+            <div class="td end" role="gridcell">{ageOf(r.updated, now)}</div>
           </div>
         {/if}
       {/snippet}
@@ -169,10 +177,6 @@
   }
   .th {
     padding: 0 10px;
-    color: var(--text-muted);
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     white-space: nowrap;
   }
   .tr {
@@ -192,6 +196,20 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 13px;
+  }
+  .end {
+    text-align: right;
+    justify-content: flex-end;
+  }
+  .td.status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .word {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .empty {
     position: absolute;

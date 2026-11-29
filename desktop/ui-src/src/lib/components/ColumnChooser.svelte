@@ -548,10 +548,9 @@
     margin-top: 6px;
     padding: 6px 6px 2px;
     border-top: 1px solid var(--border);
-    font-size: 11px;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
     color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
   }
   .none {
     margin: 4px 6px;

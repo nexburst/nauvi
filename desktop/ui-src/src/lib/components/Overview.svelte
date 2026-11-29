@@ -610,11 +610,6 @@
   }
   .namespaces th {
     padding: 7px 14px;
-    font-family: var(--font-ui);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
-    text-transform: none;
-    letter-spacing: 0;
     background: color-mix(in srgb, var(--bg-hover) 45%, transparent);
   }
   .namespaces td {

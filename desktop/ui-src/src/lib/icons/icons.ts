@@ -92,6 +92,8 @@ export const ICONS = {
   error: [circle(12, 12, 9), "M12 7.5v5.2", `M12 16.3${DOT}`],
   /** Failed for good. */
   failed: [circle(12, 12, 9), "M9.2 9.2l5.6 5.6", "M14.8 9.2l-5.6 5.6"],
+  /** At rest: scaled to zero, paused (a workload's Status, #614). */
+  idle: [circle(12, 12, 9), "M8 12h8"],
   /** Completed (a Job's pods). */
   check: ["M5 12.5l4.5 4.5L19 7.5"],
   /** A warning event. */

@@ -113,7 +113,7 @@
   <div class="grid" role="grid" aria-label="Helm charts" aria-rowcount={visible.length + 1}>
     <div class="head" role="row" style:grid-template-columns={template} style:padding-right="{gutter}px">
       {#each HEADERS as h (h)}
-        <div class="th" role="columnheader">{h}</div>
+        <div class="th col-head" role="columnheader">{h}</div>
       {/each}
     </div>
     <VirtualList count={visible.length} rowHeight={ROW_HEIGHT} {getKey} bind:scrollEl>
@@ -205,10 +205,6 @@
   }
   .th {
     padding: 0 10px;
-    color: var(--text-muted);
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     white-space: nowrap;
   }
   .tr {

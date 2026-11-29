@@ -1,6 +1,6 @@
 // The Status cell of Deployments, StatefulSets and DaemonSets (#381), as
-// `src/resources/workload_status.rs` writes it: one word, drawn with the same
-// shapes as the Pods table's container squares (#379), so the state does not
+// `src/resources/workload_status.rs` writes it: one word, led by the glyph of
+// its state (stateGlyph.ts, the same as a pod's, #614), so the state does not
 // rest on colour alone.
 
 import { lookTone, type Look } from "./containerStates";
