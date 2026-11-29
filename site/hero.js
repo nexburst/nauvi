@@ -249,11 +249,16 @@ function start(canvas) {
 
   function frameCamera() {
     const wide = innerWidth >= 1024;
-    target.set(wide ? -4.6 : 0.2, wide ? 0.55 : -1.3, wide ? 0.4 : 0.8);
+    target.set(wide ? -4.6 : 0.2, wide ? 0.55 : -3.4, wide ? 0.4 : 0.6);
     cx += (px - cx) * 0.04; cy += (py - cy) * 0.04;
     const ang = -0.46 + cx * 0.08;
-    const dist = wide ? THREE.MathUtils.clamp(31 / Math.min(camera.aspect, 1.55), 25, 36) : THREE.MathUtils.clamp(33 / Math.min(camera.aspect, 1.0), 30, 50);
-    const h = dist * 0.54 + cy * 0.9;
+    const dist = wide
+      ? THREE.MathUtils.clamp(31 / Math.min(camera.aspect, 1.55), 25, 36)
+      : THREE.MathUtils.clamp(22 / Math.min(camera.aspect, 1.0), 26, 42);
+    const h = dist * (wide ? 0.54 : 0.52) + cy * 0.9;
+    const camDist = Math.hypot(dist, h);
+    scene.fog.near = camDist + 6;
+    scene.fog.far = camDist + 46;
     camera.position.set(target.x + Math.sin(ang) * dist, h, target.z + Math.cos(ang) * dist);
     camera.lookAt(target);
   }

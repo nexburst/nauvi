@@ -839,7 +839,7 @@ footer.closing {
   }
   .hero { height: 100svh; padding-top: calc(var(--nav-h) + 34svh); }
   .hero::before {
-    background: linear-gradient(0deg, #0b0e14 0%, rgba(11,14,20,0.92) 48%, rgba(11,14,20,0.18) 82%);
+    background: linear-gradient(0deg, #0b0e14 0%, rgba(11,14,20,0.94) 38%, rgba(11,14,20,0.52) 52%, rgba(11,14,20,0) 64%);
   }
   .split-grid { grid-template-columns: 1fr; row-gap: 22px; }
   .col-left, .col-right { grid-column: 1 / -1; }
