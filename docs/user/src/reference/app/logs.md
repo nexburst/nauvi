@@ -8,17 +8,18 @@ on a row, **Logs** in the detail panel's header, or the row menu.
 
 ## The toolbar
 
-The log tab has one row of controls: the container, **Previous**, the search
-box with its options and match count, the line count, **Following**,
-**Options ▾** and **Download**. The line above it says which pod, container
-and run you see.
+The log tab has one row of controls, right under the tabs: the container,
+**Previous**, the search box with its options and match count, the line
+count, **Following**, **Options ▾** and **Download**. Hover the tab to see
+which pod, container and namespace it shows.
 
 - **Following** keeps the newest line in view. Click it to pause: it then
   reads **Paused**, and a click shows the lines that came in and follows
   again. After you step to a match it reads **Follow**; click it to go back
   to the newest line. Scrolling up keeps the view where it is.
 - **Options ▾** holds **Tail lines**, **Since**, **Timestamps**, **Wrap**,
-  **Exclude**, **Context**, **Jump to time** and **Clear**. A badge on the
+  **Level ≥ warn**, **Exclude**, **Context**, **Jump to time** and
+  **Clear**. A badge on the
   button counts the options you changed from their defaults. `Esc` closes
   the menu.
 - A log tab opens the dock to about half the window, until you size the dock
@@ -26,14 +27,15 @@ and run you see.
 
 ## Pod logs
 
-Pick the container, or tick **Previous** for the run before the current
-one. The line above the log says which run you see:
+Pick the container, or turn on **Previous** (a toggle button) for the run
+before the current one. A chip next to Previous says which run you see,
+when it is not simply the live one; hover it for the whole text:
 
 - `current run, started 2s ago after 1 restart`
 - `previous run, exited with code 1, 31s ago`
 - `last run, exited with code 137 (OOMKilled), 3m ago; waiting to restart:
   CrashLoopBackOff`: while a container waits to restart, its log already
-  is the run that crashed, without ticking **Previous**.
+  is the run that crashed, without turning on **Previous**.
 
 With **Previous** on, Follow is off (a finished run cannot be followed), and
 the log ends with `[end of the previous run]`.
@@ -45,6 +47,19 @@ crashed**.
 When there is nothing to show, nauvi says why in plain words: the container
 has no previous run, it has not started yet, or the previous run's logs are
 no longer on the node (Kubernetes keeps only the last finished run).
+
+## Error and warning lines
+
+nauvi reads the level of JSON lines (`level`, `severity`, `lvl`, and pino
+or bunyan numbers) and logfmt lines (`level=`, `lvl=`, `severity=`):
+
+- error, fatal, panic and critical lines get a red bar at the left edge and
+  red text;
+- warn lines get an amber bar;
+- info, debug and plain text lines are not marked.
+
+**Options → Level ≥ warn** shows only the warn, error and fatal lines. It
+works on new lines too, and with the search, **Exclude** and **Context**.
 
 ## Workload logs
 
@@ -65,7 +80,7 @@ stream, including pods that a rollout replaces.
 ## Downloads
 
 A downloaded log starts with a `#` header that says where the lines came from
-and which filter was on.
+and which filter was on (for example "level warn or higher").
 
 ## Limits
 

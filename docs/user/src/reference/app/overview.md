@@ -86,9 +86,9 @@ shows its reason, with a **Logs** button (except on Pending pods). **Show on
 the Overview** goes to the Overview. `Esc` closes the list.
 
 The pill counts what the Overview found. Right after you switch cluster, or
-before the Overview has been open, it reads **Problem pods** and offers
-**Open the Overview**. While the Overview is not on screen, the list says
-when it was last open.
+before the Overview has been open, it reads **— problem pods** and can't be
+clicked; hover it (or tab to it) for why. While the Overview is not on
+screen, the list says when it was last open.
 
 ## The watch log
 
@@ -103,7 +103,11 @@ open the watch log.
 The watch is kept per context in the app's local storage, counts only while
 the Overview is open, and never interrupts you.
 
-## Workloads → Overview
+## Workloads overview
+
+**Workloads overview** is the first entry under **Workloads** in the
+sidebar. It is not the Overview.
+
 
 What runs in the selected namespaces, and which workloads need a look. Like
 the Overview, it fits one screen.

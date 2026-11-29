@@ -5,14 +5,9 @@ Every object has one.
 
 - The panel **leads with what is wrong**, in the words of the table
   ("CrashLoopBackOff · 12 restarts").
-- Its header has the object's actions. **Logs**, **Shell** (or **Node
-  shell**), **Edit YAML** and, with an AI CLI installed, **Ask AI** (right
-  after Edit YAML, then **Add to Ask AI**; see [Ask AI](ask-ai.md)) show
-  their names; the others are icons with a
-  tooltip, for example Scale and Restart on workloads, or Cordon and Drain on
-  nodes. The destructive ones (Evict, Delete, Force delete) sit together on
-  the right. **Copy link** copies a [`nauvi://` link](links.md) to the
-  object.
+- Its header shows the kind, the object's name, a row of actions and the
+  **Overview** and **YAML** tabs. Every kind has both tabs, pods included.
+- **Edit YAML** (or `E` on a row) opens the YAML tab, ready to type.
 - **✕** or `Esc` closes the panel.
 - When a link opens an object (a pod in a Problem group on the Overview, a related
   object), its row in the table scrolls into view.
@@ -21,6 +16,28 @@ Every object has one.
   tab takes the whole window by itself.
 - Hover the creation time for the exact time, in local time or UTC (per
   Settings).
+
+## The action bar
+
+The bar under the title is always one row, with up to four buttons with
+their names, then **More ▾**:
+
+| Kind | Buttons |
+| --- | --- |
+| Pod | Logs, Shell, Edit YAML, Ask AI |
+| Deployment | Logs, Edit YAML, Scale…, Ask AI |
+| Node | Shell, Edit YAML, Cordon, Ask AI |
+
+Without an AI CLI, or on a read-only context, Ask AI's place goes to the
+kind's first change when there is one.
+
+**More** holds the other actions, in the same groups as the row menu:
+Attach, Debug, Port forward, Rollout restart, Uncordon, then the AI group
+(**Add to Ask AI**, **Copy link**, which copies a
+[`nauvi://` link](links.md) to the object), and the destructive ones last
+(Evict, Delete, Force delete…, Drain…). Destructive actions are never on
+the bar. In a narrow panel, buttons move into More so the bar stays one
+row. See [Ask AI](ask-ai.md) for Ask AI and Add to Ask AI.
 
 ## Pods
 
@@ -73,9 +90,11 @@ volume is.
 - The panel has the pod's live logs (pick the container, or the previous
   instance of a crashed one) and an interactive terminal.
 - CPU and memory charts against requests and limits
-  ([Metrics](metrics.md)). With no usage data yet, **Usage** is one line;
-  hover it for why (metrics-server has no sample yet, or where Prometheus was
-  looked for).
+  ([Metrics](metrics.md)). One line under **Usage** says where the numbers
+  come from ("From metrics-server since 10:42 (no Prometheus found)").
+  **Details** says why Prometheus was not used (the Services it looked for)
+  and that the history keeps 30 minutes, starting when a view with metrics
+  opens.
 
 ### Events
 
@@ -103,8 +122,8 @@ tab shows it as stored.
 - With [image security](../../how-to/image-security.md) on, a **Security**
   tab shows the verdict for each image the workload (or CronJob) runs, with **Show
   fixes**. It is there only while the reports know the workload's images.
-- Nodes chart their usage against allocatable, and have Cordon, Drain and
-  Shell in the header.
+- Nodes chart their usage against allocatable. Shell and Cordon are on the
+  bar; Uncordon and Drain… are under **More**.
 
 ## Secrets and ConfigMaps
 

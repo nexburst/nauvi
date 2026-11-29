@@ -1,7 +1,7 @@
 # Keyboard shortcuts
 
 nauvi can be used from the keyboard alone. Press `?` in the app for the full
-list. On macOS, `Ctrl` in the shortcuts below is `⌘` where marked.
+list: each action on the left, its keys on the right, in two columns. On macOS, `Ctrl` in the shortcuts below is `⌘` where marked.
 
 ## Anywhere
 
@@ -9,8 +9,8 @@ list. On macOS, `Ctrl` in the shortcuts below is `⌘` where marked.
 | --- | --- |
 | `Ctrl+K` / `Cmd+K`, or `Ctrl+P` / `Cmd+P` | Command palette (with [k9s keys](#k9s-keys) on, `Ctrl+K` kills a pod outside macOS). `Tab` completes the highlighted kind, namespace or context |
 | `G` | Filter the kinds in the sidebar, or open all kinds when it is collapsed |
-| `1`–`9` | Go to the Overview (`1`) or a pinned kind |
-| `P` | Pin the current view |
+| `1`–`9` | Go to a pinned view (`1` is the Overview) |
+| `P` | Pin this view, or unpin it |
 | `?` | List every shortcut |
 | `Ctrl+,` / `Cmd+,` | Settings |
 | `F5` or `Ctrl+R` (`⌘R`) | Refresh the current view (it never reloads the window) |
@@ -46,26 +46,31 @@ works on layouts where the backtick is a dead key.
 
 ### Confirm dialogs
 
-A dialog that asks first opens with its confirm button (**Delete**,
-**Restart**…) focused: `Enter` confirms, `Escape` cancels. `Tab`,
-`Shift+Tab` and `←` / `→` move between its buttons and stay inside the
-dialog. When the dialog has a field, such as a replica count or a name to
-type, the field gets the focus instead. On a protected cluster the
-type-the-context-name field always comes first, so pressing `Enter` twice
-never deletes there.
+A dialog that asks first has one filled button, the one that does it.
+`Escape` cancels. `Tab`, `Shift+Tab` and `←` / `→` move between its buttons
+and stay inside the dialog.
 
-So `j` `Space` `j` `Space` `Ctrl+D` `Enter` deletes two pods without the
-mouse.
+- A dialog that deletes or evicts opens with **Cancel** focused, so `Enter`
+  alone deletes nothing. Press `→` (or `Tab`) to reach **Delete**, then
+  `Enter`.
+- Other dialogs (**Restart**, **Scale**…) open with their button focused:
+  `Enter` confirms.
+- When the dialog has a field, such as a replica count or a name to type,
+  the field gets the focus. On a protected cluster the type-the-context-name
+  field always comes first, so pressing `Enter` twice never deletes there.
+
+So `j` `Space` `j` `Space` `Ctrl+D` `→` `Enter` deletes two pods without
+the mouse.
 
 ### k9s keys
 
 **Settings → Keyboard → k9s keys** (off by default) adds the k9s keys that
 clash with nauvi's own:
 
-- `Ctrl+K` kills the focused pod (Force delete, asks first). The command
+- `Ctrl+K` kills the focused pod (Force delete, asks first; `→` then
+  `Enter` confirms). The command
   palette is then `Ctrl+P` on Linux and Windows; on macOS it stays `⌘K`.
-- `Shift+L` opens the logs of the pod's previous run (`P` keeps a view in
-  a berth).
+- `Shift+L` opens the logs of the pod's previous run (`P` pins the view).
 
 `?` lists them only while the setting is on.
 
@@ -73,7 +78,7 @@ clash with nauvi's own:
 
 | k9s | nauvi |
 | --- | --- |
-| `Ctrl+D` delete | `Ctrl+D` (also `Delete`, `⌘⌫`), asks first |
+| `Ctrl+D` delete | `Ctrl+D` (also `Delete`, `⌘⌫`), asks first: `→` then `Enter` |
 | `Ctrl+K` kill | `Ctrl+K` with **k9s keys** on; otherwise row menu → **Force delete…** |
 | `d` describe | `D` (or `Enter`) opens the details |
 | `l` logs | `L` |

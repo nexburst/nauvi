@@ -68,9 +68,21 @@ Login commands (exec credential plugins for EKS, GKE, AKS…) must be on the
 
 See [Login commands](reference/app/login-commands.md).
 
-## "Cluster unreachable"
+## A cluster shows "Can't reach"
 
-nauvi could not reach the API server.
+nauvi could not reach the API server. The view says so where you look, in
+the middle of the window:
+
+- the title: "Can't reach kind-dev", or "Reconnecting to kind-dev…",
+  "Can't log in to kind-dev" or "Certificate problem with kind-dev";
+- the cause in plain words, and what to check: for example "Connection
+  refused at 127.0.0.1:6443. Is the cluster running, or is a VPN needed?";
+- **Retry now**, and **Cluster settings**, which opens that cluster's
+  settings;
+- the full error, in a small line below.
+
+The banner at the top is not shown on top of it: it would say the same
+thing.
 
 - Check the same context with `kubectl` in a terminal.
 - A VPN or proxy may be needed. nauvi ignores `HTTPS_PROXY` from the

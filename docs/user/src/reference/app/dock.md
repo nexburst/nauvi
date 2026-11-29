@@ -12,12 +12,17 @@ views.
 - Open tabs from a panel or the row menu (**Logs**, **Shell**), or with `L`
   and `S` on a row.
 - Drag the dock's top edge to resize it; double-click a tab to maximize it.
+- **Maximize dock** / **Restore dock** and **Hide dock** / **Show dock**
+  are the buttons at the right of the tab strip.
 - `` Ctrl+` `` (the same on macOS, with the Control key) or `Ctrl+J` (`⌘J` on
   macOS) hides or shows it. On Linux and
   Windows, `Ctrl+J` inside a terminal goes to the shell; use `` Ctrl+` ``
   there.
-- Each tab has a context line that says what it is attached to (pod,
-  container, namespace, since), with links.
+- Each tab starts with an icon: logs, terminal, or Ask AI.
+- Hover a tab to see what it is attached to: pod, container, namespace and
+  since ("Logs of pod web-1 in namespace demo, container app, from all
+  time"), and the cluster when it is not the one on screen. There is no
+  line for it above the tab's toolbar, so the lines get the room.
 - Tabs name the cluster they run on, in the cluster's colour.
 
 ## Terminals in pods
@@ -38,8 +43,9 @@ views.
 `` Ctrl+Shift+` `` (the same on macOS) or `Ctrl+Shift+J` (`⇧⌘J` on macOS),
 the dock's **+**, or "New local terminal" in the palette opens your own shell (`$SHELL -l`; on
 Windows `pwsh`, `powershell` or `cmd`) in your home directory, with `kubectl`
-and `helm` already pointed at the app's context and namespace. The tab shows
-`<context> · <namespace>`; changing the app's namespace later does not change
+and `helm` already pointed at the app's context and namespace. The tab
+reads `Terminal · <context>/<namespace>`, and the shell's first line says
+which context `kubectl` uses. Changing the app's namespace later does not change
 shells that are already open. A cluster's Settings can set the working
 directory.
 

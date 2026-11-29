@@ -1,6 +1,6 @@
 # Links to objects
 
-**Copy link**, in the detail panel's header and the row menu, copies a
+**Copy link**, under **More** in the detail panel's header and in the row menu, copies a
 `nauvi://` link to the object, such as:
 
 ```text
