@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitWidths, floorTotal, hiddenForRoom, longest, middleCut, minTotal, rowsSignature, sample, settle } from "./columnFit";
+import { fitWidths, floorTotal, hiddenForRoom, keepHidden, longest, middleCut, minTotal, rowsSignature, sample, settle } from "./columnFit";
 import type { Fit, FitInput } from "./columnFit";
 
 const NAME: Fit = { min: 168, max: 640, grow: 2, give: 3, middle: true };
@@ -145,6 +145,34 @@ describe("hiddenForRoom (#614)", () => {
     // CPU goes only when even cut Name does not fit.
     expect([...hiddenForRoom(whole, 380)]).toEqual([1, 2]);
     expect([...hiddenForRoom(whole, 250)]).toEqual([1, 2, 4]);
+  });
+
+  it("never hides a column the user sized", () => {
+    const sized = [col(NAME, 300), col(QOS, 90, 90), col(NODE, 200), col(SHORT, 48), col(CPU, 60)];
+    expect([...hiddenForRoom(sized, 440)]).toEqual([2]);
+  });
+
+  it("keeps the hidden set while a cell grows and shrinks back (no blinking)", () => {
+    const name = { ...NAME, whole: true, floor: 120 };
+    // A Status that never gives (a pod's), like Ready.
+    const STATUS: Fit = { min: 48, max: 200, grow: 0, give: 0 };
+    // Name 300 whole, Status, Node 96 at its narrowest, Ready 48.
+    const at = (status: number) => [col(name, 300), col(STATUS, status), col(NODE, 200), col(SHORT, 48)];
+    const avail = 300 + 72 + 96 + 48 + 10;
+    // Status 72 (ErrImagePull): everything fits, Node shown.
+    let hidden = keepHidden(at(72), avail);
+    expect([...hidden]).toEqual([]);
+    // Status widens (ImagePullBackOff): afresh, Node would go...
+    expect([...hiddenForRoom(at(110), avail)]).toEqual([2]);
+    // ...but on the same rows it stays, and Name is cut instead.
+    hidden = keepHidden(at(110), avail, hidden);
+    expect([...hidden]).toEqual([]);
+    hidden = keepHidden(at(72), avail, hidden);
+    expect([...hidden]).toEqual([]);
+    // Hidden before, it stays hidden when Status narrows again.
+    expect([...keepHidden(at(72), avail, new Set([2]))]).toEqual([2]);
+    // Unless the columns kept no longer fit even cut: then afresh.
+    expect([...keepHidden(at(110), 300, new Set())]).toEqual([2]);
   });
 
   it("cuts Name below its minimum only down to its floor", () => {

@@ -108,9 +108,8 @@
   // In the order the user put them in (#547).
   const order = $derived(kindSettings(kind.id).order ?? []);
   const allColumns = $derived(shownColumns(orderColumns(columnsFor(kind), order), hidden, metrics, shownExtra));
-  /** The row's quick actions, shown on hover (#482): the first two of its
-   *  dock tabs and its YAML, at 24 px each (WCAG 2.5.8), so with the ⋮ they
-   *  fit 72 px (#614). A pod's Edit YAML is on E and in the ⋮ menu. */
+  /** The row's quick actions, shown on hover (#482): its Logs and Shell
+   *  dock tabs and its YAML, at 24 px each (WCAG 2.5.8, #614). */
   const quick = $derived.by(() => {
     const dock = dockMenuFor(kind.resource, "", "x").map((d) => d.label);
     const out: Quick[] = [];
@@ -141,6 +140,7 @@
   const kindColumns = $derived(columnsFor(kind));
   /** What the table draws: the user's columns there is room for (#614). */
   const columns = $derived(fit.columns);
+  const hiddenNote = $derived(`Hidden for lack of room: ${fit.hidden.map((c) => c.label).join(", ")}`);
   const template = $derived([CHECK_PX, ...fit.widths, MORE_PX].map((w) => `${w}px`).join(" "));
   // Columns that don't fit (extra ones turned on, the detail panel open)
   // scroll sideways, the header with the rows, instead of being cut off.
@@ -969,7 +969,12 @@
           {#if sort?.key === col.key}<span class="arrow">{sort.dir === "asc" ? "▲" : "▼"}</span>{/if}
         </button>
       {/each}
-      <div class="th more" role="columnheader" aria-label="Actions">
+      <!-- The hidden columns are in its name too, for a screen reader. -->
+      <div
+        class="th more"
+        role="columnheader"
+        aria-label={fit.hidden.length > 0 ? `Actions; ${hiddenNote}` : "Actions"}
+      >
         {#if fit.hidden.length > 0}
           <!-- Columns hidden for lack of room (#614): back when the table is
                wider. Drawn (::after), so a header's text stays its label. -->
@@ -977,7 +982,7 @@
             class="cols-hidden"
             data-testid="cols-hidden"
             data-count="+{fit.hidden.length}"
-            title="Hidden for lack of room: {fit.hidden.map((c) => c.label).join(', ')}"
+            title={hiddenNote}
           ></span>
         {/if}
       </div>

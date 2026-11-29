@@ -51,6 +51,12 @@ export function phaseState(cls: string): State | null {
   if (["Pending", "Terminating", "Released", "ContainerCreating"].includes(phase)) return "pending";
   if (phase === "Warning") return "warning";
   if (["Failed", "Lost"].includes(phase)) return "failed";
+  // A replaced or removed Helm revision (helm.ts): done with, like a
+  // scaled-down workload.
+  if (["Superseded", "Uninstalled"].includes(phase)) return "idle";
+  // A pod the node lost touch with: the help icon, like a workload whose
+  // status is unknown.
+  if (phase === "Unknown") return "unknown";
   if (["Error", "CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull"].includes(phase)) return "error";
   return null;
 }

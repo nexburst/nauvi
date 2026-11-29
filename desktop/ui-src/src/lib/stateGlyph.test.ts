@@ -13,6 +13,9 @@ describe("state glyphs (#614)", () => {
     expect(phaseState("phase-CrashLoopBackOff")).toBe("error");
     expect(phaseState("phase-Failed")).toBe("failed");
     expect(phaseState("phase-Init:0/1")).toBeNull();
+    expect(phaseState("phase-Superseded")).toBe("idle");
+    expect(phaseState("phase-Uninstalled")).toBe("idle");
+    expect(icon(phaseState("phase-Unknown"))).toBe(icon(lookState("unknown")));
     expect(phaseState("")).toBeNull();
   });
 

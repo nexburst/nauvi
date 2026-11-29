@@ -13,9 +13,9 @@
   /** A quick action's button, and the row's ⋮ (px): 24 px, the smallest
    *  target WCAG 2.5.8 passes without spacing, as the buttons touch. */
   const BUTTON_PX = 24;
-  /** Quick actions a row shows: two and the ⋮ fill the 72 px the audit
-   *  asked for (#614). */
-  export const MAX_QUICK = 2;
+  /** Quick actions a row shows: a pod's Logs, Shell and Edit YAML, so with
+   *  the ⋮ its column is 96 px (#614). */
+  export const MAX_QUICK = 3;
   /** The actions column's padding, both sides together. */
   const PAD_PX = 0;
 

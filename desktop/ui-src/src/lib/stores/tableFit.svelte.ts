@@ -4,7 +4,7 @@
 // the table's width with `fitWidths` (columnFit.ts). The table passes what
 // it shows through `Source`; the layout is plain arithmetic on a resize.
 import { untrack } from "svelte";
-import { CELL_PAD, fitWidths, floorTotal, hiddenForRoom, longest, middleCut, rowsSignature, sample, settle } from "../columnFit";
+import { CELL_PAD, fitWidths, floorTotal, keepHidden, longest, middleCut, rowsSignature, sample, settle } from "../columnFit";
 import type { FitInput, Measure } from "../columnFit";
 import { cellWidth, STATUS_ICON_PX } from "../columns";
 import type { Column, Ctx, Row } from "../columns";
@@ -44,6 +44,8 @@ export class TableFit {
   #rows = 0;
   /** `rowsSignature` of the rows last measured. */
   #shown = "";
+  /** What `#kept` hid last, and for which width, rows and columns. */
+  #sticky: { at: string; hidden: Set<string> } | null = null;
   /** A cut generated name keeps its end (`logger-84…-x7k2p`). */
   #middle = cached((text, width) => (this.#cell ? middleCut(text, width, this.#cell) : text));
 
@@ -63,22 +65,33 @@ export class TableFit {
   /** Every column the user wants, with what it asks for. */
   readonly #all: { col: Column; input: FitInput }[] = $derived.by(() => {
     const user = this.src.userWidths();
+    const sort = this.src.sortKey();
     return this.src.columns().map((c) => ({
       col: c,
       input: {
-        fit: c.fit,
+        // The sorted column is never hidden for room (#614).
+        fit: c.key === sort && c.fit.hide ? { ...c.fit, hide: undefined } : c.fit,
         natural: this.natural(c.key) ?? c.fit.min,
         user: this.dragging?.key === c.key ? this.dragging.px : user[c.key],
       },
     }));
   });
   /** The ones there is room for (#614): QoS, IP, then Node go when even
-   *  cut the columns are wider than the table. What the table draws. */
+   *  cut the columns are wider than the table. What the table draws.
+   *  On the same rows in the same width, with the same sizes and sort,
+   *  what was hidden stays hidden and what was shown stays shown while it
+   *  fits (`keepHidden`): only a cell's values changed. */
   readonly #kept = $derived.by(() => {
-    const out = hiddenForRoom(
-      this.#all.map((a) => a.input),
+    const all = this.#all;
+    const at = `${this.avail}|${this.#shown}|${all.map((a) => `${a.col.key}:${a.input.user ?? ""}:${a.input.fit.hide ?? ""}`).join(",")}`;
+    const before = this.#sticky;
+    const prev = before?.at === at ? new Set(all.flatMap((a, i) => (before.hidden.has(a.col.key) ? [i] : []))) : undefined;
+    const out = keepHidden(
+      all.map((a) => a.input),
       this.avail,
+      prev,
     );
+    this.#sticky = { at, hidden: new Set([...out].map((i) => all[i].col.key)) };
     return out.size === 0 ? this.#all : this.#all.filter((_, i) => !out.has(i));
   });
   readonly columns: Column[] = $derived(this.#kept.map((a) => a.col));

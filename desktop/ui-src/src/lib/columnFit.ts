@@ -230,13 +230,14 @@ export const HIDE_EARLY = 4;
  * The indexes of `cols` to hide in `avail` px (#614), the lowest `hide`
  * first: the early ranks while a `whole` column would be cut, then any
  * rank while the columns at their narrowest (`minTotal`) are wider than
- * the table. Nothing is hidden before the table's width is known.
+ * the table. Nothing is hidden before the table's width is known, and
+ * never a column the user sized (`hideable`).
  */
 export function hiddenForRoom(cols: readonly FitInput[], avail: number): Set<number> {
   const out = new Set<number>();
   if (avail <= 0) return out;
   const order = cols
-    .map((c, i) => [c.fit.hide ?? 0, i] as const)
+    .map((c, i) => [hideable(c) ? c.fit.hide! : 0, i] as const)
     .filter(([h]) => h > 0)
     .sort((a, b) => a[0] - b[0] || b[1] - a[1]);
   const shed = (need: number, maxRank: number) => {
@@ -255,4 +256,25 @@ export function hiddenForRoom(cols: readonly FitInput[], avail: number): Set<num
   );
   shed(minTotal(cols.filter((_, i) => !out.has(i))), Infinity);
   return out;
+}
+
+/** Whether a column may be hidden for room: it has a rank and the user
+ *  did not size it. */
+function hideable(c: FitInput): boolean {
+  return (c.fit.hide ?? 0) > 0 && c.user === undefined;
+}
+
+/**
+ * `hiddenForRoom` with no blinking (#614): while the same rows are shown
+ * in the same width, the columns hidden before (`prev`) stay as they are
+ * as long as the others fit, cut, without scrolling. A Status that widens
+ * from ErrImagePull to ImagePullBackOff and back cuts Name a little; it
+ * does not hide Node and show it again. Without `prev`: afresh.
+ */
+export function keepHidden(cols: readonly FitInput[], avail: number, prev?: ReadonlySet<number>): Set<number> {
+  if (prev && avail > 0) {
+    const kept = new Set([...prev].filter((i) => cols[i] && hideable(cols[i])));
+    if (floorTotal(cols.filter((_, i) => !kept.has(i))) <= avail) return kept;
+  }
+  return hiddenForRoom(cols, avail);
 }

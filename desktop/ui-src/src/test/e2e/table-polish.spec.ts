@@ -95,6 +95,8 @@ test("at 1280x800 with the pod panel open no number is cut and the actions cover
   const sideways = await grid(page).locator(".scroller").evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(sideways).toBeLessThanOrEqual(0);
   await expect(grid(page).getByTestId("cols-hidden")).toHaveAttribute("title", /Hidden for lack of room: .*Node/);
+  // A screen reader hears it in the actions header's name.
+  await expect(grid(page).getByRole("columnheader", { name: /^Actions; Hidden for lack of room: .*Node/ })).toHaveCount(1);
   await expect(header(page, "Node")).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("pods-panel-1280.png") });
 

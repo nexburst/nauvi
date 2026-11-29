@@ -157,22 +157,21 @@ test("a status reads from its icon too, not only its colour", async ({ page }) =
   await expect(status("crashed").locator("svg[data-icon]")).toHaveAttribute("data-icon", "error");
 });
 
-test("a hovered row shows its first two quick actions, 24 px each", async ({ page }) => {
+test("a hovered row shows Logs, Shell and Edit YAML, 24 px each", async ({ page }) => {
   await openApp(page);
   await openKind(page, "Pods");
   await expect(rows(page).getByTestId("row-quick")).toHaveCount(0);
   await row(page, "web-2").hover();
   const quick = row(page, "web-2").getByTestId("row-quick");
-  // Logs and Shell; a pod's Edit YAML is on E and in the menu (#614).
-  await expect(quick.getByRole("button")).toHaveCount(2);
+  await expect(quick.getByRole("button")).toHaveCount(3);
   await expect(quick.getByTestId("row-logs")).toHaveAccessibleName("Logs of web-2");
   await expect(quick.getByTestId("row-shell")).toHaveAttribute("title", "Shell (S)");
-  await expect(quick.getByTestId("row-edit")).toHaveCount(0);
+  await expect(quick.getByTestId("row-edit")).toHaveAttribute("title", "Edit YAML (E)");
   // WCAG 2.5.8: each target (and the ⋮) at least 24 px wide, none overlapping.
   const boxes = await row(page, "web-2")
     .locator('[data-testid="row-quick"] button, [data-testid="row-menu"]')
     .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect()).map((r) => ({ x: r.x, w: r.width, h: r.height })));
-  expect(boxes).toHaveLength(3);
+  expect(boxes).toHaveLength(4);
   for (const [i, b] of boxes.entries()) {
     expect(b.w).toBeGreaterThanOrEqual(24);
     expect(b.h).toBeGreaterThanOrEqual(24);
@@ -203,7 +202,7 @@ test("the keyboard's row shows its quick actions too (#507)", async ({ page }) =
   // Rows are in key order: crashed, db-0, web-1, ...
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
-  await expect(row(page, "db-0").getByTestId("row-quick").getByRole("button")).toHaveCount(2);
+  await expect(row(page, "db-0").getByTestId("row-quick").getByRole("button")).toHaveCount(3);
   await expect(rows(page).getByTestId("row-quick")).toHaveCount(1);
   await page.keyboard.press("j");
   await expect(row(page, "web-1").getByTestId("row-quick")).toHaveCount(1);

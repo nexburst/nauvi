@@ -198,6 +198,26 @@ describe("tables: headers, numbers, stripes and glyphs (#614)", { timeout: 20 * 
         if (r.quickLeft !== null) assert.ok(r.quickLeft >= r.lastCell - 0.5, `quick actions at ${r.quickLeft}, last cell ends ${r.lastCell}`);
       }
       await app.shot(`pods-panel-${theme}`);
+      if (theme === "light") {
+        // ErrImagePull and ImagePullBackOff take turns in polish-broken's
+        // Status, a wider word each time: what is hidden never changes with
+        // it (#614, no blinking Node).
+        const seen = new Set();
+        const words = new Set();
+        for (let i = 0; i < 60; i++) {
+          const now = await app.js(`
+            const r = Array.from(document.querySelectorAll('[data-testid="resource-row"]'))
+              .find((r) => r.querySelector('[data-col="name"]')?.textContent.includes("polish-broken"));
+            return { hidden: document.querySelector('[data-testid="cols-hidden"]')?.title ?? "",
+                     word: r?.querySelector('[data-col="status"]')?.textContent.trim() ?? "" };`);
+          seen.add(now.hidden);
+          words.add(now.word);
+          await new Promise((res) => setTimeout(res, 500));
+        }
+        console.log(`hidden while Status was ${JSON.stringify([...words])}: ${JSON.stringify([...seen])}`);
+        assert.equal(seen.size, 1, `the hidden columns changed: ${JSON.stringify([...seen])}`);
+        await app.shot("pods-panel-after-status-flips");
+      }
       await closePanel(app);
     });
   }
@@ -233,7 +253,12 @@ describe("tables: headers, numbers, stripes and glyphs (#614)", { timeout: 20 * 
   it("filtering to nothing keeps the header widths", T, async () => {
     const { app } = s;
     await app.nav("Pods");
+    // From a table with nothing hidden for room.
+    await resizeWindow(app, 1600, 800);
     await app.find(app.row("polish-ok"), { timeout: 60_000 });
+    await app.waitFor(async () => (await app.driver.findElements(By.css('[data-testid="cols-hidden"]'))).length === 0, {
+      message: "no column hidden at 1600 px",
+    });
     await app.frames(10);
     const before = await headWidths(app);
     await app.filter("no-such-pod-anywhere");
@@ -249,6 +274,7 @@ describe("tables: headers, numbers, stripes and glyphs (#614)", { timeout: 20 * 
     await app.find(app.row("polish-ok"));
     await app.frames(10);
     assert.deepEqual(await headWidths(app), before);
+    await resizeWindow(app, 1280, 800);
   });
 
   it("Helm releases: the same header and the same glyph", { ...T, skip: noHelm }, async () => {
