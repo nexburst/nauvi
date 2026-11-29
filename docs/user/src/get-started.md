@@ -33,8 +33,18 @@ terminal works too). nauvi reads the same kubeconfig as `kubectl`
 
 The first time, nauvi opens on a **welcome screen**. It shows where nauvi
 looked (each kubeconfig file, and how many contexts it held) and your
-clusters, each with its server. Click **Open** next to one. The welcome
-screen does not come back once you leave it.
+clusters, each with its server.
+
+- When your kubeconfig has a current context, the welcome screen leads with
+  it: "Connected to kind-dev" (or "Connecting to kind-dev…"), with **Open
+  the Overview**. Your other contexts are under **Pick another cluster**;
+  click **Open** next to one to use it instead.
+- If that cluster does not answer, it says "Can't reach kind-dev" and why
+  ([Troubleshooting](troubleshooting.md#a-cluster-shows-cant-reach)).
+- With no current context, it says **Pick a cluster to start**: click
+  **Open** next to one.
+
+The welcome screen does not come back once you leave it.
 
 For the first few starts, a line under the header shows the main keys: `G`
 every kind, `Ctrl+K` go anywhere, `/` filter the table, `?` all shortcuts.
@@ -78,14 +88,16 @@ only the rows that need attention.
 <img class="shot-light" src="img/pods-light.png" alt="The Pods table, with the crash-looping pod in red">
 <img class="shot-dark" src="img/pods-dark.png" alt="The Pods table, with the crash-looping pod in red">
 
-The **Containers** column has one square per container: filled green is
+A stripe on the left of a row shows that it needs attention: red for an
+error, amber for a pod that is waiting or not ready. The **Containers**
+column (turn it on in **Columns**) has one square per container: filled green is
 ready, amber is starting, red with a cross is crash-looping or failing, grey
 is completed. Hover a square to see why.
 
 ## 4. Read its logs
 
 Select the pod with the arrow keys (or `j` and `k`) and press `L`. Or hover
-its row and click the logs icon, or click the row and then **Logs** in the
+its row and click the logs button at the end of the row, or click the row and then **Logs** in the
 panel's header. The logs open in a tab of the
 **dock**, at the bottom of the window, and keep streaming while you look at
 other things.
@@ -93,9 +105,10 @@ other things.
 <img class="shot-light" src="img/logs-light.png" alt="A pod's logs streaming in a dock tab">
 <img class="shot-dark" src="img/logs-dark.png" alt="A pod's logs streaming in a dock tab">
 
-The line above the log says which run you see, for example "previous run,
-exited with code 1, 30s ago". For a container that crashed, tick
-**Previous**: that is the run that failed. Type in the search box to find text, and use **Highlight**
+For a container that crashed, click **Previous**: that is the run that
+failed. A chip next to it says which run you see, for example "previous
+run, exited with code 1, 30s ago". Error lines of JSON and logfmt logs have
+a red bar on the left. Type in the search box to find text, and use **Highlight**
 with `Enter` / `Shift+Enter` to step through the matches.
 [Logs](reference/app/logs.md) has the rest.
 

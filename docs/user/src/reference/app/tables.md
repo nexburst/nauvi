@@ -30,17 +30,31 @@ in **Columns** to filter by it.
 
 ## Columns
 
-- Each column is as wide as its values. Spare width goes to **Name**. When
-  room runs short, long text gives way first; Ready, Status, Restarts, Age,
-  CPU and Memory are never cut. Only when even that does not fit does the
-  table scroll sideways.
+- Column headers are in sentence case ("Controlled by", "Nominated node").
+  Numbers (Ready, Restarts, other counts, Age) are right-aligned under
+  right-aligned headers.
+- Each column is as wide as its values. Spare width goes to **Name**.
+  Numbers are never cut.
+- When the window is narrow (for example with the detail panel open), some
+  default columns are hidden for lack of room. Other text columns go first,
+  then Node. Memory, CPU and then Namespace go only when even a cut name
+  does not fit. Name, Status, Ready, Restarts and Age are never hidden.
+- **+N** at the right of the header says how many columns are hidden; hover
+  it for their names. They come back when there is room again, for example
+  when you close the panel.
+- Columns you turned on yourself, a column you sized and the column you sort
+  by are never hidden for room. When they do not fit, the table scrolls
+  sideways.
 - A name that is too long is cut in the middle, so its end stays visible
   (`payments-worker-canary-…-x7k2p`). Hover it for the whole name.
 - Drag a header's right edge to resize the column. Double-click the edge to
   fit the column to its values; double-click again to let it size itself.
   Widths are remembered per kind.
 - **Status** cells start with an icon in their colour, so the state does not
-  depend on colour alone.
+  depend on colour alone. Every table uses the same icons: a check in a
+  circle for running or deployed, a clock for pending or scaling, **!** for
+  an error, **✕** for failed, and a dash for idle (scaled down, paused,
+  superseded).
 - **Ages** are printed like `kubectl get` (`7d20h`, `3h12m`). Hover an Age
   cell, or open the detail panel, for the creation time (local time or UTC,
   per Settings).
@@ -87,8 +101,8 @@ Secret's panel. The same goes for a field path under
 
 ### Pods
 
-The optional columns are **Controlled By** (a link to the owner), **QoS**,
-**IP**, **Nominated Node**, **Containers** and **Image**.
+The optional columns are **Controlled by** (a link to the owner), **QoS**,
+**IP**, **Nominated node**, **Containers** and **Image**.
 
 **Containers** has one square per container, init containers first:
 
@@ -123,7 +137,7 @@ outweighs any number of high ones.
 ### Deployments, StatefulSets, DaemonSets
 
 The **Status** column says what the controller is doing, each with its own
-shape:
+icon:
 
 | Status | Meaning |
 | --- | --- |
@@ -149,12 +163,13 @@ and GiB; hover a CPU value to see it in cores ("250m (0.25 cores)"). See
 ## Links in cells
 
 Click a **Namespace** cell to show that namespace only, a **Node** cell to
-open the node, a **Controlled By** cell to open the owner.
+open the node, a **Controlled by** cell to open the owner.
 
 ## Row actions
 
 Hover a row (or focus it) to show its **Logs**, **Shell** and **Edit YAML**
-buttons at its end. Every row also ends in a **⋮** button with all of the
+buttons. They have a column of their own at the end of the row, so they
+never cover a cell. Every row also ends in a **⋮** button with all of the
 row's actions: the same menu as a right-click, or `Shift+F10` on the focused
 row. The menu shows each action's key (Logs `L`, Shell `S`, Edit YAML `E`,
 Copy prompt for your AI `A`, Rollout restart `⇧R`, Delete `Del`).
@@ -172,12 +187,26 @@ with an AI CLI installed it has **Ask AI about these N**. `Alt`+click
 (`Option`+click on macOS) a row's name to add it to the
 [Ask AI list](ask-ai.md#the-ask-ai-list). See [Actions](actions.md).
 
+## Rows that need attention
+
+A row that needs a look has a stripe on its left edge, in the colour of its
+status. Red means it failed or has an error. Amber means it is waiting,
+scaling or not ready yet. Rows are not tinted; only hover and selection
+colour a row.
+
+## Live updates
+
+When a row's status changes while you watch (a pod going from Running to
+CrashLoopBackOff), the row lights up briefly. Rows you scrolled past, and
+changes to ages or restart counts, don't light up. With reduced motion
+turned on in your system settings, nothing moves.
+
 ## Empty tables
 
 An empty table says why, and offers the one thing that helps:
 
 - **The filter hides every row**: `No Deployments match "checkout"`, how
-  many it hides, and **Clear filter**. The filter stays on as you go from
+  many it hides, and **Clear filter**. The columns keep their widths. The filter stays on as you go from
   table to table, so it may come from the last table you filtered.
 - **The namespace has none**: **All namespaces**, and **Create…** for kinds
   you can create.
@@ -199,4 +228,4 @@ counts, as the table shows them.
 
 ## Density
 
-**Compact table rows** in Settings fits more rows on screen.
+**Table rows → Compact** in Settings fits more rows on screen.

@@ -46,7 +46,7 @@ it. When nothing matches, it says so.
 Right-click a kind and choose **Pin to top** to keep it at hand. Pinned
 kinds show under **Pinned** at the top of the sidebar, and the keys `1` to
 `9` jump to them (`1` is always the **Overview**). You can pin up to eight.
-`P` pins the view on screen. **Unpin** in the same menu removes a pin.
+`P` pins the view on screen, or unpins it. **Unpin** in the same menu removes a pin.
 
 ### Collapsed
 
@@ -68,6 +68,13 @@ when you start with `>`.
   through the results like `↓` and `↑`.
 - A command that has a shortcut shows it on the right.
 - `win ` ("Open context in new window…") opens a context in a new window.
+- **Find a pod from anywhere.** When nothing in the table you are on matches
+  well, the palette offers **Search pods for "coredns"**, and the same for
+  the kind you showed last. `Enter` opens Pods in all namespaces with the
+  filter set to what you typed. If you may not list pods in every
+  namespace, it keeps the namespaces shown and only sets the filter.
+- The footer lists the keys: `↵` open, `↑` `↓` move, `Tab` complete, `Esc`
+  close.
 - **Describe** opens the focused object's panel; **Copy kubectl describe**
   copies its describe text (the same as `nauvi describe`).
 
@@ -97,6 +104,7 @@ names the keys that apply.
 | `W` (in the detail panel) | Give the object the whole window, and give the table back |
 
 The row menu (**⋮**) shows the same keys next to its actions. Hovering a
-row shows its Logs, Shell and Edit YAML buttons.
+row shows its Logs, Shell and Edit YAML buttons, in a column of their own at
+the end of the row.
 
 [Keyboard shortcuts](keyboard.md) lists every key.

@@ -16,15 +16,29 @@ YAML** first, and shows each action's key.
 | Suspend / Resume | CronJobs | Stop or restart the schedule |
 | Delete | Anything | Delete; **Force delete** on pods uses grace period 0 |
 
-- **Destructive actions ask** for confirmation and list the exact objects.
-  The confirm dialog shows the cluster's colour. Its confirm button has
-  the focus, so `Enter` confirms and `Escape` cancels
+- **Destructive actions ask** for confirmation. The title names the object
+  ("Delete pod web-1?", or "Delete 3 pods?" with the objects listed). Under
+  it are the cluster, as a chip in its colour, and the namespace.
+- **The delete dialog says whether the object comes back.** It reads the
+  object's owner:
+  - "Its ReplicaSet web-5d8f creates a replacement." for a pod of a
+    ReplicaSet, StatefulSet, DaemonSet, ReplicationController or
+    Deployment;
+  - "Its owner, Job migrate, may create a replacement." for another owner;
+  - "Nothing owns this pod, so it is deleted permanently." when nothing owns
+    it.
+
+  With several objects it says how many have an owner. While it is still
+  reading the owners, if it can't read them, or with more than 8 objects, it
+  says nothing about it.
+- **Delete** is filled red, and **Cancel** has the focus: `Enter` alone
+  deletes nothing. Press `→` then `Enter` to delete, or `Escape` to cancel
   ([Confirm dialogs](keyboard.md#confirm-dialogs)).
 - **Evict**: if a PodDisruptionBudget would be violated, the eviction is
   refused and the dialog says why. It needs `create pods/eviction`.
 - **Not allowed?** Actions you aren't allowed to run (per RBAC) are greyed
-  out in the row menu, the detail panel, the selection bar and the command
-  palette, and the keyboard `Delete` refuses them. The tooltip names the
+  out in the row menu, the detail panel and its **More** menu, the selection
+  bar and the command palette, and the keyboard `Delete` refuses them. The tooltip names the
   missing permission, for example *Not allowed: you can't delete pods in
   namespace demo*.
 - On a [protected cluster](modes.md) every action asks you to type the

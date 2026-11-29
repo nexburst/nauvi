@@ -8,17 +8,25 @@ Each cluster also has its own Settings page
 
 The sections are Appearance, Editor and logs, Startup and updates, Clusters,
 Metrics, Helm, Agents (MCP), Image security, Keyboard and About nauvi; **All settings** shows them all
-on one page. They hold:
+on one page.
 
-- **Theme**: System, Dark or Light. The log viewer and terminals stay dark in
-  both themes; the YAML editor follows the theme.
-- **Log viewer** defaults.
-- **Zoom and text**: the window zoom (50–200%) and the terminal font size
-  (8–32 px), both remembered. A new font size applies to open terminals at
-  once.
+- The first time, Settings opens on Appearance. After that it opens on the
+  section you picked last, **All settings** included.
+- With every section on the page (**All settings**, or a search), the list
+  on the left marks the section you are looking at as you scroll.
+- Each setting is one row: its name and a one-line description on the
+  left, the control on the right. Longer help is under **Details**.
+
+They hold:
+
+- **Theme and zoom**: **Theme** (System, Dark or Light), the window **Zoom**
+  (50–200%) and the **Terminal font size** (8–32 px), all remembered. A new
+  font size applies to open terminals at once. The log viewer and terminals
+  stay dark in both themes; the YAML editor follows the theme.
+- **Log defaults**: tail, timestamps and wrapping for new log tabs.
 - **YAML editor**: font size and tab size.
-- **Compact table rows**.
-- **Times** in local time or UTC.
+- **Table rows**: Normal or Compact. Compact fits more rows on the screen.
+- **Time zone**: Local time or UTC.
 - **Background clusters**: when an unused cluster disconnects
   ([Clusters](clusters.md#background-clusters)).
 - **Start at login** (off by default).

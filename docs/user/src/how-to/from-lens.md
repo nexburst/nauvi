@@ -9,7 +9,7 @@ maps what you know from Lens to where it is in nauvi.
 | The sidebar of resource kinds | The **sidebar**, with common kinds first and **Filter kinds…** (`G`); collapse it to a rail of icons |
 | Hotbar | Pins (right-click a kind → **Pin to top**): the Overview and up to eight kinds, keys `1`–`9` |
 | Adding a kubeconfig | Catalog → add a file, a folder (watched), or paste one |
-| Workloads overview | **Workloads → Overview** |
+| Workloads overview | **Workloads overview**, under Workloads in the sidebar |
 | Pod logs, shell | `L` and `S` on the row, or the panel's header; both open in the **dock** |
 | Port forwarding | **Port forward…** on a pod, Service or workload; **Network → Port Forwards** for saved ones |
 | Edit resource | `E` on the row: YAML with server-side apply |

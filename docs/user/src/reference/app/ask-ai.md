@@ -10,7 +10,7 @@ how to look at a cluster.
 - The header's **Ask AI** button: the cluster, or the one selected namespace.
 - **Ask AI** on a [Problem group or Warning group](overview.md#problem-groups)
   row of the Overview, and on the Problem workloads and Warning groups of
-  **Workloads → Overview**: that workload or object, with its reason and
+  the **Workloads overview**: that workload or object, with its reason and
   counts ("18 of 20 pods are in CrashLoopBackOff (171 restarts)").
 - **Ask AI about this…** in every table's row menu: the row's object.
 - **Ask AI** in the detail panel's action bar: the object.
@@ -33,9 +33,9 @@ front of it and a Pending pod.
 To add an object:
 
 - **+** on a Problem group or Warning group row, on the Overview and on
-  **Workloads → Overview**;
+  the **Workloads overview**;
 - **Add to Ask AI** in a table's row menu, right after "Ask AI about this…";
-- **Add to Ask AI** in the detail panel's action bar;
+- **Add to Ask AI** under **More** in the detail panel's action bar;
 - `Alt`+click (`Option`+click on macOS) on a table row's name. Some Linux
   window managers take `Alt`+click for themselves; use the row menu there.
 
