@@ -93,7 +93,7 @@ describe("sidebar: icons, More, filter, pins, rail; the first launch", { timeout
     assert.deepEqual(noIcon, [], "every kind has an icon");
     const workloads = await labels(app, "workloads");
     console.log(`workloads: ${JSON.stringify(workloads)}`);
-    assert.deepEqual(workloads.slice(0, 8), ["Overview", "Applications", "Pods", "Deployments", "StatefulSets", "DaemonSets", "Jobs", "CronJobs"]);
+    assert.deepEqual(workloads.slice(0, 8), ["Workloads overview", "Applications", "Pods", "Deployments", "StatefulSets", "DaemonSets", "Jobs", "CronJobs"]);
     assert.ok(!workloads.includes("ReplicaSets"), "ReplicaSets waits under More");
     const order = await groups(app);
     console.log(`sections: ${JSON.stringify(order)}`);

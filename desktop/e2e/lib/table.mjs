@@ -26,6 +26,36 @@ export function tableData(app) {
   `);
 }
 
+/**
+ * The columns the table hides for lack of room (#614), by label, from the
+ * name of its actions header ("Actions; Hidden for lack of room: Node").
+ * Empty when every column fits.
+ */
+export async function hiddenForRoom(app) {
+  const label = await app.js(
+    `return document.querySelector('[data-testid="resource-table"] .head .th.more')?.getAttribute("aria-label") ?? ""`,
+  );
+  const m = /Hidden for lack of room: (.*)$/.exec(label);
+  return m ? m[1].split(", ") : [];
+}
+
+/**
+ * Check the table's column headers against `want` (labels, in order): the
+ * ones it shows are `want` without those hidden for lack of room (#614),
+ * and only labels in `mayHide` may be hidden. Returns the hidden ones.
+ */
+export async function assertColumns(app, want, mayHide = ["Node"]) {
+  const shown = (await tableData(app)).headers.filter(Boolean);
+  const hidden = await hiddenForRoom(app);
+  const notAllowed = hidden.filter((h) => !mayHide.includes(h));
+  if (notAllowed.length) throw new Error(`hidden for room, but should show: ${notAllowed.join(", ")} (shown: ${shown.join(", ")})`);
+  const expected = want.filter((h) => !hidden.includes(h));
+  if (JSON.stringify(shown) !== JSON.stringify(expected)) {
+    throw new Error(`columns ${JSON.stringify(shown)}, want ${JSON.stringify(expected)} (hidden for room: ${JSON.stringify(hidden)})`);
+  }
+  return hidden;
+}
+
 /** The visible error banner's text, or "". */
 export function bannerText(app) {
   return app.js(`

@@ -145,7 +145,15 @@ describe("first run: with kind", { timeout: 10 * 60_000 }, () => {
       const x = r.left + r.width / 2, y = r.top + r.height / 2;
       const hit = document.elementFromPoint(x, y);
       window.__qaTipsClicks = 0;
+      window.__qaEvents = [];
       b.addEventListener("click", () => window.__qaTipsClicks++);
+      const d0 = (e) => e ? e.tagName + "." + (e.className?.baseVal ?? e.className ?? "") + (e.getAttribute?.("data-testid") ? "[" + e.getAttribute("data-testid") + "]" : "") : "null";
+      for (const t of ["pointermove", "pointerdown", "pointerup", "mousedown", "mouseup", "click"]) {
+        window.addEventListener(t, (ev) => {
+          if (t === "pointermove" && window.__qaEvents.filter((x) => x.startsWith("pointermove")).length > 3) return;
+          window.__qaEvents.push(t + " " + ev.clientX + "," + ev.clientY + " " + d0(ev.target) + " connected=" + b.isConnected);
+        }, true);
+      }
       const d = (e) => e ? e.tagName + (e.className?.baseVal ?? e.className ? "." + (e.className?.baseVal ?? e.className) : "") + (e.getAttribute?.("data-testid") ? "[" + e.getAttribute("data-testid") + "]" : "") : "null";
       return JSON.stringify({ rect: [r.left, r.top, r.width, r.height], hit: d(hit), inside: b.contains(hit), parent: d(hit?.parentElement), vw: innerWidth, vh: innerHeight });
     `)),
@@ -155,7 +163,7 @@ describe("first run: with kind", { timeout: 10 * 60_000 }, () => {
     console.log(
       "tips after click: " +
         (await app.js(
-          `return JSON.stringify({ clicks: window.__qaTipsClicks, strip: !!document.querySelector('[data-testid="tips-strip"]'), active: document.activeElement?.outerHTML.slice(0, 200) })`,
+          `return JSON.stringify({ events: window.__qaEvents, clicks: window.__qaTipsClicks, strip: !!document.querySelector('[data-testid="tips-strip"]'), active: document.activeElement?.outerHTML.slice(0, 200) })`,
         )),
     );
     await app.waitFor(async () => (await app.driver.findElements(byTestId("tips-strip"))).length === 0, {

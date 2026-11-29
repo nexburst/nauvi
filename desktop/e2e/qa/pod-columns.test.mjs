@@ -16,7 +16,7 @@ import { By } from "selenium-webdriver";
 import { deleteNamespace, kubectl, tempNamespace } from "../lib/cluster.mjs";
 import { closePanel, waitPanelTitle } from "../lib/panels.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
-import { tableData } from "../lib/table.mjs";
+import { assertColumns, tableData } from "../lib/table.mjs";
 import { setTheme } from "../lib/theme.mjs";
 import { resizeWindow } from "../lib/window.mjs";
 
@@ -99,7 +99,8 @@ describe("pods: off-by-default columns", { timeout: 15 * 60_000 }, () => {
     await waitLive(app);
     await app.filter(ns);
     await app.waitFor(async () => (await tableData(app)).rows.length === 2, { message: "the two pods of the namespace" });
-    assert.deepEqual(await headers(app), DEFAULT);
+    // Node may be hidden for lack of room (#614); the chooser still lists it on.
+    await assertColumns(app, DEFAULT);
     await (await app.find(chooserButton)).click();
     for (const label of EXTRA) {
       assert.equal(await (await app.find(choice(label))).isSelected(), false, `${label} unchecked`);
@@ -115,7 +116,9 @@ describe("pods: off-by-default columns", { timeout: 15 * 60_000 }, () => {
     for (const label of EXTRA) await (await app.find(choice(label))).click();
     await (await app.find(chooserButton)).click();
     await app.waitFor(async () => (await headers(app)).includes("Nominated node"), { message: "the extra columns" });
-    assert.deepEqual(await headers(app), [...DEFAULT, ...EXTRA]);
+    // Columns turned on stay (the table scrolls sideways for them); only
+    // a default one (Node) may give way for room (#614).
+    await assertColumns(app, [...DEFAULT, ...EXTRA]);
     const rows = (await tableData(app)).rows;
     for (const pod of pods) {
       const r = rows.find((r) => r.Name === pod.name);
@@ -135,7 +138,7 @@ describe("pods: off-by-default columns", { timeout: 15 * 60_000 }, () => {
     // An empty table with the columns on: the header, the calm water.
     await app.filter("nothing-matches-this");
     await app.waitFor(async () => (await tableData(app)).rows.length === 0, { message: "an empty table" });
-    assert.deepEqual(await headers(app), [...DEFAULT, ...EXTRA]);
+    await assertColumns(app, [...DEFAULT, ...EXTRA]);
     await app.shot("columns-on-empty-light");
     await setTheme(app, "dark");
     await app.filter(ns);
@@ -148,7 +151,7 @@ describe("pods: off-by-default columns", { timeout: 15 * 60_000 }, () => {
     await waitLive(app);
     await app.filter(ns);
     await app.waitFor(async () => (await tableData(app)).rows.length === 2, { message: "the pods after the restart" });
-    assert.deepEqual(await headers(app), [...DEFAULT, ...EXTRA]);
+    await assertColumns(app, [...DEFAULT, ...EXTRA]);
   });
 
   it("Controlled By opens the owner ReplicaSet, and a static pod's node", T, async () => {
@@ -184,7 +187,7 @@ describe("pods: off-by-default columns", { timeout: 15 * 60_000 }, () => {
     await app.js("arguments[0].scrollIntoView({ block: 'center' })", reset);
     await reset.click();
     await app.waitFor(async () => !(await headers(app)).includes("QoS"), { message: "the extra columns gone" });
-    assert.deepEqual(await headers(app), DEFAULT);
+    await assertColumns(app, DEFAULT);
     await app.shot("default-columns");
     await (await app.find(chooserButton)).click();
   });

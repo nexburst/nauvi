@@ -125,13 +125,33 @@ export async function pressCtrl(app, key) {
   await app.driver.actions().keyDown(Key.CONTROL).sendKeys(key).keyUp(Key.CONTROL).perform();
 }
 
-/** Click a button in the open detail panel, e.g. its action bar's "Logs", "Shell", "Attach" or "Debug…". */
+/**
+ * Click an action of the open detail panel by its label ("Logs", "Shell",
+ * "Attach", "Debug…"): its button on the action bar, or its item in the
+ * bar's More menu, where the less used actions live (#615).
+ */
 export async function panelButton(app, label) {
-  const button = await app.find(
-    By.xpath(`//*[@data-testid='detail-panel']//button[normalize-space()=${xq(label)}]`),
+  const onBar = By.xpath(`//*[@data-testid='detail-panel']//button[normalize-space()=${xq(label)}]`);
+  const more = By.css('[data-testid="detail-panel"] [role="toolbar"][aria-label="Actions"] button[data-action="more"]');
+  const where = await app.waitFor(
+    async () => {
+      if ((await app.driver.findElements(onBar)).length) return "bar";
+      if ((await app.driver.findElements(more)).length) return "more";
+      return null;
+    },
+    { message: `${label} or More in the detail panel` },
   );
-  await app.js("arguments[0].scrollIntoView({ block: 'center' })", button);
-  await button.click();
+  if (where === "bar") {
+    const button = await app.find(onBar);
+    await app.js("arguments[0].scrollIntoView({ block: 'center' })", button);
+    await button.click();
+    return;
+  }
+  if (!(await app.driver.findElements(byTestId("context-menu"))).length) await (await app.find(more)).click();
+  const item = await app.find(
+    By.xpath(`//*[@data-testid='context-menu']//button[@role='menuitem'][normalize-space()=${xq(label)}]`),
+  );
+  await item.click();
 }
 
 /** Open a pod's detail panel and click Logs; returns the tab id. */

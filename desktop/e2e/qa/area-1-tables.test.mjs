@@ -14,7 +14,7 @@ import { after, before, describe, it } from "node:test";
 import { By } from "selenium-webdriver";
 import { deleteNamespace, kubectl, podNames, tempNamespace } from "../lib/cluster.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
-import { tableData, pickNamespaces } from "../lib/table.mjs";
+import { assertColumns, tableData, pickNamespaces } from "../lib/table.mjs";
 import { resizeWindow } from "../lib/window.mjs";
 
 const T = { timeout: 180_000 };
@@ -64,10 +64,10 @@ describe("area 1: live Pods, Nodes and Namespaces tables", { timeout: 15 * 60_00
     const { app } = s;
     await app.nav("Pods");
     await waitLive(app);
-    assert.deepEqual(
-      (await tableData(app)).headers.filter(Boolean),
-      ["Name", "Namespace", "Ready", "Status", "Restarts", "Node", "Age", "CPU", "Memory"],
-    );
+    // Node may be hidden for lack of room at 1280 px (#614): the long
+    // kube-system pod names keep Name whole first.
+    const hidden = await assertColumns(app, ["Name", "Namespace", "Ready", "Status", "Restarts", "Node", "Age", "CPU", "Memory"]);
+    console.log(`hidden for room: ${JSON.stringify(hidden)}`);
     await app.filter("crashed");
     // It runs for a moment between back-offs: wait for the back-off.
     const row = await app
