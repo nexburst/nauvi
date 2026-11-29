@@ -5,7 +5,18 @@
   import { clampHeight, labelClusters } from "../dock";
   import { currentContextName } from "../stores/app.svelte";
   import { contextLabel } from "../stores/catalog.svelte";
-  import { activateDockTab, closeDockTab, dock, KEEP_ABOVE, toggleDock, toggleMaximized } from "../stores/dock.svelte";
+  import Icon from "../icons/Icon.svelte";
+  import type { IconName } from "../icons/icons";
+  import type { DockTab } from "../dock";
+  import {
+    activateDockTab,
+    closeDockTab,
+    dock,
+    dockTabContext,
+    KEEP_ABOVE,
+    toggleDock,
+    toggleMaximized,
+  } from "../stores/dock.svelte";
   import { setDockHeight } from "../stores/settings.svelte";
   import { openLocalShell } from "../stores/localShell";
   import { isMacPlatform, shortcutHint } from "../keys";
@@ -21,6 +32,20 @@
     return labelClusters(dock.tabs, currentContextName());
   });
   const onCluster = (cluster: string) => (cluster ? ` on ${contextLabel(cluster)}` : "");
+
+  /** Each tab's type at a glance (#616): logs or a terminal. */
+  function tabIcon(t: DockTab): IconName {
+    if (t.type === "podLogs" || t.type === "workloadLogs") return "logs";
+    if (t.type === "askAi") return "sparkles";
+    return "terminal";
+  }
+
+  /** What the tab is attached to (#386, #616): its tooltip. */
+  function tabTooltip(t: DockTab): string {
+    const what = dockTabContext[t.id] ?? t.title;
+    const where = t.type === "localShell" || t.type === "askAi" ? "" : onCluster(t.cluster);
+    return `${what}${where} (double-click to maximize)`;
+  }
 
   function startResize(e: PointerEvent) {
     if (e.button !== 0) return;
@@ -82,16 +107,13 @@
               type="button"
               role="tab"
               class="label"
-              data-ns={tabNamespace(t) || undefined}
               aria-selected={t.id === dock.active}
-              title={t.type === "localShell"
-                ? `Local shell: kubectl uses ${t.title}. Changing the app's namespace does not change it. (double-click to maximize)`
-                : `${t.title}${onCluster(t.cluster)} (double-click to maximize)`}
+              title={tabTooltip(t)}
               onclick={() => activateDockTab(t.id)}
               ondblclick={() => {
                 activateDockTab(t.id);
                 toggleMaximized();
-              }}>{t.title}</button
+              }}><Icon name={tabIcon(t)} size={14} class="type" /><span class="name" data-ns={tabNamespace(t) || undefined}>{t.title}</span></button
             >
             <button type="button" class="close" aria-label="Close {t.title}" onclick={() => closeDockTab(t.id)}
               >✕</button
@@ -106,20 +128,23 @@
           onclick={openLocalShell}>+</button
         >
       </div>
-      <button
-        type="button"
-        class="ctl"
-        aria-label={dock.maximized ? "Restore dock" : "Maximize dock"}
-        title={dock.maximized ? "Restore" : "Maximize"}
-        onclick={toggleMaximized}>{dock.maximized ? "▭" : "□"}</button
-      >
-      <button
-        type="button"
-        class="ctl"
-        aria-label={dock.expanded ? "Collapse dock" : "Expand dock"}
-        title={dock.expanded ? `Collapse (${SHORTCUT})` : `Expand (${SHORTCUT})`}
-        onclick={toggleDock}>{dock.expanded ? "▾" : "▴"}</button
-      >
+      <!-- The window controls (#616): named, with a 24 px hit area. -->
+      <span class="window">
+        <button
+          type="button"
+          class="win"
+          aria-label={dock.maximized ? "Restore dock" : "Maximize dock"}
+          title={dock.maximized ? "Restore dock" : "Maximize dock"}
+          onclick={toggleMaximized}><Icon name={dock.maximized ? "restore" : "maximize"} size={14} /></button
+        >
+        <button
+          type="button"
+          class="win"
+          aria-label={dock.expanded ? "Hide dock" : "Show dock"}
+          title={dock.expanded ? `Hide dock (${SHORTCUT})` : `Show dock (${SHORTCUT})`}
+          onclick={toggleDock}><Icon name={dock.expanded ? "chevronDown" : "chevronUp"} size={14} /></button
+        >
+      </span>
     </div>
     <div class="body">
       {#each dock.tabs as t (t.id)}
@@ -188,7 +213,7 @@
   }
   /* Whose it is: the namespace, drawn after the name (the same name lives
      in several namespaces). Not part of the tab's text. */
-  .label[data-ns]::after {
+  .name[data-ns]::after {
     content: " · " attr(data-ns);
     color: var(--text-muted);
     font-family: var(--font-num);
@@ -206,16 +231,25 @@
     background: var(--bg-hover);
   }
   .label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     background: transparent;
     border: none;
     color: var(--text-muted);
-    padding: 6px 4px 6px 12px;
+    padding: 6px 4px 6px 10px;
     font-size: 12px;
     cursor: pointer;
-    max-width: 260px;
+    max-width: 280px;
+    white-space: nowrap;
+  }
+  .label .name {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+  }
+  .label :global(.type) {
+    flex-shrink: 0;
   }
   .tab.active .label {
     color: var(--text);
@@ -252,6 +286,29 @@
   .close:hover,
   .ctl:hover {
     color: var(--text);
+  }
+  .window {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 6px;
+  }
+  .win {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .win:hover {
+    color: var(--text);
+    background: var(--bg-hover);
   }
   .body {
     flex: 1;

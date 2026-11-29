@@ -74,6 +74,12 @@ export const ICONS = {
   close: ["M6.5 6.5l11 11", "M17.5 6.5l-11 11"],
   /** Add (to the Ask AI list, #608). */
   plus: ["M12 5v14", "M5 12h14"],
+  /** Show a hidden panel (the dock, #616). */
+  chevronUp: ["M6 14.5l6-6 6 6"],
+  /** Make a panel fill the window (the dock, #616). */
+  maximize: ["M4 9V4h5", "M15 4h5v5", "M20 15v5h-5", "M9 20H4v-5"],
+  /** Give a maximized panel its size back. */
+  restore: ["M9 4v5H4", "M15 4v5h5", "M20 15h-5v5", "M4 15h5v5"],
 
   // Kubernetes objects.
   /** A pod (and the pod count). */

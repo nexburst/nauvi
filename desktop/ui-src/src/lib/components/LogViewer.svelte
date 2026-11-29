@@ -4,7 +4,6 @@
 
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
-  import type { Snippet } from "svelte";
   import VirtualList from "./VirtualList.svelte";
   import Icon from "../icons/Icon.svelte";
   import { saveLogs } from "../rawIpc";
@@ -34,6 +33,8 @@
   } from "../logFilter";
   import type { CompiledQuery, LogQuery } from "../logFilter";
   import { logHeader } from "../logHeader";
+  import { lineLevel } from "../logLevel";
+  import type { LogLevel } from "../logLevel";
   import { previousOffer, runLabel } from "../logRun";
   import { LogSearcher, SEARCH_CHUNK } from "../logSearch";
   import type { Hits } from "../logSearch";
@@ -56,12 +57,12 @@
     hidden?: boolean;
     /** The cluster it streams from (ADR 0007): by default the one shown. */
     cluster?: string;
-    /** Above the toolbar: the dock's context line (#386), given the picks
-     *  and which run of the container is shown (#493). */
-    context?: Snippet<[{ container: string; since: string; run: string }]>;
+    /** The picks, as they change: the dock tab's tooltip names them (#616). */
+    onoptions?: (opts: { container: string; since: string }) => void;
   }
 
-  let { pod, workload, containers = [], ready = true, hidden = false, cluster = visibleCluster(), context }: Props = $props();
+  let { pod, workload, containers = [], ready = true, hidden = false, cluster = visibleCluster(), onoptions }: Props =
+    $props();
   const isWorkload = $derived(workload !== undefined);
 
   interface Line {
@@ -79,6 +80,8 @@
     context?: boolean;
     /** The "--" between two groups of matches with their context. */
     sep?: boolean;
+    /** Error or warn, from a JSON or logfmt line (#616): marked. */
+    level?: LogLevel | null;
   }
 
   /**
@@ -128,6 +131,8 @@
   let excludeText = "";
   /** Lines of context around each match, in filter mode (grep -C). */
   let contextLines = $state(0);
+  /** "Level ≥ warn" (#616): only the warn, error and fatal lines. */
+  let warnOnly = $state(false);
   /** The context state after the lines shown so far. */
   let ctxState = freshCtx();
   /** An invalid regex, or one that was too slow; shown next to the box. */
@@ -222,9 +227,12 @@
   const podNames = $derived(Object.keys(podStates).sort());
   const status = $derived((paused ? "paused · " : "") + lineCountLabel(lineCount));
   const run = $derived(isWorkload || allContainers ? "" : runLabel(runContainer, previous));
+  $effect(() => onoptions?.({ container, since }));
   const offer = $derived(quiet && !isWorkload && !allContainers ? previousOffer(runContainer, previous, lineCount) : null);
   /** Options that change which lines show, set away from their default. */
-  const optionsSet = $derived((since !== "all" ? 1 : 0) + (excluding ? 1 : 0) + (contextLines > 0 ? 1 : 0));
+  const optionsSet = $derived(
+    (since !== "all" ? 1 : 0) + (excluding ? 1 : 0) + (contextLines > 0 ? 1 : 0) + (warnOnly ? 1 : 0),
+  );
   /** The one control for Follow and Pause (#492). */
   const followLabel = $derived(previous ? "Follow" : paused ? "Paused" : follow ? "Following" : "Follow");
   const followTitle = $derived(
@@ -285,10 +293,24 @@
     return info;
   }
 
+  /** Levels "Level ≥ warn" already read in the chunk being built, by line text. */
+  const chunkLevels = new Map<string, LogLevel | null>();
+
+  /** The level of `text`, read once per chunk. */
+  function levelOf(text: string): LogLevel | null {
+    let level = chunkLevels.get(text);
+    if (level === undefined) {
+      level = lineLevel(text);
+      if (warnOnly) chunkLevels.set(text, level);
+    }
+    return level;
+  }
+
   function makeLine(text: string, tagId: number): Line {
-    if (!tagId) return { id: nextLineId++, text };
+    const level = levelOf(text);
+    if (!tagId) return { id: nextLineId++, text, level };
     const info = tagInfo(tagId);
-    return { id: nextLineId++, text, prefix: info.prefix, color: info.color };
+    return { id: nextLineId++, text, prefix: info.prefix, color: info.color, level };
   }
 
   type Built = { lines: Line[]; matches: number[] };
@@ -384,6 +406,7 @@
     const since = { t: performance.now() };
     const search = q.kind === "text" || q.kind === "regex";
     const excl = ex.kind === "text" || ex.kind === "regex";
+    const warn = warnOnly;
     const c = search && !highlightMode && contextLines > 0 ? ctx : null;
     let failed: "search" | "exclude" = "search";
     try {
@@ -402,6 +425,14 @@
           );
           if (!ok) return null;
           failed = "search";
+        }
+        // "Level ≥ warn" (#616) hides the other lines, like the exclude box.
+        chunkLevels.clear();
+        if (warn) {
+          for (let s = i; s < end; s++) {
+            const k = s - buf.dropped;
+            if (k >= 0 && levelOf(buf.lines[k]) === null) hidden[s - i] = true;
+          }
         }
         if (!search) {
           for (let s = i; s < end; s++) addLine(out, s, undefined, hidden[s - i], null);
@@ -434,6 +465,7 @@
       }
       return null;
     }
+    chunkLevels.clear();
     return out;
   }
 
@@ -749,6 +781,11 @@
     onPreviousChange();
   }
 
+  function togglePrevious() {
+    previous = !previous;
+    onPreviousChange();
+  }
+
   /** The Follow / Pause control (#492). */
   async function onFollowClick() {
     if (paused) {
@@ -796,7 +833,7 @@
       // Tauri's webviews, and a save dialog would need an extra plugin.
       // With a filter, an exclude or a pod picked: the lines shown (#339);
       // else the whole buffer (also what came in while paused).
-      const narrowed = (searching && !highlightMode) || excluding || podFilter !== "";
+      const narrowed = (searching && !highlightMode) || excluding || warnOnly || podFilter !== "";
       let texts: string[];
       let out: string[];
       if (narrowed) {
@@ -821,6 +858,7 @@
         exclude: excluding ? excludeText : "",
         contextLines,
         podFilter,
+        warnOnly,
         saved: texts.length,
         buffered: buf.lines.length,
         texts,
@@ -1074,10 +1112,9 @@
 
 <svelte:window onpointerdown={onWindowPointer} />
 
-<!-- The context line says what is tailed and which run (#386, #493); one
-     toolbar row under it (#492): the picks used all the time, the search,
-     Follow and Download. The rest is in Options. -->
-{@render context?.({ container, since, run })}
+<!-- One toolbar row (#492), the only one above the lines (#616): the picks
+     used all the time, which run is shown (#493), the search, Follow and
+     Download. The rest is in Options; the tab's tooltip says what is tailed. -->
 <div class="logs-toolbar" data-testid="log-toolbar">
   {#if isWorkload}
     <select class="mini" title="Pod" bind:value={podFilter} onchange={renderSoon}>
@@ -1101,14 +1138,22 @@
         <option value={c.name}>{c.init ? `${c.name} (init)` : c.name}</option>
       {/each}
     </select>
-    <label
-      class="check"
+    <button
+      type="button"
+      class="btn previous"
+      class:active={previous}
+      aria-pressed={previous}
+      data-testid="log-previous"
+      disabled={allContainers}
       title={allContainers
         ? "Pick one container to see its previous logs"
         : "The logs of the run before this one, e.g. the one that crashed"}
+      onclick={togglePrevious}>Previous</button
     >
-      <input type="checkbox" bind:checked={previous} disabled={allContainers} onchange={onPreviousChange} /> Previous
-    </label>
+    {#if run}
+      <!-- Which run the lines are from (#493): what changes what you read. -->
+      <span class="run" class:past={previous} data-testid="log-run" title={run}>{run}</span>
+    {/if}
   {/if}
   <input
     class="mini filter"
@@ -1203,8 +1248,8 @@
         aria-expanded={optionsOpen}
         aria-haspopup="true"
         title={optionsSet > 0
-          ? `Lines, time, timestamps, wrap, exclude, context, jump to time, clear (${optionsSet} changed)`
-          : "Lines, time, timestamps, wrap, exclude, context, jump to time, clear"}
+          ? `Lines, time, timestamps, wrap, exclude, level, context, jump to time, clear (${optionsSet} changed)`
+          : "Lines, time, timestamps, wrap, exclude, level, context, jump to time, clear"}
         onclick={() => (optionsOpen = !optionsOpen)}
         >Options{#if optionsSet > 0}<span class="dot" aria-hidden="true">{optionsSet}</span>{/if}<Icon
           name="chevronDown"
@@ -1261,6 +1306,14 @@
             bind:value={excludeInput}
             oninput={onFilterInput}
           />
+        </div>
+        <div class="menu-row">
+          <span class="menu-label">Level</span>
+          <label
+            class="check"
+            title="Only the lines whose level (in JSON or logfmt) is warn, error or fatal; hides plain lines"
+            ><input type="checkbox" bind:checked={warnOnly} onchange={renderSoon} /> Level ≥ warn</label
+          >
         </div>
         <div class="menu-row">
           <span class="menu-label">Context</span>
@@ -1357,6 +1410,9 @@
             class:current={line.id === currentId}
             class:jumped={line.id === jumpedId}
             class:context={line.context}
+            class:lvl-error={line.level === "error"}
+            class:lvl-warn={line.level === "warn"}
+            data-level={line.level ?? undefined}
             data-testid="log-line"
           >
             {#if line.prefix}<span class="pod" style:color={line.color}
@@ -1382,9 +1438,6 @@
     font-size: 12px;
     border-top: 1px solid var(--border);
     min-width: 0;
-  }
-  .logs-toolbar > .check {
-    margin-right: 6px;
   }
   /* Status, Follow, Options and Download at the far end. */
   .end {
@@ -1414,6 +1467,28 @@
   }
   .saved:empty {
     display: none;
+  }
+  /* Which run is shown (#493), while it is not just the current one. */
+  .run {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 340px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 1px 8px;
+    border-radius: 10px;
+    background: var(--bg-hover);
+    color: var(--text);
+    font-size: 11.5px;
+  }
+  .run.past {
+    /* The text stays --text (AA in both themes); amber marks only the outline. */
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 70%, transparent);
+  }
+  .previous:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
   .follow {
     min-width: 78px;
@@ -1588,9 +1663,15 @@
     border-top: 1px solid var(--border);
     font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     font-size: 12px;
-    padding: 0 0 0 16px;
+    /* The log stays dark in both themes (app.css): the dark theme's colours.
+       The 16 px gutter is each line's, so a level bar can sit at its edge. */
+    --log-red: #f0646c;
+    --log-amber: #efb550;
+    --log-error-text: #ffabaf;
   }
   .line {
+    box-sizing: border-box;
+    padding-left: 16px;
     min-height: var(--line-height);
     line-height: var(--line-height);
     white-space: pre;
@@ -1607,6 +1688,14 @@
     background: #8a6d00;
     color: inherit;
     border-radius: 2px;
+  }
+  /* Error and warn lines of JSON and logfmt logs (#616): a bar at the edge. */
+  .line.lvl-error {
+    box-shadow: inset 2px 0 0 var(--log-red);
+    color: var(--log-error-text);
+  }
+  .line.lvl-warn {
+    box-shadow: inset 2px 0 0 var(--log-amber);
   }
   /* The current match (n / N) and the line "Jump to time" went to. */
   .line.current {
@@ -1634,6 +1723,6 @@
     color: var(--amber);
   }
   .line.error-text {
-    color: #f5a3a5;
+    color: var(--log-error-text);
   }
 </style>

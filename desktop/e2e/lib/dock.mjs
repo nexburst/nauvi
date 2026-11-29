@@ -162,6 +162,31 @@ export function followButton(app, id) {
   return app.find(By.css(`${pane(id)} [data-testid="log-follow"]`));
 }
 
+/** The Previous toggle of a log tab (#616: a button with aria-pressed). */
+export function previousButton(app, id) {
+  return app.find(By.css(`${pane(id)} [data-testid="log-previous"]`));
+}
+
+/** Whether a log tab shows the previous run (its Previous toggle is pressed). */
+export async function previousOn(app, id) {
+  return (await (await previousButton(app, id)).getAttribute("aria-pressed")) === "true";
+}
+
+/** The chip naming which run a log tab shows (#493, #616), or "". */
+export function runChip(app, id) {
+  return app.js(`return document.querySelector(arguments[0] + ' [data-testid="log-run"]')?.textContent.trim() ?? ""`, pane(id));
+}
+
+/** The tooltip of the dock tab with pane `id`: what it is attached to (#386, #616). */
+export function tabTooltip(app, id) {
+  return app.js(
+    `const i = Array.from(document.querySelectorAll('[data-testid="dock-pane"]')).findIndex((p) => p.dataset.tab === arguments[0]);
+     const t = document.querySelectorAll('[data-testid="dock"] [role="tab"]')[i];
+     return t ? (t.getAttribute('title') || t.getAttribute('data-tip-title') || '') : null;`,
+    id,
+  );
+}
+
 /** The log lines rendered in a log tab, as text. */
 export function logLines(app, id) {
   return app.js(

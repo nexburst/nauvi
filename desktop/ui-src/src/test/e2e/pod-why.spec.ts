@@ -46,14 +46,14 @@ test("running again after a crash: Previous logs opens the run that crashed", as
   await why(page).getByRole("button", { name: "Previous logs" }).click();
   await expect.poll(() => fake.calls("cmdStreamPodLogs")).toHaveLength(1);
   expect(await fake.lastCall("cmdStreamPodLogs")).toMatchObject({ container: "app", previous: true });
-  await expect(page.getByTestId("dock").getByRole("checkbox", { name: "Previous" })).toBeChecked();
+  await expect(page.getByTestId("dock").getByRole("button", { name: "Previous", pressed: true })).toBeVisible();
   // The ask is used up: a later tab of the pod (the row's Logs) starts as usual.
   await page.getByRole("button", { name: "Close Logs: crashed" }).click();
   await row(page, "crashed").hover();
   await row(page, "crashed").getByTestId("row-logs").click();
   await expect.poll(() => fake.calls("cmdStreamPodLogs")).toHaveLength(2);
   expect(await fake.lastCall("cmdStreamPodLogs")).toMatchObject({ previous: false });
-  await expect(page.getByTestId("dock").getByRole("checkbox", { name: "Previous" })).not.toBeChecked();
+  await expect(page.getByTestId("dock").getByRole("button", { name: "Previous", pressed: false })).toBeVisible();
   await expect(page.getByTestId("dock").getByTestId("log-follow")).toHaveText("Following");
   // Previous logs again, then Logs, with the tab open.
   await why(page).getByRole("button", { name: "Previous logs" }).click();
@@ -63,7 +63,7 @@ test("running again after a crash: Previous logs opens the run that crashed", as
   await why(page).getByRole("button", { name: "Logs", exact: true }).click();
   await expect.poll(() => fake.calls("cmdStreamPodLogs")).toHaveLength(4);
   expect(await fake.lastCall("cmdStreamPodLogs")).toMatchObject({ container: "app", previous: false });
-  await expect(page.getByTestId("dock").getByRole("checkbox", { name: "Previous" })).not.toBeChecked();
+  await expect(page.getByTestId("dock").getByRole("button", { name: "Previous", pressed: false })).toBeVisible();
 });
 
 test("Events ↓ goes to the events, which follow the containers", async ({ page }) => {

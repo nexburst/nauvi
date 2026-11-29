@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import DockContext from "./DockContext.svelte";
+  import { onDestroy, onMount } from "svelte";
   import LogViewer from "./LogViewer.svelte";
   import type { TerminalTarget } from "./Terminal.svelte";
   import { api } from "../cluster";
   import type { LogContainer } from "../bindings";
   import type { DockTab } from "../dock";
   import { dockContext } from "../dockContext";
+  import type { LogOptions } from "../dockContext";
+  import { dockTabContext } from "../stores/dock.svelte";
 
   /** One dock tab. It stays mounted while other tabs are shown, so the log
    *  buffer and the terminal scrollback survive switching tabs. */
@@ -28,6 +29,17 @@
     if (tab.type === "nodeShell") return { kind: "nodeShell", node: tab.node, namespace: tab.namespace };
     if (tab.type === "terminal" && ready) return { kind: "pod", pod: tab.pod, container: shell };
     return null;
+  });
+
+  // The tab's tooltip says what it is attached to (#616), with the log
+  // options the viewer uses.
+  let logOpts = $state<LogOptions>({});
+  const isLogs = $derived(tab.type === "podLogs" || tab.type === "workloadLogs");
+  $effect(() => {
+    dockTabContext[tab.id] = dockContext(tab, isLogs ? logOpts : { shellContainer: shell });
+  });
+  onDestroy(() => {
+    delete dockTabContext[tab.id];
   });
 
   onMount(async () => {
@@ -63,15 +75,18 @@
 </script>
 
 <div class="pane" class:hidden={!active} data-testid="dock-pane" data-tab={tab.key} data-cluster={tab.cluster}>
-  {#snippet logContext(opts: { container: string; since: string })}
-    <DockContext parts={dockContext(tab, opts)} cluster={tab.cluster} />
-  {/snippet}
   {#if tab.type === "podLogs"}
-    <LogViewer pod={tab.pod} {containers} {ready} hidden={!active} cluster={tab.cluster} context={logContext} />
+    <LogViewer
+      pod={tab.pod}
+      {containers}
+      {ready}
+      hidden={!active}
+      cluster={tab.cluster}
+      onoptions={(o) => (logOpts = o)}
+    />
   {:else if tab.type === "workloadLogs"}
-    <LogViewer workload={tab.workload} hidden={!active} cluster={tab.cluster} context={logContext} />
+    <LogViewer workload={tab.workload} hidden={!active} cluster={tab.cluster} onoptions={(o) => (logOpts = o)} />
   {:else if terminalTarget}
-    <DockContext parts={dockContext(tab, { shellContainer: shell })} cluster={tab.cluster} />
     {#await import("./Terminal.svelte") then { default: Terminal }}
       <Terminal target={terminalTarget} {active} cluster={tab.cluster} />
     {/await}

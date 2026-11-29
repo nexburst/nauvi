@@ -30,6 +30,8 @@ export interface LogHeaderInfo {
   contextLines: number;
   /** Workload mode: the pod picked in the pod filter, "" for all. */
   podFilter: string;
+  /** "Level ≥ warn" (#616): only the warn, error and fatal lines. */
+  warnOnly?: boolean;
   /** Lines saved, and lines in the buffer. */
   saved: number;
   buffered: number;
@@ -72,6 +74,7 @@ export function filterSummary(info: LogHeaderInfo): string {
   }
   if (info.exclude) parts.push(`exclude ${JSON.stringify(info.exclude)}${info.search.text ? "" : ` (${how})`}`);
   if (info.podFilter) parts.push(`pod ${info.podFilter}`);
+  if (info.warnOnly) parts.push("level warn or higher");
   return parts.length ? parts.join("; ") : "none";
 }
 
