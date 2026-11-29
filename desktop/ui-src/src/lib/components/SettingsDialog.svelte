@@ -242,8 +242,8 @@
               class="tab"
               class:all={s.id === "all"}
               aria-selected={!searching && section === s.id}
-              class:here={(searching || section === "all") && inView === s.id}
-              aria-current={(searching || section === "all") && inView === s.id ? "location" : undefined}
+              class:here={(searching ? matches > 0 : section === "all") && inView === s.id}
+              aria-current={(searching ? matches > 0 : section === "all") && inView === s.id ? "location" : undefined}
               onclick={() => pick(s.id)}>{s.label}</button
             >
           {/each}

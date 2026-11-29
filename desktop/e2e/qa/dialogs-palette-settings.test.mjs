@@ -300,6 +300,11 @@ describe("dialogs, palette and Settings (#617)", { timeout: 20 * 60_000 }, () =>
       () => app.js(`return /No setting matches/.test(document.querySelector('[data-testid="settings"]').textContent)`),
       { message: "the no-match note" },
     );
+    assert.equal(
+      await app.js(`return document.querySelectorAll('[data-testid="settings"] [aria-current="location"]').length`),
+      0,
+      "no section marked while nothing matches",
+    );
     await bothThemes(app, "settings-search-empty");
     await (await app.find(By.xpath("//*[@data-testid='settings']//button[normalize-space()='Close']"))).click();
   });
