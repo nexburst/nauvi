@@ -119,7 +119,7 @@
 
 /* ---- Night Watch dark theme (from tokens.css) ---- */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.light) {
     --bg: var(--n-bg-sunken, #0b0e14);
     --bg-2: var(--n-bg, #0f131a);
     --surface: var(--n-bg, #0f131a);
@@ -194,6 +194,83 @@
     --inv-grid-cap: #c3b9a5;
     --inv-axis: #8c8475;
   }
+}
+/* The same values when the visitor picked dark with the theme button (html.navy,
+   as in tokens.css). Keep the two blocks in sync. */
+html.navy {
+  --bg: var(--n-bg-sunken, #0b0e14);
+  --bg-2: var(--n-bg, #0f131a);
+  --surface: var(--n-bg, #0f131a);
+  --raised: var(--n-bg-raised, #151a23);
+  --raised-2: var(--n-bg-hover, #1d2430);
+  --chrome-bg: #10151e;
+  --panel-bg: var(--n-bg-sunken, #0b0e14);
+  --code-well: #080a0f;
+  --line: var(--n-border, #242c39);
+  --line-2: var(--n-border-strong, #334055);
+  --line-strong: var(--n-border-strong, #334055);
+
+  --text: var(--n-text, #e3e8f0);
+  --ink: var(--n-text, #e3e8f0);
+  --muted: #9aa5b6;
+  --lede-hero: #c3cbd8;
+
+  --teal: var(--n-accent, #5cd6c6);
+  --teal-text: var(--n-accent, #5cd6c6);
+  --teal-ink: var(--n-on-accent, #062621);
+  --teal-hover: #7fe2d5;
+  --teal-soft: var(--n-accent-soft, rgba(92, 214, 198, 0.14));
+  --accent: var(--teal);
+  --accent-ink: var(--teal-ink);
+  --action: var(--teal);
+  --action-ink: var(--teal-ink);
+
+  --brass: var(--n-brass, #d8ab63);
+  --brass-text: var(--n-brass, #d8ab63);
+  --brass-soft: var(--n-brass-soft, rgba(216, 171, 99, 0.16));
+  --red: var(--n-red, #f0646c);
+  --red-text: var(--n-red, #f0646c);
+  --red-soft: rgba(240, 100, 108, 0.16);
+
+  --nav-bg: rgba(11, 14, 20, 0.9);
+  --nav-sheet-bg: rgba(11, 14, 20, 0.98);
+  --nav-border: rgba(36, 44, 57, 0.85);
+  --btn-sec-hover-bg: rgba(227, 232, 240, 0.06);
+  --tab-ind-bg: var(--n-bg-hover, #1d2430);
+  --tab-ind-border: rgba(92, 214, 198, 0.48);
+  --row-hover: rgba(92, 214, 198, 0.06);
+  --flash-ok: rgba(92, 214, 198, 0.22);
+  --flash-warn: rgba(216, 171, 99, 0.22);
+  --flash-bad: rgba(240, 100, 108, 0.22);
+  --wb-store-hit: #182b30;
+  --stage-shadow: 0 28px 72px -34px rgba(0, 0, 0, 0.8);
+  --wordmark: #748299;
+  --ic-invert: 1;
+
+  --hero-scrim-desktop: linear-gradient(90deg, #0b0e14 0%, #0b0e14 28%, rgba(11, 14, 20, 0.96) 44%, rgba(11, 14, 20, 0.52) 58%, rgba(11, 14, 20, 0.04) 72%, rgba(11, 14, 20, 0.02) 100%),
+                        linear-gradient(0deg, #0b0e14 0%, rgba(11, 14, 20, 0) 22%),
+                        linear-gradient(180deg, rgba(11, 14, 20, 0.68) 0%, rgba(11, 14, 20, 0) 18%);
+  --hero-scrim-mobile: linear-gradient(0deg, #0b0e14 0%, rgba(11, 14, 20, 0.94) 38%, rgba(11, 14, 20, 0.52) 52%, rgba(11, 14, 20, 0) 64%);
+
+  --term-bg: #080a0f;
+  --term-bar: #0c1017;
+  --term-surface: #0d1118;
+
+  /* Inverted contrast band (#budgets): Chart Paper in dark mode */
+  --inv-bg: #f3f0e8;
+  --inv-card: #fffdf8;
+  --inv-line: #d9d1c1;
+  --inv-line-2: #c3b9a5;
+  --inv-ink: #1b2130;
+  --inv-muted: #596172;
+  --inv-accent: #0b635b;
+  --inv-accent-hover: #084b45;
+  --inv-accent-soft: rgba(14, 116, 107, 0.11);
+  --inv-code-bg: #e6e0d3;
+  --inv-track: #d9d1c1;
+  --inv-grid: #e8e2d6;
+  --inv-grid-cap: #c3b9a5;
+  --inv-axis: #8c8475;
 }
 
 @media (max-width: 1023px) {
@@ -331,9 +408,12 @@ p { margin: 0; }
   font-family: var(--mono); font-size: 12.5px; font-weight: 600;
   color: var(--term-teal); background: transparent; border: 1px solid transparent;
   padding: 0 12px; min-height: 36px; border-radius: 4px;
-  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), scale 140ms var(--ease);
 }
 .replay-btn:hover { background: var(--term-teal-soft); border-color: rgba(92, 214, 198, 0.32); }
+/* The watch console follows the page theme, not the terminal palette. */
+[data-watch-toggle] { color: var(--teal-text); }
+[data-watch-toggle]:hover { background: var(--teal-soft); border-color: var(--tab-ind-border); }
 
 /* ---- sliding tab indicator ---- */
 .tabs.m-has-ind { position: relative; isolation: isolate; }
@@ -357,11 +437,11 @@ header.nav, header.top {
 .brand {
   display: inline-flex; align-items: center; gap: 10px;
   color: var(--text); text-decoration: none;
-  font-stretch: 125%; font-weight: 700; font-size: 20px; letter-spacing: -0.01em;
+  font-stretch: 125%; font-weight: 700; font-size: 24px; letter-spacing: -0.01em;
   min-height: 44px; flex: none;
 }
 .brand:hover { text-decoration: none; }
-.mark { width: 28px; height: 28px; flex: none; }
+.mark { width: 36px; height: 36px; flex: none; }
 .nav__links { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .nav__link {
   position: relative; color: var(--muted); text-decoration: none;
@@ -376,6 +456,10 @@ header.nav, header.top {
   transition: transform 200ms var(--ease);
 }
 .nav__link:hover, .nav__link.is-active { color: var(--text); }
+/* GitHub's mark, in the text colour so it follows the theme. */
+.gh-mark { width: 16px; height: 16px; fill: currentColor; flex: none; }
+.nav__link--gh { display: inline-flex; align-items: center; gap: 7px; }
+.btn .gh-mark { width: 18px; height: 18px; }
 .nav__link:hover::after, .nav__link.is-active::after { transform: scaleX(1); }
 .nav__actions { display: flex; align-items: center; gap: 10px; flex: none; }
 .nav__toggle {
@@ -384,6 +468,24 @@ header.nav, header.top {
   background: transparent; color: var(--text); font: inherit;
   align-items: center; justify-content: center;
 }
+.theme-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0; flex: none;
+  border: 1px solid transparent; border-radius: var(--r);
+  background: transparent; color: var(--muted);
+  transition: color 150ms var(--ease), border-color 150ms var(--ease), scale 140ms var(--ease);
+}
+.theme-toggle:hover { color: var(--text); border-color: var(--line-2); }
+.theme-toggle:active { scale: 0.97; }
+.theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* The icon shows the theme the button switches to. */
+.theme-toggle .ic-sun { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .theme-toggle .ic-sun { display: block; }
+  :root:not(.light) .theme-toggle .ic-moon { display: none; }
+}
+html.navy .theme-toggle .ic-sun { display: block; }
+html.navy .theme-toggle .ic-moon { display: none; }
 .nav__toggle[aria-expanded="true"] { border-color: var(--teal); color: var(--teal-text); }
 .nav__ic line { transform-origin: 9px 9px; transition: transform 180ms var(--ease); }
 .nav__toggle[aria-expanded="true"] .nav__ic-top { transform: translateY(4px) rotate(45deg); }
@@ -407,10 +509,11 @@ main > section + section, footer.closing {
   overflow: clip;
 }
 @media (prefers-color-scheme: dark) {
-  .hero {
+  :root:not(.light) .hero {
     background: var(--bg) url("media/yard-still-1600.jpg") 68% center / cover no-repeat;
   }
 }
+html.navy .hero { background: var(--bg) url("media/yard-still-1600.jpg") 68% center / cover no-repeat; }
 .hero::before {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: var(--hero-scrim-desktop);
@@ -428,6 +531,7 @@ main > section + section, footer.closing {
 .hero-actions { margin-top: 28px; }
 .hero-foot { margin-top: 20px; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .hero-fact { color: var(--muted); font-size: 14.5px; }
+.replay-btn[hidden] { display: none; }
 
 /* ---- product (workspace with 260ms clip wipe + live HUD) ---- */
 .product { background: var(--bg); }
@@ -441,7 +545,7 @@ main > section + section, footer.closing {
   font: inherit; font-size: 14px; font-weight: 500; color: var(--muted);
   background: transparent; border: 1px solid transparent; border-radius: var(--r-btn);
   min-height: 38px; padding: 0 13px;
-  transition: color 160ms var(--ease);
+  transition: color 160ms var(--ease), scale 140ms var(--ease);
 }
 .views [role="tab"]:hover { color: var(--text); }
 
@@ -712,7 +816,7 @@ main > section + section, footer.closing {
   border: 1px solid rgba(227, 232, 240, 0.24); border-radius: var(--r);
   background: rgba(11, 14, 20, 0.86); color: #e3e8f0;
   font: inherit; font-size: 13.5px; font-weight: 500; text-align: left;
-  transition: border-color 160ms var(--ease), transform 160ms var(--ease), background-color 160ms var(--ease);
+  transition: border-color 160ms var(--ease), transform 160ms var(--ease), background-color 160ms var(--ease), scale 140ms var(--ease);
 }
 .fl-btn.is-lit, .fl-btn[aria-selected="true"] { border-color: #5cd6c6; background: rgba(17, 30, 38, 0.96); }
 .fl-btn img { width: 22px; height: 22px; object-fit: contain; background: #f4f6f9; border-radius: 4px; padding: 2px; flex: none; }
@@ -731,7 +835,7 @@ main > section + section, footer.closing {
   width: 100%; display: flex; align-items: center; gap: 10px;
   min-height: 40px; padding: 8px 11px; border-radius: var(--r); border: 1px solid transparent;
   background: transparent; color: #e3e8f0; font: inherit; text-align: left;
-  transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), scale 140ms var(--ease);
 }
 .ctx-row:hover { background: rgba(27, 34, 45, 0.8); }
 .ctx-row.ctx-on { background: #1b222d; border-color: rgba(92, 214, 198, 0.48); }
@@ -774,7 +878,7 @@ main > section + section, footer.closing {
   padding: 6px 13px; min-height: 38px; border: 1px solid transparent; border-radius: var(--r-btn);
   background: transparent; font: inherit; font-size: 13.5px; font-weight: 500; color: var(--muted);
   white-space: nowrap;
-  transition: color 150ms var(--ease);
+  transition: color 150ms var(--ease), scale 140ms var(--ease);
 }
 .ask-agents [role="tab"]:hover { color: var(--text); }
 .ask-agents img, .mcp-icons img { width: 18px; height: 18px; object-fit: contain; }
@@ -893,7 +997,7 @@ main > section + section, footer.closing {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   width: 100%; text-align: left; padding: 10px 12px; min-height: 42px;
   background: transparent; border: 1px solid transparent; border-radius: var(--r-btn);
-  color: var(--muted); transition: color 150ms var(--ease);
+  color: var(--muted); transition: color 150ms var(--ease), scale 140ms var(--ease);
 }
 .cli-recipe:hover { color: var(--text); }
 .cr-name { font-family: var(--mono); font-size: 13px; font-weight: 600; color: inherit; white-space: nowrap; }
@@ -958,7 +1062,7 @@ main > section + section, footer.closing {
   font: inherit; font-size: 14.5px; font-weight: 500; color: var(--muted);
   background: transparent; border: 1px solid transparent; border-radius: var(--r-btn);
   min-height: 40px; padding: 0 14px;
-  transition: color 150ms var(--ease);
+  transition: color 150ms var(--ease), scale 140ms var(--ease);
 }
 .tablist [role="tab"]:hover, .tablist [role="tab"][aria-selected="true"] { color: var(--text); }
 .js .panel-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -1153,6 +1257,33 @@ footer.closing {
 }
 
 /* ---- reduced motion: preserve state/colour changes, stop movement ---- */
+
+/* Phones: room for the theme button next to Install and the menu. */
+@media (max-width: 480px) {
+  .nav__bar { gap: 8px; }
+  .brand { font-size: 21px; gap: 8px; }
+  .mark { width: 32px; height: 32px; }
+  .nav__actions { gap: 4px; }
+  .nav__actions .btn { padding: 0 10px; font-size: 14px; }
+}
+/* Under 360px there is no room for it; the page still follows the system theme. */
+@media (max-width: 359px) { .theme-toggle { display: none; } }
+
+/* ---- motion polish: press feedback, scroll reveal, bar fill, copy tick ---- */
+:is(.replay-btn, .views [role="tab"], .ask-agents [role="tab"], .tablist [role="tab"], .fl-btn, .ctx-row, .cli-recipe, .nav__toggle):active { scale: 0.97; }
+.nav__toggle { transition: scale 140ms var(--ease); }
+
+/* Blocks below the fold settle in once as they scroll into view. site.js adds
+   .rv only to blocks that start off screen and removes it when they land. */
+.rv { opacity: 0; translate: 0 10px; }
+.rv-in { opacity: 1; translate: none; transition: opacity 480ms var(--ease), translate 480ms var(--ease); }
+
+.br-bar-fill { transform-box: fill-box; transform-origin: left center; transition: transform 700ms var(--ease); }
+.br-bar.is-armed .br-bar-fill { transform: scaleX(0); }
+
+.cmd-copy.is-copied .ic-check { animation: check-in 180ms var(--ease); }
+@keyframes check-in { from { opacity: 0; scale: 0.7; } }
+
 @media (prefers-reduced-motion: reduce) {
   .live-dot::after,
   .watch-console.is-pulse .wb-packet,
@@ -1175,4 +1306,7 @@ footer.closing {
   .mcp-icons img:hover,
   .ask-proposal,
   .cli-ln { transform: none !important; }
+  .cmd-copy.is-copied .ic-check { animation: none; }
+  .br-bar-fill { transition: none; }
+  :is(.replay-btn, [role="tab"], .fl-btn, .ctx-row, .cli-recipe, .nav__toggle):active { scale: none; }
 }

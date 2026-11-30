@@ -13,7 +13,30 @@
   var reduceQ = window.matchMedia("(prefers-reduced-motion: reduce)");
   var lightQ = window.matchMedia("(prefers-color-scheme: light)");
   var isReduced = function () { return reduceQ.matches; };
-  var themeSuffix = function () { return lightQ.matches ? "-light.png" : "-dark.png"; };
+  // The theme is the system's unless the visitor picked one with the theme
+  // button: html.light or html.navy (the class names tokens.css already uses).
+  var root = document.documentElement;
+  var isLight = function () {
+    return root.classList.contains("light") || (!root.classList.contains("navy") && lightQ.matches);
+  };
+  var themeSuffix = function () { return isLight() ? "-light.png" : "-dark.png"; };
+  var themeBtn = document.querySelector("[data-theme-toggle]");
+  var themeSource = document.querySelector("[data-theme-source]");
+  var syncTheme = function () {
+    if (themeBtn) themeBtn.setAttribute("aria-label", isLight() ? "Switch to dark theme" : "Switch to light theme");
+    // <source media> only knows the system theme; point it at the chosen one.
+    if (themeSource) themeSource.media = isLight() ? "all" : "not all";
+  };
+  syncTheme();
+  lightQ.addEventListener("change", syncTheme);
+  if (themeBtn) themeBtn.addEventListener("click", function () {
+    var next = isLight() ? "navy" : "light";
+    root.classList.remove("light", "navy");
+    root.classList.add(next);
+    try { localStorage.setItem("nauvi-theme", next); } catch (e) { /* private mode: theme lasts for this page */ }
+    syncTheme();
+    window.dispatchEvent(new Event("nauvi-theme"));
+  });
 
   // ---- 1. Nav mobile toggle & rAF-throttled active section scroll-spy ----
   var header = document.querySelector("header.nav");
@@ -141,11 +164,13 @@
 
     var curIdx = 0;
 
-    lightQ.addEventListener("change", function () {
+    var retheme = function () {
       var active = views[curIdx] || views[0];
       if (prevImg) prevImg.src = srcFor(active.id);
       preloadViews();
-    });
+    };
+    lightQ.addEventListener("change", retheme);
+    window.addEventListener("nauvi-theme", retheme);
 
     var pickView = function (tab, focus) {
       var nextIdx = views.indexOf(tab);
@@ -304,9 +329,9 @@
       },
     ];
 
-    var wi = 0, wTimer = null, wVisible = false;
+    var wi = 0, wTimer = null, wVisible = false, wPaused = false;
     var runWatch = function () { if (!isReduced() && wVisible) { watchSteps[wi % watchSteps.length](false); wi++; } };
-    var startWatch = function () { if (!wTimer && !isReduced() && wVisible) wTimer = setInterval(runWatch, 3200); };
+    var startWatch = function () { if (!wTimer && !isReduced() && wVisible && !wPaused) wTimer = setInterval(runWatch, 3200); };
     var stopWatch = function () { clearInterval(wTimer); wTimer = null; cancelDelivery(); };
 
     watchBox.querySelectorAll("tbody tr").forEach(function (tr) {
@@ -321,6 +346,19 @@
       tr.addEventListener("click", trigger);
     });
 
+    // The watch replays every 3.2 s; Pause stops it (WCAG 2.2.2).
+    var wToggle = watchBox.querySelector("[data-watch-toggle]");
+    var wState = watchBox.querySelector("[data-watch-state]");
+    if (wToggle) {
+      wToggle.hidden = isReduced();
+      wToggle.addEventListener("click", function () {
+        wPaused = !wPaused;
+        wToggle.textContent = wPaused ? "Resume" : "Pause";
+        if (wState) wState.textContent = wPaused ? "Paused" : "Watching";
+        if (wPaused) stopWatch(); else startWatch();
+      });
+    }
+
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(function (entries) {
         wVisible = entries[0].isIntersecting;
@@ -329,6 +367,7 @@
       }, { threshold: 0.25 }).observe(watchBox);
     }
     reduceQ.addEventListener("change", function () {
+      if (wToggle) wToggle.hidden = isReduced();
       if (isReduced()) stopWatch();
       else if (wVisible) startWatch();
     });
@@ -759,4 +798,31 @@
       }
     });
   });
+
+  // ---- 8. Scroll reveal: blocks below the fold settle in once; budget bars fill ----
+  // Only blocks that start off screen are hidden, so nothing visible ever flashes,
+  // and headless screenshots (like motion.js) and reduced motion get the page as is.
+  if ("IntersectionObserver" in window && !isReduced() && !/HeadlessChrome/.test(navigator.userAgent)) {
+    var below = function (el) { return el.getBoundingClientRect().top > window.innerHeight; };
+    var land = function (el, delay) {
+      setTimeout(function () {
+        el.classList.add("rv-in");
+        el.classList.remove("rv", "is-armed");
+        setTimeout(function () { el.classList.remove("rv-in"); }, 600);
+      }, delay);
+    };
+    var rio = new IntersectionObserver(function (entries, obs) {
+      var n = 0;
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        obs.unobserve(e.target);
+        land(e.target, 70 * n++);
+      });
+    }, { rootMargin: "0px 0px -8% 0px" });
+    document.querySelectorAll("main > section:not(.hero) > .wrap > *, .closing-wrap > *, .br-bar").forEach(function (el) {
+      if (!below(el)) return;
+      el.classList.add(el.classList.contains("br-bar") ? "is-armed" : "rv");
+      rio.observe(el);
+    });
+  }
 })();

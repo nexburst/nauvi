@@ -87,7 +87,9 @@ function start(canvas) {
 
   const darkQ = matchMedia("(prefers-color-scheme: dark)");
   const reduceQ = matchMedia("(prefers-reduced-motion: reduce)");
-  let theme = darkQ.matches ? PALETTES.dark : PALETTES.light;
+  // The visitor's pick (html.light / html.navy, set by the theme button) beats the system.
+  const isDark = () => { const c = document.documentElement.classList; return c.contains("navy") || (!c.contains("light") && darkQ.matches); };
+  let theme = isDark() ? PALETTES.dark : PALETTES.light;
   let reduce = reduceQ.matches;
 
   renderer.setClearColor(theme.clear, 1);
@@ -384,6 +386,7 @@ function start(canvas) {
   addEventListener("resize", resize);
   resize();
 
+  // ponytail: no pause control by design; reduced motion is the off switch.
   let visible = true, docVisible = !document.hidden, first = true;
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(canvas);
   document.addEventListener("visibilitychange", () => { docVisible = !document.hidden; });
@@ -423,7 +426,9 @@ function start(canvas) {
     }
   }
 
-  darkQ.addEventListener("change", (e) => applyTheme(e.matches ? PALETTES.dark : PALETTES.light));
+  const retheme = () => applyTheme(isDark() ? PALETTES.dark : PALETTES.light);
+  darkQ.addEventListener("change", retheme);
+  addEventListener("nauvi-theme", retheme);
   reduceQ.addEventListener("change", (e) => { reduce = e.matches; syncLoop(); });
 
   syncLoop();
