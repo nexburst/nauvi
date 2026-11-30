@@ -775,6 +775,15 @@ main > section, footer.closing {
 .note { margin-top: 14px; color: var(--muted); font-size: 13.5px; line-height: 1.5; max-width: 86ch; }
 
 
+.install-steps {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px;
+}
+/* ponytail: no rules or chips; the number sits above the title so every line starts on the column's left (SR-3, SR-6) */
+.is-num { display: block; font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--teal); margin-bottom: 6px; }
+.is-step strong { display: block; font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+.is-step p { font-size: 13px; color: var(--muted); line-height: 1.46; max-width: 40ch; }
+
 /* ---- closing footer (1 screen, crisp architectural wordmark flush on x=80, fits above --padb) ---- */
 footer.closing {
   background: var(--bg);
@@ -851,6 +860,7 @@ footer.closing {
   .app-stage { aspect-ratio: 1280 / 800; }
   .watch-bus { display: none; }
   .watch-pills { border-top: 0; padding-top: 0; }
+  .install-steps { grid-template-columns: 1fr; gap: 16px; }
   .tc { table-layout: auto; }
   .tc th:nth-child(n) { width: auto; }
   .tc th, .tc td { padding: 10px 12px; }
