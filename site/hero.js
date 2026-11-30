@@ -1,7 +1,7 @@
 // The hero scene: a cluster drawn as a container yard. Each slab is a node,
 // each container a pod. One pod crash-loops on worker-4 (clear of the headline)
 // while default/hungry waits Pending above a full node. Calm ambient scheduling,
-// subtle pointer parallax, and an always-reachable pause/play control.
+// subtle pointer parallax. It loops on its own; reduced motion stops it.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "./vendor/RoundedBoxGeometry.js";
 
@@ -254,7 +254,7 @@ function start(canvas) {
     const ang = -0.46 + cx * 0.08;
     const dist = wide
       ? THREE.MathUtils.clamp(31 / Math.min(camera.aspect, 1.55), 25, 36)
-      : THREE.MathUtils.clamp(22 / Math.min(camera.aspect, 1.0), 26, 42);
+      : THREE.MathUtils.clamp(26 / Math.min(camera.aspect, 1.0), 30, 42);
     const h = dist * (wide ? 0.54 : 0.52) + cy * 0.9;
     const camDist = Math.hypot(dist, h);
     scene.fog.near = camDist + 6;
@@ -273,21 +273,9 @@ function start(canvas) {
   addEventListener("resize", resize);
   resize();
 
+  // ponytail: no pause control by design; reduced motion is the off switch.
   let visible = true, first = true, paused = reduce;
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(canvas);
-
-  const pauseBtn = document.getElementById("yard-pause");
-  const ICON_PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.25" y="3.25" width="2.75" height="9.5" rx="0.9"/><rect x="9" y="3.25" width="2.75" height="9.5" rx="0.9"/></svg>';
-  const ICON_PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.25 3.7v8.6c0 .62.68 1 1.2.66l6.5-4.3c.47-.31.47-1 0-1.32l-6.5-4.3c-.52-.34-1.2.04-1.2.66Z"/></svg>';
-  if (pauseBtn) {
-    pauseBtn.addEventListener("click", () => {
-      paused = !paused;
-      pauseBtn.setAttribute("aria-pressed", paused ? "true" : "false");
-      pauseBtn.setAttribute("aria-label", (paused ? "Play" : "Pause") + " container yard scene");
-      pauseBtn.title = pauseBtn.getAttribute("aria-label");
-      pauseBtn.innerHTML = paused ? ICON_PLAY : ICON_PAUSE;
-    });
-  }
 
   const timer = new THREE.Timer();
   timer.connect(document);
