@@ -38,6 +38,7 @@
     /* Whole, unless even that leaves the image under 3em. */
     flex: 0 0 auto;
     max-width: calc(100% - 3em - 6px);
+    box-sizing: border-box;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
