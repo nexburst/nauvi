@@ -7,7 +7,8 @@
 // - a busybox pod: ash, with ↑ history.
 // - a shell that exits on its own (`exit`) closes its dock tab: pod shell,
 //   local terminal, debug shell and node shell. A shell killed because its
-//   pod was deleted keeps its tab, with a note saying so.
+//   pod was deleted keeps its tab, with a note saying so; so does a debug
+//   shell (an attach, which ends with a bare Success: the pod is asked).
 // The busybox and debug pods live in a temp namespace (ephemeral containers
 // cannot be removed); the node shell pod is deleted by the app on exit.
 
@@ -47,6 +48,19 @@ async function press(app, ...keys) {
 /** Whether the focus is still in a terminal (no key moved it out). */
 function focusInTerminal(app) {
   return app.js("return !!document.activeElement?.closest('.xterm')");
+}
+
+/** Press Enter until an attached shell shows its prompt (it prints none before a line). */
+async function enterUntilPrompt(term, timeout = 30_000) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    await term.type("");
+    try {
+      return await term.waitForPrompt(5_000);
+    } catch (e) {
+      if (Date.now() > deadline) throw e;
+    }
+  }
 }
 
 /** Wait until the dock has `n` tabs. */
@@ -207,16 +221,7 @@ describe("shell: bash or ash in pods, keys reach it, exit closes the tab", { tim
     await (await app.driver.findElement(byTestId("debug-confirm"))).click();
     const term = terminal(app, paneTerminal(`debug:${ns}/ash/web`));
     await term.waitFor(/Attached to/, { timeout: 90_000 });
-    const deadline = Date.now() + 30_000;
-    for (;;) {
-      await term.type("");
-      try {
-        await term.waitForPrompt(5_000);
-        break;
-      } catch (e) {
-        if (Date.now() > deadline) throw e;
-      }
-    }
+    await enterUntilPrompt(term);
     await app.shot("debug-shell-open");
     await term.type("exit");
     await waitTabs(app, 0, "the debug shell's tab closed after exit");
@@ -261,7 +266,31 @@ describe("shell: bash or ash in pods, keys reach it, exit closes the tab", { tim
     const screen = outcome === "tab closed" ? "" : await term.screen();
     console.log(`pod deleted under an open shell: ${outcome}\n${screen}`);
     assert.notEqual(outcome, "tab closed", "the tab of a killed shell stays open");
-    assert.match(screen, /The shell was stopped \(SIG(KILL|TERM)\)/);
+    assert.match(screen, /The shell ended with exit code 1(37|43) \(SIG(KILL|TERM)\)/);
     await app.shot("pod-deleted-tab-kept");
+  });
+
+  it("a debug shell whose pod is deleted keeps its tab, saying why", T, async () => {
+    const { app } = s;
+    // The previous check's tab: closed with its ✕.
+    await app.js(`document.querySelectorAll('[data-testid="dock"] button.close').forEach((b) => b.click())`);
+    await waitTabs(app, 0, "no tab left from the previous check");
+    kubectl(["apply", "-n", ns, "-f", "-"], httpPodYaml("dgone"));
+    waitPodReady(ns, "dgone");
+    await app.openDetail("Pods", ns, "dgone");
+    await panelButton(app, "Debug…");
+    await app.waitFor(async () => (await app.driver.findElements(byTestId("debug-dialog")))[0], {
+      message: "the Debug pod dialog",
+    });
+    await (await app.driver.findElement(byTestId("debug-confirm"))).click();
+    const term = terminal(app, paneTerminal(`debug:${ns}/dgone/web`));
+    await term.waitFor(/Attached to/, { timeout: 90_000 });
+    await enterUntilPrompt(term);
+    kubectl(["-n", ns, "delete", "pod", "dgone", "--wait=false"]);
+    const screen = await term.waitFor("[session closed]", { timeout: 60_000, message: "the debug session ended" });
+    console.log(`pod deleted under a debug shell:\n${screen}`);
+    assert.equal((await dockTabs(app)).length, 1, "the debug shell's tab stays open");
+    assert.match(screen, /The debug shell was stopped: the pod (was|is being) deleted|exit code 1(37|43)/);
+    await app.shot("debug-pod-deleted-tab-kept");
   });
 });

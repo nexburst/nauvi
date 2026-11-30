@@ -137,11 +137,31 @@ pub fn exited_on_its_own(status: Option<&Status>) -> bool {
 /// (128 + the signal): `SIGKILL` (137) or `SIGTERM` (143), what the runtime
 /// sends when the pod is deleted or the container stops.
 pub fn killed_by(status: &Status) -> Option<&'static str> {
-    match status_exit_code(status)? {
+    kill_signal(status_exit_code(status)?)
+}
+
+/// `SIGKILL` for exit code 137, `SIGTERM` for 143 (128 + the signal).
+fn kill_signal(code: i32) -> Option<&'static str> {
+    match code {
         137 => Some("SIGKILL"),
         143 => Some("SIGTERM"),
         _ => None,
     }
+}
+
+/// The note for a shell that ended with `code`, when that code says it was
+/// killed (see [`killed_by`]). It names the code: a shell can also exit
+/// with 137 on its own (`exit 137`).
+pub fn stopped_note(code: i32) -> Option<String> {
+    let signal = kill_signal(code)?;
+    Some(format!(
+        "The shell ended with exit code {code} ({signal}): the pod may have been deleted or its container stopped."
+    ))
+}
+
+/// [`stopped_note`] for the status a TTY session ended with.
+pub fn stopped_note_of(status: &Status) -> Option<String> {
+    stopped_note(status_exit_code(status)?)
 }
 
 /// A failure status's message without the prefix the API server repeats
@@ -311,6 +331,13 @@ mod tests {
             assert_eq!(killed_by(&s), Some(signal));
         }
         assert_eq!(killed_by(&code), None);
+        assert_eq!(stopped_note_of(&code), None);
+        assert_eq!(
+            stopped_note(137).unwrap(),
+            "The shell ended with exit code 137 (SIGKILL): the pod may have been deleted or its container stopped."
+        );
+        assert!(stopped_note(143).unwrap().contains("143 (SIGTERM)"));
+        assert_eq!(stopped_note(0), None);
         let no_sh = status(serde_json::json!({
             "status": "Failure",
             "reason": "InternalError",

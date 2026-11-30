@@ -2,7 +2,7 @@
 //! `cmd_exec_*` commands drive them once started; output goes to the
 //! channel the tab passes in).
 
-use crate::commands::exec::{emit_note, start_session, SessionClose, SessionOut};
+use crate::commands::exec::{emit_note, start_session, DebugCheck, SessionClose, SessionOut};
 use crate::commands::term_frame::TermChannel;
 use crate::commands::term_out::TermOut;
 use crate::state::mutation::Mutation;
@@ -67,6 +67,12 @@ pub(crate) async fn cmd_debug_start(
     let close = SessionClose {
         end_shell: true,
         cleanup: None,
+        debug_check: Some(DebugCheck {
+            client: client.clone(),
+            namespace: namespace.clone(),
+            pod: name.clone(),
+            container: container.clone(),
+        }),
     };
     let out = SessionOut {
         cols,
@@ -124,6 +130,7 @@ pub(crate) async fn cmd_node_shell_start(
     let close = SessionClose {
         end_shell: false,
         cleanup: Some(cleanup),
+        debug_check: None,
     };
     let out = SessionOut {
         cols,

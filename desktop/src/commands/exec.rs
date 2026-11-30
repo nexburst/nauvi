@@ -7,7 +7,8 @@ use crate::state::{next_session, Cluster, ExecSession, SessionCleanup};
 use futures::SinkExt;
 use kube::api::{AttachedProcess, TerminalSize};
 use nauvi::attach::{attach_note, attach_pod, describe_attach_error};
-use nauvi::{exec_pod, exited_on_its_own, killed_by};
+use nauvi::debug::debug_shell_stopped;
+use nauvi::{exec_pod, exited_on_its_own, stopped_note_of};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -43,6 +44,7 @@ pub(crate) async fn cmd_exec_start(
     let close = SessionClose {
         end_shell: true,
         cleanup: None,
+        debug_check: None,
     };
     let out = SessionOut {
         cols,
@@ -84,6 +86,7 @@ pub(crate) async fn cmd_attach_start(
     let close = SessionClose {
         end_shell: false,
         cleanup: None,
+        debug_check: None,
     };
     let out = SessionOut {
         cols,
@@ -108,6 +111,17 @@ pub(crate) struct SessionClose {
     /// What to remove when the session ends or is closed (a node shell's
     /// pod).
     pub(crate) cleanup: Option<SessionCleanup>,
+    /// A debug shell: an attach, which ends with a bare `Success` even when
+    /// its pod is deleted, so the pod is asked how it ended (#646).
+    pub(crate) debug_check: Option<DebugCheck>,
+}
+
+/// The debug container a session is attached to.
+pub(crate) struct DebugCheck {
+    pub(crate) client: kube::Client,
+    pub(crate) namespace: String,
+    pub(crate) pod: String,
+    pub(crate) container: String,
 }
 
 /// Write a line of text into a terminal session (progress, notes).
@@ -138,7 +152,11 @@ pub(crate) async fn start_session(
     out: SessionOut,
     close: SessionClose,
 ) {
-    let SessionClose { end_shell, cleanup } = close;
+    let SessionClose {
+        end_shell,
+        cleanup,
+        debug_check,
+    } = close;
     let SessionOut {
         cols,
         rows,
@@ -190,13 +208,8 @@ pub(crate) async fn start_session(
         };
         if let Some(s) = status.as_ref() {
             if s.status.as_deref() == Some("Failure") {
-                if let Some(signal) = killed_by(s) {
-                    emit_note(
-                        &task_out,
-                        &format!(
-                            "\r\nThe shell was stopped ({signal}): the pod was deleted or its container stopped."
-                        ),
-                    );
+                if let Some(note) = stopped_note_of(s) {
+                    emit_note(&task_out, &format!("\r\n{note}"));
                 } else if let Some(msg) = s.message.as_deref() {
                     send_data(&task_out, format!("\r\n{msg}\r\n").into_bytes());
                 }
@@ -204,7 +217,17 @@ pub(crate) async fn start_session(
         }
         // The app ending the shell (tab closed, context read-only) is not
         // the shell exiting on its own.
-        let exited = !task_closing.load(Ordering::SeqCst) && exited_on_its_own(status.as_ref());
+        let mut exited = !task_closing.load(Ordering::SeqCst) && exited_on_its_own(status.as_ref());
+        // An attach (a debug shell) ends with a bare Success however its
+        // process ended: ask the pod whether it was killed.
+        if let (true, Some(d)) = (exited, debug_check) {
+            if let Some(note) =
+                debug_shell_stopped(&d.client, &d.namespace, &d.pod, &d.container).await
+            {
+                emit_note(&task_out, &format!("\r\n{note}"));
+                exited = false;
+            }
+        }
         if let Some(c) = task_cleanup {
             c.run().await;
         }
