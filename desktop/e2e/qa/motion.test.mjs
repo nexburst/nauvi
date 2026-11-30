@@ -54,15 +54,22 @@ const record = (app) =>
   app.js(`
     window.__motion = [];
     const started = new Map();
+    const declared = new Map();
     const name = (e) => ["menu-in", "palette-in", "row-flash"].find((n) => e.animationName.includes(n));
     document.addEventListener("animationstart", (e) => {
-      if (name(e)) started.set(e.target, performance.now());
+      if (!name(e)) return;
+      started.set(e.target, performance.now());
+      // The duration the animation was given, read while it runs: the
+      // measured time can come out short (late animationstart), this cannot.
+      const a = e.target.getAnimations().find((a) => a.animationName === e.animationName);
+      declared.set(e.target, a ? Number(a.effect.getTiming().duration) : -1);
     }, true);
     document.addEventListener("animationend", (e) => {
       const n = name(e);
       if (!n) return;
       window.__motion.push({ name: n, key: e.target.closest("[data-key]")?.dataset.key ?? "",
-        ms: Math.round(performance.now() - (started.get(e.target) ?? performance.now())) });
+        ms: Math.round(performance.now() - (started.get(e.target) ?? performance.now())),
+        declared: declared.get(e.target) ?? -1 });
     }, true);`);
 const motion = (app) => app.js("return window.__motion");
 /** A CSS time ("0.18s", ".18s", "180ms") in ms. */
@@ -157,8 +164,12 @@ describe("motion (#619)", { timeout: 15 * 60_000 }, () => {
     // 180 ms (the CSS says so exactly, above), give or take a few frames of
     // a busy test machine: animationstart is dispatched a frame or two after
     // the animation starts, so the time between the events can be shorter
-    // (144 ms in one run).
-    for (const m of menus) assert.ok(m.ms >= 110 && m.ms <= 400, `menu-in took ${m.ms} ms`);
+    // (144 ms in one run). The declared duration is exact, so a change to
+    // a shorter token (120 ms) is still caught.
+    for (const m of menus) {
+      assert.equal(m.declared, 180, `menu-in declared ${m.declared} ms`);
+      assert.ok(m.ms >= 110 && m.ms <= 400, `menu-in took ${m.ms} ms`);
+    }
   });
 
   it("the palette enters in 180 ms from the top centre", T, async () => {

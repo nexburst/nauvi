@@ -199,3 +199,31 @@ test("without a metrics API, the Pods table says why CPU and memory are empty", 
   await expect(page.getByTestId("metrics-missing")).toContainText("no metrics API (metrics-server)");
   await expect(page.getByTestId("metrics-missing").getByRole("button", { name: "Install metrics-server…" })).toBeVisible();
 });
+
+// The window itself never scrolls: each view scrolls inside itself. The
+// Overview's Share heading once hung its screen-reader text below the
+// window, which made the page taller than it (#637).
+for (const [width, height] of [
+  [1280, 800],
+  [1024, 768],
+]) {
+  test(`the first run's welcome, Overview and Pods fit a ${width}x${height} window (#637)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const fake = await openApp(page, (cluster) => {
+      cluster.settings.welcomed = false;
+      cluster.settings.tips_left = 5;
+    });
+    const size = () =>
+      page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
+    await expect(welcome(page)).toBeVisible();
+    expect(await size()).toEqual([width, height]);
+    await welcome(page).getByTestId("welcome-open-overview").click();
+    await expect(page.getByTestId("tips-strip")).toBeVisible();
+    await expect(page.locator(".namespaces th.share")).toHaveCount(1);
+    expect(await size()).toEqual([width, height]);
+    await openKind(page, "Pods");
+    await expect(rows(page).first()).toBeVisible();
+    expect(await size()).toEqual([width, height]);
+    expect(fake.errors).toEqual([]);
+  });
+}

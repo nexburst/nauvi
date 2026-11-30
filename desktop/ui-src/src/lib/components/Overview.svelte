@@ -472,6 +472,10 @@
   .overview {
     flex: 1;
     overflow: auto;
+    /* The containing block of what is positioned inside (the Share
+       heading's .sr): otherwise it hangs below the scroller, at its place in
+       the content, and makes the window taller than itself (#637). */
+    position: relative;
     padding: 20px 24px 28px;
     container: overview / inline-size;
   }
