@@ -62,13 +62,48 @@ const HIDDEN = /[\p{Cc}\p{Cf}]+/gu;
 
 /** `text` on one line, without control or bidi characters, capped. Names
  *  come from the kubeconfig and the cluster. */
-export function oneLine(text: string): string {
-  return text.replace(HIDDEN, " ").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
+export function oneLine(text: string, max = NAME_MAX): string {
+  return text.replace(HIDDEN, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+/** A kind's shape: a word, as Kubernetes kinds are (#643). */
+const KIND_SHAPE = /^[A-Za-z][A-Za-z0-9]{0,62}$/;
+
+/** A kind as it goes in a prompt. Anyone who can create events writes an
+ *  event's object kind, and anyone who can create a pod its ownerReferences,
+ *  so only a kind's shape goes in; anything else is "object" (#643). */
+export function promptKind(kind: string): string {
+  return KIND_SHAPE.test(kind) ? kind : "object";
+}
+
+/** Double quotes, ASCII and look-alikes (curly, fullwidth), that would
+ *  close a quoted name or reason in a prompt; they become `'` (#643). */
+const QUOTES = /["\u201C\u201D\uFF02]/g;
+
+/** A Kubernetes name's shape (a DNS subdomain), at most 253 characters. */
+const NAME_SHAPE = /^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$/;
+
+/** A name as it goes in a prompt: one line, and bare only if it has a
+ *  Kubernetes name's shape; anything else in quotes, so it reads as data,
+ *  as `promptReason` does (#643). At most `max` long, quotes included. */
+export function promptName(name: string, max = NAME_MAX): string {
+  const n = oneLine(name, 254);
+  if (n.length <= 253 && NAME_SHAPE.test(n)) return n.slice(0, Math.max(0, max));
+  return `"${n.replace(QUOTES, "'").slice(0, Math.max(0, max - 2))}"`;
+}
+
+/** "Pod demo/web-1": the kind, namespace and name, each through its rule.
+ *  The name gives way so it fits in `max`, and keeps its quotes. The Ask
+ *  AI list and its add button show this too, so what the user reviews is
+ *  what the prompt says (#643). */
+export function objectSubject(kind: string, namespace: string, name: string, max = Infinity): string {
+  const prefix = `${promptKind(kind)} ${namespace ? `${oneLine(namespace)}/` : ""}`;
+  return prefix + promptName(name, Math.min(NAME_MAX, max - prefix.length));
 }
 
 /** "Pod demo/web-1", "namespace demo", "cluster kind-x". */
 export function scopeSubject(s: AskAiScope): string {
-  if (s.kind && s.name) return `${oneLine(s.kind)} ${s.namespace ? `${oneLine(s.namespace)}/` : ""}${oneLine(s.name)}`;
+  if (s.kind && s.name) return objectSubject(s.kind, s.namespace, s.name);
   if (s.namespace) return `namespace ${oneLine(s.namespace)}`;
   return `cluster ${oneLine(s.context)}`;
 }
@@ -159,14 +194,14 @@ const LINE_MAX = 160;
  *  (CrashLoopBackOff, 18 of 20 pods)". Its reason goes through
  *  `promptReason`, as for one object. */
 export function objectLine(o: AiObject): string {
-  const subject = `${oneLine(o.kind)} ${o.namespace ? `${oneLine(o.namespace)}/` : ""}${oneLine(o.name)}`;
   let why = o.issue ? issueShort(o.issue) : "";
   // The reason alone (at most 82) when its counts make it long, so the
   // name keeps at least 40 characters.
   if (o.issue && why.length > LINE_MAX - 43) why = promptReason(o.issue.reason);
-  // The name gives way, so a quoted reason always keeps its quotes, and
-  // the line is never longer than LINE_MAX.
-  const cut = subject.slice(0, LINE_MAX - (why ? why.length + 3 : 0));
+  // The name gives way, so a quoted reason and a quoted name keep their
+  // quotes, and the line is never longer than LINE_MAX.
+  const room = LINE_MAX - (why ? why.length + 3 : 0);
+  const cut = objectSubject(o.kind, o.namespace, o.name, room).slice(0, room);
   return why ? `${cut} (${why})` : cut;
 }
 
@@ -234,7 +269,7 @@ const OWN_STATE = /^(Pending for( \d{1,4}[ydhms]){1,2}|Not ready( \(unknown\))?|
  *  sentence above all, in quotes, so it reads as data (ADR 0010). */
 export function promptReason(reason: string): string {
   const r = oneLine(reason).slice(0, REASON_MAX);
-  return /^[A-Za-z][A-Za-z0-9]*$/.test(r) || OWN_STATE.test(r) ? r : `"${r.replace(/"/g, "'")}"`;
+  return /^[A-Za-z][A-Za-z0-9]*$/.test(r) || OWN_STATE.test(r) ? r : `"${r.replace(QUOTES, "'")}"`;
 }
 
 /** What a started session got, in words. */

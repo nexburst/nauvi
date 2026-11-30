@@ -28,6 +28,21 @@ describe("targets", () => {
     expect(targetLabel({ namespace: "", name: "node-1" })).toBe("node-1");
   });
 
+  it("strips control and bidi characters from names in a confirmation (#643)", () => {
+    const RLO = String.fromCharCode(0x202e);
+    const ESC = String.fromCharCode(0x1b);
+    const evil = `web${RLO}1-bup\n${ESC}[2Jok`;
+    expect(targetLabel({ namespace: `de${RLO}mo`, name: evil })).toBe("de mo/web 1-bup [2Jok");
+    expect(listTargets([{ namespace: "", name: evil }])).toEqual(["web 1-bup [2Jok"]);
+    const del = action("delete", { destructive: true });
+    expect(confirmCopy(del, "Pod", 1, 1, evil).title).toBe("Delete pod web 1-bup [2Jok?");
+    expect(deleteLead([{ kind: "ReplicaSet", name: evil }], "Pod")).toBe("Its ReplicaSet web 1-bup [2Jok creates a replacement.");
+    expect(deleteLead([{ kind: `Job\n${RLO}`, name: "m" }], "Pod")).toBe("Its owner, Job m, may create a replacement.");
+    // A Kubernetes name is never cut.
+    const long = "a".repeat(253);
+    expect(targetLabel({ namespace: "", name: long })).toBe(long);
+  });
+
   it("lists up to 8 names, then says how many more", () => {
     expect(listTargets(many(8))).toHaveLength(8);
     const listed = listTargets(many(11));
