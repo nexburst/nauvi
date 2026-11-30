@@ -1,5 +1,12 @@
 import type { ActionDef, ActionId, DrainEvent, ResourceRef } from "./bindings";
 import type { Row } from "./columns";
+import { oneLine } from "./askAi";
+
+/** A name from the cluster in a confirmation: one line, without control
+ *  or bidi characters (#643), at the longest a Kubernetes name can be. */
+function shown(name: string): string {
+  return oneLine(name, 253);
+}
 
 /** One object an action is applied to. */
 export interface ActionTarget {
@@ -12,7 +19,7 @@ export interface ActionTarget {
 const LISTED = 8;
 
 export function targetLabel(t: ActionTarget): string {
-  return t.namespace ? `${t.namespace}/${t.name}` : t.name;
+  return t.namespace ? `${shown(t.namespace)}/${shown(t.name)}` : shown(t.name);
 }
 
 /** A readable list of the exact objects: names, then "and N more". */
@@ -74,7 +81,7 @@ export function confirmCopy(action: ActionDef, kind: string, count: number, repl
       // What happens to it (an owner recreates it, or it is gone for good)
       // is `deleteLead`'s, once the owners are known (#617).
       return {
-        title: count === 1 ? `Delete ${kindNoun(kind)} ${name}?` : `Delete ${count} ${kindNoun(kind)}s?`,
+        title: count === 1 ? `Delete ${kindNoun(kind)} ${shown(name)}?` : `Delete ${count} ${kindNoun(kind)}s?`,
         lead: "",
         warning: "",
         button: count === 1 ? "Delete" : `Delete ${count}`,
@@ -146,9 +153,10 @@ export function deleteLead(controllers: readonly ControllerInfo[], kind: string)
   if (controllers.length === 1) {
     const c = controllers[0]!;
     if (c === null) return `Nothing owns this ${noun}, so it is deleted permanently.`;
+    // The owner's kind and name are the pod's own ownerReference text.
     return RECREATES.has(c.kind)
-      ? `Its ${c.kind} ${c.name} creates a replacement.`
-      : `Its owner, ${c.kind} ${c.name}, may create a replacement.`;
+      ? `Its ${c.kind} ${shown(c.name)} creates a replacement.`
+      : `Its owner, ${shown(c.kind)} ${shown(c.name)}, may create a replacement.`;
   }
   const owned = controllers.filter((c) => c !== null).length;
   if (owned === 0) return `Nothing owns these ${noun}s, so they are deleted permanently.`;
