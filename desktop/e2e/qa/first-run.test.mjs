@@ -8,7 +8,8 @@
 //   the banner, not "No kubeconfig found"
 // - first run with kind: the welcome screen lists the test kubeconfig and
 //   its context, and leads with "Connected to …" (#618); Open the Overview
-//   shows the Overview with the tips strip; ✕ hides
+//   shows the Overview with the tips strip; both fit the window at
+//   1280x800 and 1024x768, the page never taller than it (#637); ✕ hides
 //   the tips for good; settings.json remembers both; a restart opens on the
 //   Overview with neither
 // - an empty namespace (its own temporary one): "No Deployments in namespace
@@ -30,6 +31,7 @@ import { appSession, waitLive } from "../lib/qa.mjs";
 import { bannerText } from "../lib/table.mjs";
 import { pickNamespace } from "./area-2-helpers.mjs";
 import { setTheme } from "../lib/theme.mjs";
+import { resizeWindow } from "../lib/window.mjs";
 
 const T = { timeout: 180_000 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -46,6 +48,39 @@ async function bothThemes(app, label) {
 
 const textOf = (app, testid) =>
   app.js(`return document.querySelector('[data-testid="${testid}"]')?.innerText ?? ""`);
+
+/**
+ * Null when the page is no bigger than the window (the window itself never
+ * scrolls, #637); otherwise its size and what hangs past the window's edge
+ * outside every scroller (positioned elements whose containing block is
+ * above their scroller), to say where to look.
+ */
+const overflow = (app) =>
+  app.js(`const d = document.documentElement;
+    if (d.scrollHeight <= innerHeight && d.scrollWidth <= innerWidth) return null;
+    const past = [];
+    for (const el of document.querySelectorAll("*")) {
+      const cs = getComputedStyle(el);
+      if (cs.position !== "absolute") continue;
+      const r = el.getBoundingClientRect();
+      if (r.bottom <= innerHeight && r.right <= innerWidth) continue;
+      past.push(el.tagName + "." + (el.className?.baseVal ?? el.className) + " in " + el.parentElement?.tagName + "." + el.parentElement?.className + " bottom=" + Math.round(r.bottom));
+    }
+    return "page " + d.scrollWidth + "x" + d.scrollHeight + " in a " + innerWidth + "x" + innerHeight + " window; " + past.slice(0, 10).join(" | ");`);
+
+/** At 1280x800 and 1024x768 the page fits the window; back to 1280x800. */
+async function fitsWindow(app, label) {
+  for (const [w, h] of [
+    [1024, 768],
+    [1280, 800],
+  ]) {
+    await resizeWindow(app, w, h);
+    await sleep(500);
+    const over = await overflow(app);
+    if (w === 1024) await app.shot(`${label}-1024`);
+    assert.equal(over, null, `${label} at ${w}x${h}`);
+  }
+}
 
 async function waitText(app, testid, pattern, message, timeout = 30_000) {
   return app.waitFor(
@@ -118,6 +153,7 @@ describe("first run: with kind", { timeout: 10 * 60_000 }, () => {
     assert.doesNotMatch(text, /Pick a cluster/);
     assert.match(await textOf(app, "welcome-looked"), /1 context/);
     assert.equal((await app.driver.findElements(byTestId("tips-strip"))).length, 0, "no tips on the welcome");
+    await fitsWindow(app, "welcome");
     await bothThemes(app, "welcome");
   });
 
@@ -131,6 +167,9 @@ describe("first run: with kind", { timeout: 10 * 60_000 }, () => {
     const tips = await waitText(app, "tips-strip", /every kind/, "the tips strip");
     console.log(`tips: ${tips}`);
     assert.match(tips, /Ctrl\+K/);
+    // The Overview, its Share heading and the tips strip fit the window (#637).
+    await app.find(By.css(".namespaces th.share"));
+    await fitsWindow(app, "overview-tips");
     await bothThemes(app, "overview-tips");
   });
 

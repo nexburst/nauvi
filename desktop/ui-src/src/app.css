@@ -187,11 +187,6 @@ body {
   margin: 0;
   padding: 0;
   height: 100%;
-  /* The window never scrolls: every view scrolls inside itself. A page
-     taller than the window got a scrollbar in WebKitGTK whose overlay, along
-     the right edge, took the clicks meant for the buttons under it (the tips
-     strip's close). */
-  overflow: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
