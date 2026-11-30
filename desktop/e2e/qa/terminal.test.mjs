@@ -1,12 +1,13 @@
 // Helpers: typing into xterm and reading its screen (lib/terminal.mjs),
 // resizing the window (lib/window.mjs).
 // Checks (#19, #67): the pod terminal runs commands, the PTY follows a
-// window resize, and `exit` shows "[session closed]".
+// window resize, and `exit` closes its dock tab (#646).
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { By } from "selenium-webdriver";
 import { deleteNamespace, httpPodYaml, tempNamespace, waitPodReady } from "../lib/cluster.mjs";
+import { dockTabs } from "../lib/dock.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
 import { terminal } from "../lib/terminal.mjs";
 import { resizeWindow } from "../lib/window.mjs";
@@ -50,9 +51,10 @@ describe("pod terminal", { timeout: 10 * 60_000 }, () => {
     await resizeWindow(app, 1400, 900);
   });
 
-  it("shows [session closed] after exit", T, async () => {
-    const term = terminal(s.app);
+  it("closes its tab after exit", T, async () => {
+    const { app } = s;
+    const term = terminal(app);
     await term.type("exit");
-    await term.waitFor("[session closed]");
+    await app.waitFor(async () => (await dockTabs(app)).length === 0, { message: "the shell's tab closed after exit" });
   });
 });
