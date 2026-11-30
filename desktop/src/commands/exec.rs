@@ -7,7 +7,7 @@ use crate::state::{next_session, Cluster, ExecSession, SessionCleanup};
 use futures::SinkExt;
 use kube::api::{AttachedProcess, TerminalSize};
 use nauvi::attach::{attach_note, attach_pod, describe_attach_error};
-use nauvi::{exec_pod, exited_on_its_own};
+use nauvi::{exec_pod, exited_on_its_own, killed_by};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -190,7 +190,14 @@ pub(crate) async fn start_session(
         };
         if let Some(s) = status.as_ref() {
             if s.status.as_deref() == Some("Failure") {
-                if let Some(msg) = s.message.as_deref() {
+                if let Some(signal) = killed_by(s) {
+                    emit_note(
+                        &task_out,
+                        &format!(
+                            "\r\nThe shell was stopped ({signal}): the pod was deleted or its container stopped."
+                        ),
+                    );
+                } else if let Some(msg) = s.message.as_deref() {
                     send_data(&task_out, format!("\r\n{msg}\r\n").into_bytes());
                 }
             }

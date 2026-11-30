@@ -122,12 +122,25 @@ fn status_exit_code(status: &Status) -> Option<i32> {
 /// Whether the status a TTY session ended with says its process exited on
 /// its own (`exit`, Ctrl-D, any exit code), rather than not starting
 /// (no `/bin/sh` in the image) or the connection dropping (no status at
-/// all). A tab whose shell exited can close; the others keep their message.
+/// all), or being killed (SIGKILL or SIGTERM: the pod was deleted or its
+/// container stopped, see [`killed_by`]). A tab whose shell exited can
+/// close; the others keep their message.
 pub fn exited_on_its_own(status: Option<&Status>) -> bool {
     match status {
         Some(s) if s.status.as_deref() == Some("Success") => true,
-        Some(s) => status_exit_code(s).is_some(),
+        Some(s) => status_exit_code(s).is_some() && killed_by(s).is_none(),
         None => false,
+    }
+}
+
+/// The signal that killed a TTY session's process, from its exit code
+/// (128 + the signal): `SIGKILL` (137) or `SIGTERM` (143), what the runtime
+/// sends when the pod is deleted or the container stops.
+pub fn killed_by(status: &Status) -> Option<&'static str> {
+    match status_exit_code(status)? {
+        137 => Some("SIGKILL"),
+        143 => Some("SIGTERM"),
+        _ => None,
     }
 }
 
@@ -288,6 +301,16 @@ mod tests {
             "details": { "causes": [{ "reason": "ExitCode", "message": "130" }] }
         }));
         assert!(exited_on_its_own(Some(&code)));
+        for (killed, signal) in [("137", "SIGKILL"), ("143", "SIGTERM")] {
+            let s = status(serde_json::json!({
+                "status": "Failure",
+                "reason": "NonZeroExitCode",
+                "details": { "causes": [{ "reason": "ExitCode", "message": killed }] }
+            }));
+            assert!(!exited_on_its_own(Some(&s)), "{killed}");
+            assert_eq!(killed_by(&s), Some(signal));
+        }
+        assert_eq!(killed_by(&code), None);
         let no_sh = status(serde_json::json!({
             "status": "Failure",
             "reason": "InternalError",
