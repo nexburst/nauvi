@@ -51,6 +51,9 @@ pub(crate) struct ExecSession {
     /// Off for attach, where closing detaches and the main process keeps
     /// running (#88), and for node shells, whose pod is deleted anyway.
     pub(crate) end_on_close: bool,
+    /// Set when the app closes the session, so the shell's exit that
+    /// follows is not reported as its own (#646).
+    pub(crate) closing: Arc<AtomicBool>,
     /// The tab's channel, for notes (a context turned read-only).
     pub(crate) out: TermOut,
 }
@@ -65,6 +68,7 @@ impl ExecSession {
     /// Stop the session: end its shell (bounded, see
     /// [`nauvi::end_shell`]), stop its pumps and run its cleanup.
     pub(crate) async fn close(mut self) {
+        self.closing.store(true, Ordering::SeqCst);
         if self.end_on_close {
             nauvi::end_shell(&self.stdin_tx, &mut self.task).await;
         }
@@ -1489,6 +1493,7 @@ mod tests {
             task,
             cleanup: None,
             end_on_close,
+            closing: Arc::default(),
             out: crate::commands::term_out::TermOut::detached(),
         };
         (session, typed)

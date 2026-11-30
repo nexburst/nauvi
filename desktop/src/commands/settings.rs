@@ -79,7 +79,7 @@ fn close_terminals(state: &AppState, id: &str) {
                 // After the shell's last words, so it reads as the reason.
                 emit_note(&out, &note);
                 if !ends {
-                    send_closed(&out);
+                    send_closed(&out, false);
                 }
             }
         });

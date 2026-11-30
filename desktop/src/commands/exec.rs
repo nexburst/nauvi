@@ -7,12 +7,20 @@ use crate::state::{next_session, Cluster, ExecSession, SessionCleanup};
 use futures::SinkExt;
 use kube::api::{AttachedProcess, TerminalSize};
 use nauvi::attach::{attach_note, attach_pod, describe_attach_error};
-use nauvi::exec_pod;
+use nauvi::debug::debug_shell_stopped;
+use nauvi::{exec_pod, exited_on_its_own, stopped_note_of};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 
 /// The most one read of a session's output takes: under a flood the reads
 /// fill up, so the tab gets fewer, bigger messages (#115).
 const READ_BUF: usize = 64 * 1024;
+
+/// How long a session that ended waits for its status, which says whether
+/// the shell exited or the connection dropped.
+const STATUS_WAIT: Duration = Duration::from_secs(1);
 
 /// Open an interactive shell in a pod. Returns the session id; the output
 /// arrives on `on_output` (this session's own channel, #115), then `closed`
@@ -36,6 +44,7 @@ pub(crate) async fn cmd_exec_start(
     let close = SessionClose {
         end_shell: true,
         cleanup: None,
+        debug_check: None,
     };
     let out = SessionOut {
         cols,
@@ -77,6 +86,7 @@ pub(crate) async fn cmd_attach_start(
     let close = SessionClose {
         end_shell: false,
         cleanup: None,
+        debug_check: None,
     };
     let out = SessionOut {
         cols,
@@ -101,6 +111,17 @@ pub(crate) struct SessionClose {
     /// What to remove when the session ends or is closed (a node shell's
     /// pod).
     pub(crate) cleanup: Option<SessionCleanup>,
+    /// A debug shell: an attach, which ends with a bare `Success` even when
+    /// its pod is deleted, so the pod is asked how it ended (#646).
+    pub(crate) debug_check: Option<DebugCheck>,
+}
+
+/// The debug container a session is attached to.
+pub(crate) struct DebugCheck {
+    pub(crate) client: kube::Client,
+    pub(crate) namespace: String,
+    pub(crate) pod: String,
+    pub(crate) container: String,
 }
 
 /// Write a line of text into a terminal session (progress, notes).
@@ -131,7 +152,11 @@ pub(crate) async fn start_session(
     out: SessionOut,
     close: SessionClose,
 ) {
-    let SessionClose { end_shell, cleanup } = close;
+    let SessionClose {
+        end_shell,
+        cleanup,
+        debug_check,
+    } = close;
     let SessionOut {
         cols,
         rows,
@@ -150,20 +175,11 @@ pub(crate) async fn start_session(
             })
             .await;
     }
-    // Surface a failed exec (e.g. no kubelet) in the terminal: join() alone
-    // returns Ok even on failure; the Status channel carries the error.
-    if let Some(status_fut) = attached.take_status() {
-        let status_out = on_output.clone();
-        tauri::async_runtime::spawn(async move {
-            if let Some(status) = status_fut.await {
-                if status.status.as_deref() == Some("Failure") {
-                    if let Some(msg) = status.message {
-                        send_data(&status_out, format!("\r\n{msg}\r\n").into_bytes());
-                    }
-                }
-            }
-        });
-    }
+    // How the process ended: join() alone returns Ok even on failure; the
+    // Status channel carries the error (no kubelet, no /bin/sh) or the exit.
+    let status_fut = attached.take_status();
+    let closing = Arc::new(AtomicBool::new(false));
+    let task_closing = closing.clone();
     let task_cleanup = cleanup.clone();
     let task_out = on_output.clone();
     let task = tauri::async_runtime::spawn(async move {
@@ -185,10 +201,37 @@ pub(crate) async fn start_session(
             () = async { tokio::join!(stdin_pump, stdout_pump, stderr_pump); } => {},
             _ = attached.join() => {},
         }
+        // Sent before the connection closes; none at all when it dropped.
+        let status = match status_fut {
+            Some(f) => tokio::time::timeout(STATUS_WAIT, f).await.ok().flatten(),
+            None => None,
+        };
+        if let Some(s) = status.as_ref() {
+            if s.status.as_deref() == Some("Failure") {
+                if let Some(note) = stopped_note_of(s) {
+                    emit_note(&task_out, &format!("\r\n{note}"));
+                } else if let Some(msg) = s.message.as_deref() {
+                    send_data(&task_out, format!("\r\n{msg}\r\n").into_bytes());
+                }
+            }
+        }
+        // The app ending the shell (tab closed, context read-only) is not
+        // the shell exiting on its own.
+        let mut exited = !task_closing.load(Ordering::SeqCst) && exited_on_its_own(status.as_ref());
+        // An attach (a debug shell) ends with a bare Success however its
+        // process ended: ask the pod whether it was killed.
+        if let (true, Some(d)) = (exited, debug_check) {
+            if let Some(note) =
+                debug_shell_stopped(&d.client, &d.namespace, &d.pod, &d.container).await
+            {
+                emit_note(&task_out, &format!("\r\n{note}"));
+                exited = false;
+            }
+        }
         if let Some(c) = task_cleanup {
             c.run().await;
         }
-        send_closed(&task_out);
+        send_closed(&task_out, exited);
     });
     let stopped = cluster.add_exec(
         session,
@@ -198,6 +241,7 @@ pub(crate) async fn start_session(
             task,
             cleanup,
             end_on_close: end_shell,
+            closing,
             out: on_output,
         },
     );

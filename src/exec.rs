@@ -14,8 +14,25 @@ use tokio::sync::mpsc::Sender;
 // Pod exec.
 // ---------------------------------------------------------------------------
 
-/// Open an interactive TTY shell (`/bin/sh`) in a pod. The caller drives
-/// stdin/stdout/stderr and the terminal size on the returned process.
+/// The script [`exec_pod`] runs with `/bin/sh -c`: the best shell the
+/// container has, `bash`, then `ash` (busybox, Alpine), then `/bin/sh`
+/// itself. `dash`, Debian's `/bin/sh`, has no line editing, so without this
+/// Tab and the arrow keys did nothing in Debian images (#646). `exec`
+/// replaces the script's shell, so no extra process stays behind and
+/// [`end_shell`] reaches the interactive shell directly. A constant: no
+/// user or cluster input ever goes into it.
+pub const SHELL_SCRIPT: &str = "if command -v bash >/dev/null 2>&1; then exec bash; \
+     elif command -v ash >/dev/null 2>&1; then exec ash; \
+     else exec /bin/sh; fi";
+
+/// The command [`exec_pod`] runs: `/bin/sh -c` [`SHELL_SCRIPT`]. An image
+/// without `/bin/sh` fails as before, with the runtime's plain error.
+pub fn shell_command() -> [&'static str; 3] {
+    ["/bin/sh", "-c", SHELL_SCRIPT]
+}
+
+/// Open an interactive TTY shell ([`shell_command`]) in a pod. The caller
+/// drives stdin/stdout/stderr and the terminal size on the returned process.
 pub async fn exec_pod(
     client: &Client,
     namespace: &str,
@@ -25,7 +42,7 @@ pub async fn exec_pod(
     let pods: Api<Pod> = Api::namespaced(client.clone(), namespace);
     let mut params = AttachParams::interactive_tty();
     params.container = container.map(str::to_string);
-    Ok(pods.exec(name, ["/bin/sh"], &params).await?)
+    Ok(pods.exec(name, shell_command(), &params).await?)
 }
 
 /// What [`end_shell`] types into a shell: Ctrl-C (stops the foreground
@@ -100,6 +117,51 @@ fn status_exit_code(status: &Status) -> Option<i32> {
         .parse()
         .ok()
         .filter(|code| *code != 0)
+}
+
+/// Whether the status a TTY session ended with says its process exited on
+/// its own (`exit`, Ctrl-D, any exit code), rather than not starting
+/// (no `/bin/sh` in the image) or the connection dropping (no status at
+/// all), or being killed (SIGKILL or SIGTERM: the pod was deleted or its
+/// container stopped, see [`killed_by`]). A tab whose shell exited can
+/// close; the others keep their message.
+pub fn exited_on_its_own(status: Option<&Status>) -> bool {
+    match status {
+        Some(s) if s.status.as_deref() == Some("Success") => true,
+        Some(s) => status_exit_code(s).is_some() && killed_by(s).is_none(),
+        None => false,
+    }
+}
+
+/// The signal that killed a TTY session's process, from its exit code
+/// (128 + the signal): `SIGKILL` (137) or `SIGTERM` (143), what the runtime
+/// sends when the pod is deleted or the container stops.
+pub fn killed_by(status: &Status) -> Option<&'static str> {
+    kill_signal(status_exit_code(status)?)
+}
+
+/// `SIGKILL` for exit code 137, `SIGTERM` for 143 (128 + the signal).
+fn kill_signal(code: i32) -> Option<&'static str> {
+    match code {
+        137 => Some("SIGKILL"),
+        143 => Some("SIGTERM"),
+        _ => None,
+    }
+}
+
+/// The note for a shell that ended with `code`, when that code says it was
+/// killed (see [`killed_by`]). It names the code: a shell can also exit
+/// with 137 on its own (`exit 137`).
+pub fn stopped_note(code: i32) -> Option<String> {
+    let signal = kill_signal(code)?;
+    Some(format!(
+        "The shell ended with exit code {code} ({signal}): the pod may have been deleted or its container stopped."
+    ))
+}
+
+/// [`stopped_note`] for the status a TTY session ended with.
+pub fn stopped_note_of(status: &Status) -> Option<String> {
+    stopped_note(status_exit_code(status)?)
 }
 
 /// A failure status's message without the prefix the API server repeats
@@ -247,6 +309,73 @@ mod tests {
         }
         let s = status(serde_json::json!({ "status": "Failure" }));
         assert_eq!(failure_of(&s), (1, "the command could not be run".into()));
+    }
+
+    #[test]
+    fn a_shell_exits_on_its_own_with_any_code_but_not_when_it_cannot_start() {
+        let ok = status(serde_json::json!({ "status": "Success" }));
+        assert!(exited_on_its_own(Some(&ok)));
+        let code = status(serde_json::json!({
+            "status": "Failure",
+            "reason": "NonZeroExitCode",
+            "details": { "causes": [{ "reason": "ExitCode", "message": "130" }] }
+        }));
+        assert!(exited_on_its_own(Some(&code)));
+        for (killed, signal) in [("137", "SIGKILL"), ("143", "SIGTERM")] {
+            let s = status(serde_json::json!({
+                "status": "Failure",
+                "reason": "NonZeroExitCode",
+                "details": { "causes": [{ "reason": "ExitCode", "message": killed }] }
+            }));
+            assert!(!exited_on_its_own(Some(&s)), "{killed}");
+            assert_eq!(killed_by(&s), Some(signal));
+        }
+        assert_eq!(killed_by(&code), None);
+        assert_eq!(stopped_note_of(&code), None);
+        assert_eq!(
+            stopped_note(137).unwrap(),
+            "The shell ended with exit code 137 (SIGKILL): the pod may have been deleted or its container stopped."
+        );
+        assert!(stopped_note(143).unwrap().contains("143 (SIGTERM)"));
+        assert_eq!(stopped_note(0), None);
+        let no_sh = status(serde_json::json!({
+            "status": "Failure",
+            "reason": "InternalError",
+            "message": "exec: \"/bin/sh\": stat /bin/sh: no such file or directory",
+        }));
+        assert!(!exited_on_its_own(Some(&no_sh)));
+        // The connection dropped before any status came.
+        assert!(!exited_on_its_own(None));
+    }
+
+    #[test]
+    fn the_pod_shell_prefers_bash_then_ash_then_sh() {
+        let [sh, c, script] = shell_command();
+        assert_eq!((sh, c), ("/bin/sh", "-c"));
+        let bash = script.find("exec bash").unwrap();
+        let ash = script.find("exec ash").unwrap();
+        let sh = script.find("exec /bin/sh").unwrap();
+        assert!(bash < ash && ash < sh, "{script}");
+        // Every branch replaces the script's shell: nothing stays behind.
+        assert_eq!(script.matches("exec ").count(), 3, "{script}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_pod_shell_script_parses_in_a_posix_sh() {
+        // The same /bin/sh -c, with each `exec` turned into an echo.
+        let [sh, c, script] = shell_command();
+        let probe = script
+            .replace("exec bash", "echo bash")
+            .replace("exec ash", "echo ash")
+            .replace("exec /bin/sh", "echo sh");
+        let out = std::process::Command::new(sh)
+            .args([c, probe.as_str()])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        let got = String::from_utf8(out.stdout).unwrap();
+        assert!(["bash\n", "ash\n", "sh\n"].contains(&got.as_str()), "{got}");
     }
 
     #[tokio::test(start_paused = true)]

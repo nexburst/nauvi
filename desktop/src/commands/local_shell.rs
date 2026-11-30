@@ -67,8 +67,8 @@ pub(crate) async fn cmd_local_shell_start(
         move |data| {
             send_data(&out, data.into_bytes());
         },
-        move || {
-            send_closed(&exit_out);
+        move |exited| {
+            send_closed(&exit_out, exited);
         },
     )?;
     cluster.add_local_shell(

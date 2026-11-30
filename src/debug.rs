@@ -118,6 +118,41 @@ fn ephemeral_status<'a>(pod: &'a Pod, container: &str) -> Option<&'a ContainerSt
         .find(|s| s.name == container)
 }
 
+/// Why a debug shell's attach ended other than by its shell exiting on its
+/// own, from the pod read after it ended (`None`: the pod is gone): the pod
+/// was deleted (or is being deleted), or the container was killed (exit
+/// code 137 or 143). `None` when the shell exited. Pure.
+pub fn debug_stop_note(pod: Option<&Pod>, container: &str) -> Option<String> {
+    let Some(pod) = pod else {
+        return Some("The debug shell was stopped: the pod was deleted.".into());
+    };
+    if pod.metadata.deletion_timestamp.is_some() {
+        return Some("The debug shell was stopped: the pod is being deleted.".into());
+    }
+    let code = ephemeral_status(pod, container)?
+        .state
+        .as_ref()?
+        .terminated
+        .as_ref()?
+        .exit_code;
+    crate::exec::stopped_note(code)
+}
+
+/// [`debug_stop_note`] for `container` of `namespace/pod`, read once. A pod
+/// that cannot be read for another reason counts as an exit (`None`).
+pub async fn debug_shell_stopped(
+    client: &Client,
+    namespace: &str,
+    pod: &str,
+    container: &str,
+) -> Option<String> {
+    let pods: Api<Pod> = Api::namespaced(client.clone(), namespace);
+    match pods.get_opt(pod).await {
+        Ok(found) => debug_stop_note(found.as_ref(), container),
+        Err(_) => None,
+    }
+}
+
 /// Poll the pod until `status_of` says the container runs. Reports each new
 /// waiting reason through `progress`.
 pub(crate) async fn wait_container<F>(
@@ -279,6 +314,49 @@ pub async fn attach_container(
 mod tests {
     use super::*;
     use k8s_openapi::api::core::v1::{ContainerStateTerminated, ContainerStateWaiting};
+
+    fn with_debugger(state: serde_json::Value, deleting: bool) -> Pod {
+        let mut meta = serde_json::json!({ "name": "web" });
+        if deleting {
+            meta["deletionTimestamp"] = serde_json::json!("2026-11-30T00:00:00Z");
+        }
+        serde_json::from_value(serde_json::json!({
+            "metadata": meta,
+            "status": { "ephemeralContainerStatuses": [{
+                "name": "debugger-x", "image": "busybox", "imageID": "", "ready": false,
+                "restartCount": 0, "state": state
+            }]}
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_debug_shell_stopped_with_its_pod_is_not_an_exit() {
+        let exited = serde_json::json!({ "terminated": { "exitCode": 0 } });
+        let killed = serde_json::json!({ "terminated": { "exitCode": 137 } });
+        let running = serde_json::json!({ "running": {} });
+        assert_eq!(
+            debug_stop_note(Some(&with_debugger(exited.clone(), false)), "debugger-x"),
+            None
+        );
+        assert_eq!(
+            debug_stop_note(Some(&with_debugger(running.clone(), false)), "debugger-x"),
+            None
+        );
+        assert!(debug_stop_note(None, "debugger-x")
+            .unwrap()
+            .contains("pod was deleted"));
+        assert!(
+            debug_stop_note(Some(&with_debugger(running, true)), "debugger-x")
+                .unwrap()
+                .contains("being deleted")
+        );
+        assert!(
+            debug_stop_note(Some(&with_debugger(killed, false)), "debugger-x")
+                .unwrap()
+                .contains("exit code 137 (SIGKILL)")
+        );
+    }
 
     #[test]
     fn debug_container_targets_the_chosen_container() {

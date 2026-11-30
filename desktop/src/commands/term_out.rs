@@ -85,9 +85,12 @@ pub(crate) fn send_data(out: &TermOut, bytes: Vec<u8>) {
     }
 }
 
-/// Tell the tab its session ended (after the output sent before).
-pub(crate) fn send_closed(out: &TermOut) {
-    let _ = out.0.send(Msg::Frame(TermFrame::Event(TermEvent::Closed)));
+/// Tell the tab its session ended (after the output sent before);
+/// `exited`: its shell exited on its own (see [`TermEvent::Closed`]).
+pub(crate) fn send_closed(out: &TermOut, exited: bool) {
+    let _ = out
+        .0
+        .send(Msg::Frame(TermFrame::Event(TermEvent::Closed { exited })));
 }
 
 /// "[… 12.3 MB of output skipped]" (`at_interrupt`: "… skipped at Ctrl-C") as
@@ -318,7 +321,7 @@ mod tests {
         let task = tokio::spawn(run(rx, move |f| {
             sink_got.lock().unwrap().push(match f {
                 TermFrame::Data(b) => String::from_utf8_lossy(&b).into_owned(),
-                TermFrame::Event(TermEvent::Closed) => "<closed>".into(),
+                TermFrame::Event(TermEvent::Closed { .. }) => "<closed>".into(),
                 TermFrame::Event(TermEvent::Cleared) => "<cleared>".into(),
             });
         }));
@@ -361,7 +364,7 @@ mod tests {
         for p in ["a", "b", "c"] {
             send_data(&h.out, p.into());
         }
-        send_closed(&h.out);
+        send_closed(&h.out, true);
         h.settle().await;
         assert_eq!(h.sent(), ["abc", "<closed>"]);
     }
@@ -424,7 +427,7 @@ mod tests {
             send_data(&h.out, piece.clone().into_bytes());
         }
         send_data(&h.out, b"LAST".to_vec());
-        send_closed(&h.out);
+        send_closed(&h.out, true);
         h.settle().await;
         h.out.ack(WINDOW);
         let got = h.finish().await;
@@ -449,7 +452,7 @@ mod tests {
         h.settle().await;
         h.out.clear();
         send_data(&h.out, b"^C\r\n$ ".to_vec());
-        send_closed(&h.out);
+        send_closed(&h.out, true);
         h.settle().await;
         h.out.ack(WINDOW);
         let all = h.finish().await.concat();

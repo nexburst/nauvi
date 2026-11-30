@@ -10,8 +10,9 @@ use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, Pt
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// What to run in the PTY.
@@ -89,20 +90,24 @@ pub(crate) struct LocalShell {
     input: mpsc::Sender<Vec<u8>>,
     master: Mutex<Box<dyn MasterPty + Send>>,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
+    /// Set when the app kills the shell (the session is dropped), so its
+    /// exit is not reported as the shell's own.
+    killed: Arc<AtomicBool>,
     _files: Vec<TempKubeconfig>,
 }
 
 impl LocalShell {
     /// Start `spec` in a new PTY of `cols` x `rows`. `on_output` gets the
     /// output as text (UTF-8 split across reads is kept whole); `on_exit`
-    /// runs once when the shell has exited and its output was delivered.
+    /// runs once when the shell has exited and its output was delivered,
+    /// with true when it exited on its own (not killed by dropping this).
     pub(crate) fn spawn(
         spec: &ShellSpec,
         cols: u16,
         rows: u16,
         files: Vec<TempKubeconfig>,
         mut on_output: impl FnMut(String) + Send + 'static,
-        on_exit: impl FnOnce() + Send + 'static,
+        on_exit: impl FnOnce(bool) + Send + 'static,
     ) -> Result<Self, String> {
         let pair = native_pty_system()
             .openpty(size(cols, rows))
@@ -172,19 +177,22 @@ impl LocalShell {
             let _ = read_done.send(());
         });
 
+        let killed = Arc::new(AtomicBool::new(false));
+        let exit_killed = killed.clone();
         std::thread::spawn(move || {
             let _ = child.wait();
             // Let the last output arrive first. A background job that keeps
             // the terminal open (or ConPTY, which only ends reads when the
             // console is closed) must not hold up the close.
             let _ = read_done_rx.recv_timeout(Duration::from_millis(500));
-            on_exit();
+            on_exit(!exit_killed.load(Ordering::SeqCst));
         });
 
         Ok(LocalShell {
             input,
             master: Mutex::new(pair.master),
             killer: Mutex::new(killer),
+            killed,
             _files: files,
         })
     }
@@ -206,6 +214,7 @@ impl LocalShell {
 
 impl Drop for LocalShell {
     fn drop(&mut self) {
+        self.killed.store(true, Ordering::SeqCst);
         let _ = self.killer.lock().unwrap().kill();
     }
 }
@@ -278,7 +287,7 @@ mod tests {
             env,
         };
         let (out_tx, out_rx) = mpsc::channel::<String>();
-        let (exit_tx, exit_rx) = mpsc::channel::<()>();
+        let (exit_tx, exit_rx) = mpsc::channel::<bool>();
         let shell = LocalShell::spawn(
             &spec,
             80,
@@ -287,8 +296,8 @@ mod tests {
             move |text| {
                 let _ = out_tx.send(text);
             },
-            move || {
-                let _ = exit_tx.send(());
+            move |exited| {
+                let _ = exit_tx.send(exited);
             },
         )
         .unwrap();
@@ -312,7 +321,7 @@ mod tests {
             env: vec![],
         };
         let (out_tx, out_rx) = mpsc::channel::<String>();
-        let (exit_tx, exit_rx) = mpsc::channel::<()>();
+        let (exit_tx, exit_rx) = mpsc::channel::<bool>();
         let shell = LocalShell::spawn(
             &spec,
             100,
@@ -321,16 +330,45 @@ mod tests {
             move |t| {
                 let _ = out_tx.send(t);
             },
-            move || {
-                let _ = exit_tx.send(());
+            move |exited| {
+                let _ = exit_tx.send(exited);
             },
         )
         .unwrap();
         shell.write(b"hello\n".to_vec()).unwrap();
-        exit_rx.recv_timeout(Duration::from_secs(20)).unwrap();
+        let exited = exit_rx.recv_timeout(Duration::from_secs(20)).unwrap();
+        assert!(exited, "the shell exited on its own");
         let out: String = out_rx.try_iter().collect();
         assert!(out.contains("30 100"), "{out:?}");
         assert!(out.contains("got hello"), "{out:?}");
+    }
+
+    /// Closing the tab (dropping the shell) is not the shell exiting on its
+    /// own: the tab must not read it as `exit` (#646).
+    #[cfg(unix)]
+    #[test]
+    fn a_killed_shell_did_not_exit_on_its_own() {
+        let spec = ShellSpec {
+            program: "/bin/sh".into(),
+            args: vec!["-c".into(), "sleep 30".into()],
+            cwd: None,
+            env: vec![],
+        };
+        let (exit_tx, exit_rx) = mpsc::channel::<bool>();
+        let shell = LocalShell::spawn(
+            &spec,
+            80,
+            24,
+            vec![],
+            |_| {},
+            move |exited| {
+                let _ = exit_tx.send(exited);
+            },
+        )
+        .unwrap();
+        drop(shell);
+        let exited = exit_rx.recv_timeout(Duration::from_secs(20)).unwrap();
+        assert!(!exited);
     }
 
     /// The test the issue asks for: kubectl in the PTY sees the app's

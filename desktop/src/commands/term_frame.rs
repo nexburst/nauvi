@@ -13,8 +13,14 @@ use tauri::ipc::{Channel, InvokeResponseBody, IpcResponse};
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub(crate) enum TermEvent {
-    /// The shell exited, or the session was closed or detached.
-    Closed,
+    /// The session ended: its shell exited, or it was closed, detached or
+    /// dropped.
+    Closed {
+        /// The shell (or program) exited on its own: `exit`, Ctrl-D, any
+        /// exit code. False when the app closed it, or the connection
+        /// dropped or never started: then the tab keeps its message (#646).
+        exited: bool,
+    },
     /// After Ctrl-C: the output still waiting was dropped; output sent
     /// before this message is stale and the tab drops it too.
     Cleared,
@@ -231,10 +237,12 @@ mod tests {
             panic!("not raw");
         };
         assert_eq!(b, b"x\r\n");
-        let InvokeResponseBody::Json(json) = TermFrame::Event(TermEvent::Closed).body().unwrap()
+        let InvokeResponseBody::Json(json) = TermFrame::Event(TermEvent::Closed { exited: true })
+            .body()
+            .unwrap()
         else {
             panic!("not json");
         };
-        assert_eq!(json, r#"{"type":"closed"}"#);
+        assert_eq!(json, r#"{"type":"closed","exited":true}"#);
     }
 }

@@ -260,6 +260,6 @@ describe("isOutput", () => {
   it("tells raw output from events", () => {
     expect(isOutput(new ArrayBuffer(1))).toBe(true);
     expect(isOutput(new Uint8Array(1))).toBe(true);
-    expect(isOutput({ type: "closed" })).toBe(false);
+    expect(isOutput({ type: "closed", exited: true })).toBe(false);
   });
 });

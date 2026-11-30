@@ -27,7 +27,8 @@ const START_TIMEOUT: Duration = Duration::from_secs(120);
 const MAX_NAME: usize = 63;
 
 /// Run in the pod: enter every namespace of the host's init process, then
-/// start bash if the host has it, else sh.
+/// start bash if the host has it, else ash (busybox hosts), else sh: the
+/// same order as a pod shell (`crate::exec::SHELL_SCRIPT`, #646).
 pub fn node_shell_command() -> Vec<String> {
     [
         "nsenter",
@@ -41,7 +42,9 @@ pub fn node_shell_command() -> Vec<String> {
         "--",
         "sh",
         "-c",
-        "if command -v bash >/dev/null 2>&1; then exec bash -l; else exec sh -l; fi",
+        "if command -v bash >/dev/null 2>&1; then exec bash -l; \
+         elif command -v ash >/dev/null 2>&1; then exec ash -l; \
+         else exec sh -l; fi",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -281,7 +284,12 @@ mod tests {
             &cmd[..9],
             ["nsenter", "-t", "1", "-m", "-u", "-i", "-n", "-p", "--"]
         );
-        assert!(cmd.last().unwrap().contains("exec bash"));
+        let script = cmd.last().unwrap();
+        let order: Vec<_> = ["exec bash", "exec ash", "exec sh"]
+            .iter()
+            .map(|s| script.find(s).unwrap())
+            .collect();
+        assert!(order.windows(2).all(|w| w[0] < w[1]), "{script}");
     }
 
     #[test]

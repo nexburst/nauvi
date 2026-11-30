@@ -7,7 +7,7 @@
   import type { DockTab } from "../dock";
   import { dockContext } from "../dockContext";
   import type { LogOptions } from "../dockContext";
-  import { dockTabContext } from "../stores/dock.svelte";
+  import { closeDockTab, dockTabContext } from "../stores/dock.svelte";
 
   /** One dock tab. It stays mounted while other tabs are shown, so the log
    *  buffer and the terminal scrollback survive switching tabs. */
@@ -88,7 +88,7 @@
     <LogViewer workload={tab.workload} hidden={!active} cluster={tab.cluster} onoptions={(o) => (logOpts = o)} />
   {:else if terminalTarget}
     {#await import("./Terminal.svelte") then { default: Terminal }}
-      <Terminal target={terminalTarget} {active} cluster={tab.cluster} />
+      <Terminal target={terminalTarget} {active} cluster={tab.cluster} onexited={() => closeDockTab(tab.id)} />
     {/await}
   {/if}
 </div>

@@ -434,8 +434,8 @@ pub(crate) async fn cmd_ask_ai_start(
         move |data| {
             send_data(&out, data.into_bytes());
         },
-        move || {
-            send_closed(&exit_out);
+        move |exited| {
+            send_closed(&exit_out, exited);
             drop(grant);
         },
     )

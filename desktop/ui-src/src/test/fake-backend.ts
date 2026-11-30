@@ -43,7 +43,7 @@
  * and `sendLog` calls its `onmessage` directly, the way the real one is
  * called for each message (lines as a raw `ArrayBuffer`, the rest as JSON).
  * Terminal sessions do the same (`termChannels`, `sendTerm`): output as a
- * raw `ArrayBuffer`, `{ type: "closed" }` at the end. So do table watches,
+ * raw `ArrayBuffer`, `{ type: "closed", exited }` at the end. So do table watches,
  * detail watches, overview, Workloads and Applications feeds (`sendWatch`,
  * `sendDetail`, `sendOverview`, `sendWorkloads`, `sendApplications` in
  * `fake/state.ts`), with JSON messages.
@@ -167,8 +167,8 @@ export interface FakeApi {
   /** `data` printed by the shell of `session` (`exec-1` is the first), on its
    *  channel; bytes may end inside a character, like a real read. */
   emitExecOutput(session: string, data: string | number[]): Promise<void>;
-  /** The shell of `session` exited. */
-  emitExecClosed(session: string): Promise<void>;
+  /** The session `session` ended: `exited`, its shell exited on its own (`exit`), else it dropped. */
+  emitExecClosed(session: string, exited?: boolean): Promise<void>;
   /** Queue a nauvi:// link request for the window (#299), as a launch with a link does. */
   queueLink(request: LinkRequest): void;
   /** Queue it and send `link-pending`, as a second launch with a link does. */
@@ -320,7 +320,8 @@ export function installFakeBackend(cluster: FakeCluster = defaultCluster()): Fak
     },
     emitUnsavedCloseRequested: (quit = false) => events.unsavedCloseRequested.emit({ quit }),
     emitExecOutput: async (session, data) => sendTerm(st, session, typeof data === "string" ? data : new Uint8Array(data)),
-    emitExecClosed: async (session) => st.termChannels.get(session)?.onmessage({ type: "closed" }),
+    emitExecClosed: async (session, exited = false) =>
+      st.termChannels.get(session)?.onmessage({ type: "closed", exited }),
     queueLink: (request) => {
       st.link = request;
     },

@@ -506,15 +506,15 @@ async fn exec_reports_the_remote_exit_code() -> Result<()> {
     .await
 }
 
-/// Shells running in `ns/name`: `ps` lines whose command is `/bin/sh` or
-/// `sh` (the pod's own process is `httpd -f`).
+/// Shells running in `ns/name`: `ps` lines whose command is `/bin/sh`,
+/// `sh` or `ash` (the pod's own process is `httpd -f`).
 async fn shells_in(client: &Client, ns: &str, name: &str) -> Result<usize> {
     let ps = strings(&["ps", "-o", "pid,args"]);
     let r = exec_command(client, ns, name, None, &ps).await?;
     ensure!(r.success, "ps failed: {}{}", r.stderr, r.error);
     Ok(r.stdout
         .lines()
-        .filter(|l| matches!(l.split_whitespace().nth(1), Some("/bin/sh" | "sh")))
+        .filter(|l| matches!(l.split_whitespace().nth(1), Some("/bin/sh" | "sh" | "ash")))
         .count())
 }
 
