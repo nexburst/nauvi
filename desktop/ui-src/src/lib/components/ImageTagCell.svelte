@@ -27,17 +27,17 @@
     min-width: 0;
   }
   .name {
-    /* A few letters of the image stay when the cell is narrow. */
-    /* It gives way well before the badge does. */
-    flex: 0 10 auto;
+    /* It gives way before the badge does, down to a few letters. */
+    flex: 0 1 auto;
     min-width: 3em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .badge {
-    flex: 0 1 auto;
-    min-width: 0;
+    /* Whole, unless even that leaves the image under 3em. */
+    flex: 0 0 auto;
+    max-width: calc(100% - 3em - 6px);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
