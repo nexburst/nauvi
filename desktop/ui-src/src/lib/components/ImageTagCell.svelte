@@ -28,7 +28,8 @@
   }
   .name {
     /* A few letters of the image stay when the cell is narrow. */
-    flex: 0 1 auto;
+    /* It gives way well before the badge does. */
+    flex: 0 10 auto;
     min-width: 3em;
     overflow: hidden;
     text-overflow: ellipsis;

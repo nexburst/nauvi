@@ -101,7 +101,7 @@ test("Cancel asks nothing; with the setting on there is no prompt", async ({ pag
   await expect(badge(page, "web-1")).toBeVisible();
   const saved = await fake.calls("cmdUpdateSettings");
   expect(saved.some((c) => (c.patch as { registry_tags?: boolean }).registry_tags === true)).toBe(true);
-  await page.getByTestId("check-updates").getByRole("button", { name: "Refresh" }).click();
+  await page.getByTestId("check-updates").getByRole("button", { name: "Check again" }).click();
   await expect.poll(async () => (await fake.calls("cmdRegistryTagsCheck")).length).toBe(2);
   expect((await fake.lastCall("cmdRegistryTagsCheck")).refresh).toBe(true);
   await expect(consent(page)).toHaveCount(0);
