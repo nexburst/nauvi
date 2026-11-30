@@ -119,6 +119,18 @@ fn status_exit_code(status: &Status) -> Option<i32> {
         .filter(|code| *code != 0)
 }
 
+/// Whether the status a TTY session ended with says its process exited on
+/// its own (`exit`, Ctrl-D, any exit code), rather than not starting
+/// (no `/bin/sh` in the image) or the connection dropping (no status at
+/// all). A tab whose shell exited can close; the others keep their message.
+pub fn exited_on_its_own(status: Option<&Status>) -> bool {
+    match status {
+        Some(s) if s.status.as_deref() == Some("Success") => true,
+        Some(s) => status_exit_code(s).is_some(),
+        None => false,
+    }
+}
+
 /// A failure status's message without the prefix the API server repeats
 /// ("Internal error occurred: Internal error occurred: ...").
 fn status_message(msg: &str) -> &str {
@@ -264,6 +276,26 @@ mod tests {
         }
         let s = status(serde_json::json!({ "status": "Failure" }));
         assert_eq!(failure_of(&s), (1, "the command could not be run".into()));
+    }
+
+    #[test]
+    fn a_shell_exits_on_its_own_with_any_code_but_not_when_it_cannot_start() {
+        let ok = status(serde_json::json!({ "status": "Success" }));
+        assert!(exited_on_its_own(Some(&ok)));
+        let code = status(serde_json::json!({
+            "status": "Failure",
+            "reason": "NonZeroExitCode",
+            "details": { "causes": [{ "reason": "ExitCode", "message": "130" }] }
+        }));
+        assert!(exited_on_its_own(Some(&code)));
+        let no_sh = status(serde_json::json!({
+            "status": "Failure",
+            "reason": "InternalError",
+            "message": "exec: \"/bin/sh\": stat /bin/sh: no such file or directory",
+        }));
+        assert!(!exited_on_its_own(Some(&no_sh)));
+        // The connection dropped before any status came.
+        assert!(!exited_on_its_own(None));
     }
 
     #[test]

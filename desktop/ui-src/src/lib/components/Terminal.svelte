@@ -123,6 +123,7 @@
   import { appLinkProvider } from "../terminalAppLinks";
   import { openAppLink } from "../stores/links.svelte";
   import { INTERRUPT, TermWriter, termChannel } from "../termOutput";
+  import { closesTab } from "../terminalExit";
 
   /** Bytes written before they are acknowledged in one call (#115). */
   const ACK_EVERY = 256 * 1024;
@@ -135,9 +136,11 @@
     active?: boolean;
     /** The cluster it runs on (ADR 0007): by default the one shown. */
     cluster?: string;
+    /** Its shell exited on its own (`exit`, Ctrl-D): the tab closes (#646). */
+    onexited?: () => void;
   }
 
-  let { target, active = true, cluster = visibleCluster() }: Props = $props();
+  let { target, active = true, cluster = visibleCluster(), onexited }: Props = $props();
 
   // Picked once: a tab's target never changes.
   let backend: Backend | null = null;
@@ -273,7 +276,8 @@
     const out = termChannel({
       output: (bytes) => (stale ? w.discard(bytes) : w.push(bytes, true)),
       event: (e) => {
-        if (e.type === "closed") w.push(closedNote);
+        if (closesTab(target.kind, e)) onexited?.();
+        else if (e.type === "closed") w.push(closedNote);
         else if (e.type === "cleared") {
           stale = false;
           clearTimeout(staleTimer);

@@ -3825,8 +3825,17 @@ export type TaggedLine = {
 
 /**  A message about a terminal session, other than its output. */
 export type TermEvent = 
-/**  The shell exited, or the session was closed or detached. */
-{ type: "closed" } | 
+/**
+ *  The session ended: its shell exited, or it was closed, detached or
+ *  dropped.
+ */
+{ type: "closed"; 
+/**
+ *  The shell (or program) exited on its own: `exit`, Ctrl-D, any
+ *  exit code. False when the app closed it, or the connection
+ *  dropped or never started: then the tab keeps its message (#646).
+ */
+exited: boolean } | 
 /**
  *  After Ctrl-C: the output still waiting was dropped; output sent
  *  before this message is stale and the tab drops it too.
