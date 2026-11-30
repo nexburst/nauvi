@@ -163,6 +163,9 @@ export interface FakeCluster {
   /** A workload's template images (#539) by its name; by default one
    *  container named after it, running `nginx:1.27`. */
   workloadImages?: Record<string, ContainerImage[]>;
+  /** What sets a pod's images (`cmd_pod_template_owner`, #648) by pod
+   *  name; Deployment `web` by default. */
+  podTemplateOwners?: Record<string, import("../../lib/bindings").WorkloadName>;
   /** Ask AI (#376): the CLIs on PATH (by id), whether the nauvi CLI is
    *  there too, and why the custom command cannot run. By default no CLI
    *  (so no Ask AI anywhere), and nauvi. */

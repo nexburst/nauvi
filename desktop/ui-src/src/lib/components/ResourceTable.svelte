@@ -58,6 +58,8 @@
   import { registerTableExport } from "../stores/tableExport.svelte";
   import { tableCsv } from "../csv";
   import { ensureFindings, findings, findingsIndex, findingsOn } from "../stores/imageFindings.svelte";
+  import { tagChecks } from "../stores/tagCheck.svelte";
+  import ImageTagCell from "./ImageTagCell.svelte";
   import { imageSecuritySettings } from "../stores/imageSecurity.svelte";
   import { FINDING_KINDS, promptLines, rowImages } from "../imageFindings";
 
@@ -167,6 +169,7 @@
     void visible;
     void metrics;
     void findings.list;
+    void tagChecks.results;
     untrack(() => fit.changed());
   });
   // The Vulns column (#535) is filled from the image security listing:
@@ -885,6 +888,7 @@
         return kind;
       },
       rows: () => visible.length,
+      visibleRows: () => visible.map((e) => e.row),
       csv: () =>
         tableCsv(
           allColumns,
@@ -1091,7 +1095,8 @@
               {@const spark = col.spark?.(entry.row, { metrics, now })}
               {@const link = cellLink(kinds.all, kind, col, text, entry.row.namespace)}
               {@const cls = col.cls?.(entry.row) ?? ""}
-              {@const shown = col.draw ? { text, cut: false } : fit.shown(c, text)}
+              {@const shown = col.draw && col.draw !== "image" ? { text, cut: false } : fit.shown(c, text)}
+              {@const badge = col.badge?.(entry.row)}
               {@const own = col.title?.(entry.row, settings.current.time_zone, { metrics, now })}
               {@const hit = shown.cut && cutHit(activeFilter(), text, shown.text)}
               <!-- The whole value in the tooltip when the cell cuts it (#482). -->
@@ -1177,6 +1182,8 @@
                   <ContainerSquares cell={text} />
                 {:else if col.draw === "rollout"}
                   <RolloutStatus word={text} />
+                {:else if badge}
+                  <ImageTagCell {text} {badge} />
                 {:else}
                   {shown.text}{#if spark}<Sparkline values={spark} />{/if}
                 {/if}

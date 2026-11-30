@@ -4,9 +4,12 @@
   import { api, visibleCluster } from "../cluster";
   import type { Target } from "../stores/detail.svelte";
   import AvailableTags from "./AvailableTags.svelte";
+  import { kinds } from "../stores/app.svelte";
+  import { requestImageEdit } from "../stores/imageEdit.svelte";
+  import { withTag } from "../imageEdit";
 
   /** The images of a workload's pod template, each with Available tags
-   *  (#539). Shown only with the setting on (the parent checks). There is no
+   *  (#539) and "Use <tag>" (#648). There is no
    *  running `imageID` here, so whether a tag was pushed again is only said
    *  in the pod panel. `info` is the panel's live detail: when it changes
    *  (a rollout to a new image, say), the images are read again. */
@@ -32,6 +35,16 @@
     } catch (e) {
       if (!stopped) error = String(e);
     }
+  }
+
+  /** "Use <tag>" (#648): this workload's YAML with the image changed. */
+  async function useTag(img: ContainerImage, tag: string): Promise<string> {
+    const r = target.resource;
+    if (r.kind === "Job") return "A Job's pod template cannot be changed.";
+    const kind = kinds.all.find((k) => k.resource.group === r.group && k.resource.kind === r.kind);
+    if (!kind) return "";
+    requestImageEdit(kind, target.namespace, target.name, img.container, img.kind === "init", withTag(img.image, tag));
+    return "";
   }
 
   onMount(load);
@@ -72,7 +85,7 @@
         </dt>
         <dd>
           <div class="mono image" title={img.image}>{img.image}</div>
-          <AvailableTags image={img.image} label={img.container} />
+          <AvailableTags image={img.image} label={img.container} onUse={(tag) => useTag(img, tag)} />
         </dd>
       {/each}
     </dl>

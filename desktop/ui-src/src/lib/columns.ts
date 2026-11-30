@@ -7,6 +7,8 @@ import { rolloutRank, rolloutTitle } from "./rolloutStatus";
 import { CELL_PAD, type Fit, type Measure } from "./columnFit";
 import { isCustomKey } from "./customColumns";
 import { vulnsColumn } from "./vulnsColumn";
+import { rowBadge, type TagBadge } from "./tagBadges";
+import { tagChecks } from "./stores/tagCheck.svelte";
 
 export type Row = ResourceRow;
 
@@ -57,7 +59,9 @@ export interface Column {
   /** The cell links to the object it names (Controlled By, #378). */
   link?: "owner";
   /** The cell is drawn as one state square per container (#379). */
-  draw?: "containers" | "rollout";
+  draw?: "containers" | "rollout" | "image";
+  /** The Image cell's newer-tag badge after a check (#648). */
+  badge?(row: Row): TagBadge | null;
   /** "end": a number, right-aligned with its header (#614). */
   align?: "end";
 }
@@ -348,9 +352,28 @@ function column(def: ColumnDef, index: number, kind: ResourceKind): Column {
       return vulnsColumn(base, kind);
     case "image": {
       // The tooltip: what the cell shows, then each full reference (whole
-      // even when the cell is cut).
+      // even when the cell is cut), then what a check found (#648). The
+      // text has the badge too, so the column is fitted to it and the CSV
+      // has it.
       const shown = (r: Row) => imageCell(cell(r)).shown;
-      return { ...base, text: shown, sort: shown, title: (r) => cell(r) };
+      const badge = (r: Row) => rowBadge(imageCell(cell(r)).refs, tagChecks.results);
+      return {
+        ...base,
+        text: (r) => {
+          const b = badge(r);
+          return b ? `${shown(r)} ${b.text}` : shown(r);
+        },
+        sort: shown,
+        title: (r) => {
+          const b = badge(r);
+          if (!b) return cell(r);
+          // Its first line is the cell's text, so a cut cell keeps it whole.
+          const { refs } = imageCell(cell(r));
+          return [`${shown(r)} ${b.text}`, ...refs, "", b.title].join("\n");
+        },
+        badge,
+        draw: "image",
+      };
     }
     default:
       return { ...base, text: cell, sort: cell };

@@ -24,6 +24,7 @@
   import type { Target } from "../stores/detail.svelte";
   import { confirmDiscard, markSaved, markUnsaved } from "../stores/unsaved.svelte";
   import { errorLine, resourceVersionOf } from "../yamlEdit";
+  import { takeImageEdit } from "../stores/imageEdit.svelte";
   import type { DiffLayout } from "../editor/setup";
 
   let { target }: { target: Target } = $props();
@@ -115,6 +116,7 @@
       resourceVersion = resourceVersionOf(yaml);
       loaded = true;
       status = "";
+      useImageEdit();
     } catch (e) {
       base = text = "";
       status = "Could not load YAML: " + e;
@@ -262,12 +264,22 @@
     await review(true);
   }
 
+  /** "Use <tag>" (#648) opened this editor: the image changed in the
+   *  text, nothing applied until the user reviews and saves. */
+  function useImageEdit() {
+    const edit = takeImageEdit(target, text);
+    if (!edit) return;
+    text = edit.text;
+    status = edit.note;
+  }
+
   onMount(() => {
     const d = drafts.get(id);
     if (!d) return void load();
     drafts.delete(id);
     ({ base, text, resourceVersion, revealed } = d);
     loaded = true;
+    useImageEdit();
   });
 
   onDestroy(() => {

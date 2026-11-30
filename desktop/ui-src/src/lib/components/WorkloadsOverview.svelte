@@ -26,6 +26,7 @@
   import ProblemWorkloads from "./ProblemWorkloads.svelte";
   import WarningGroups from "./WarningGroups.svelte";
   import AskAiRowButton from "./AskAiRowButton.svelte";
+  import TagUpdatesLine from "./TagUpdatesLine.svelte";
   import { warningScope, workloadScope } from "../askAi";
   import { warningReason, warningSubject } from "../warningGroups";
 
@@ -170,6 +171,7 @@
         {/each}
       </ul>
     {/if}
+    <TagUpdatesLine />
     <div class="cards">
       {#each overview.kinds as k (k.group + "/" + k.kind)}
         {@const kind = kindOf(k)}

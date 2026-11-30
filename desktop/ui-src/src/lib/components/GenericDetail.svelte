@@ -18,7 +18,6 @@
   import { findingsIndex, useFindings } from "../stores/imageFindings.svelte";
   import { imageSecuritySettings } from "../stores/imageSecurity.svelte";
   import { FINDING_KINDS, workloadImages } from "../imageFindings";
-  import { settings } from "../stores/settings.svelte";
   import { isCronJob, isWorkloadResource } from "../dock";
   import { crdInstancesKind, isCrdDefinitions } from "../crd";
   import { kinds, setView } from "../stores/app.svelte";
@@ -129,7 +128,7 @@
           <!-- All its pods, summed (#79). -->
           <UsageCharts workload={target.resource.kind} namespace={target.namespace} name={target.name} />
         {/if}
-        {#if hasTemplate && settings.current.registry_tags}
+        {#if hasTemplate}
           <!-- Available tags of the template's images (#539). -->
           <WorkloadImages {target} {info} />
         {/if}
