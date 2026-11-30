@@ -13,12 +13,13 @@ pub fn single_line(s: &str) -> String {
 }
 
 /// `s` with its lines kept: every line break (`\r\n`, `\r`, U+0085,
-/// U+2028, U+2029) becomes `\n`, tabs become a space, and the other
-/// control, bidi and zero-width characters are dropped.
+/// U+2028, U+2029) becomes `\n`, tabs, vertical tabs and form feeds
+/// become a space, and the other control, bidi and zero-width characters
+/// are dropped.
 pub fn multi_line(s: &str) -> String {
     s.replace("\r\n", "\n")
         .split(['\n', '\r', '\u{85}', '\u{2028}', '\u{2029}'])
-        .map(|line| visible(&line.replace('\t', " ")))
+        .map(|line| visible(&line.replace(['\t', '\u{0B}', '\u{0C}'], " ")))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -46,17 +47,26 @@ fn visible(s: &str) -> String {
         .collect()
 }
 
-/// Unicode bidi marks, embeddings, overrides and isolates, and the
-/// zero-width space, joiners, word joiner and byte order mark.
+/// Unicode bidi marks, embeddings, overrides and isolates; the
+/// zero-width space, joiners, word joiner, invisible operators and byte
+/// order mark; and other characters that show nothing: the soft hyphen,
+/// combining grapheme joiner, Mongolian vowel separator, Hangul filler,
+/// interlinear annotation marks and tag characters.
 fn is_invisible_format(c: char) -> bool {
     matches!(
         c,
-        '\u{061C}'
+        '\u{00AD}'
+            | '\u{034F}'
+            | '\u{061C}'
+            | '\u{180E}'
             | '\u{200B}'..='\u{200F}'
             | '\u{202A}'..='\u{202E}'
-            | '\u{2060}'
+            | '\u{2060}'..='\u{2064}'
             | '\u{2066}'..='\u{2069}'
+            | '\u{3164}'
             | '\u{FEFF}'
+            | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{E0000}'..='\u{E007F}'
     )
 }
 
@@ -84,6 +94,43 @@ mod tests {
         assert_eq!(
             multi_line("one\u{1b}[2J\r\ntwo\u{2066}\u{200D}\rthree\u{85}four\tfive\u{7}"),
             "one[2J\ntwo\nthree\nfour five"
+        );
+    }
+
+    #[test]
+    fn multi_line_turns_vertical_tabs_and_form_feeds_into_spaces() {
+        assert_eq!(multi_line("a\u{0B}b\u{0C}c\r\nd"), "a b c\nd");
+        assert_eq!(single_line("a\u{0B}\u{0C}b"), "a b");
+    }
+
+    #[test]
+    fn invisible_characters_are_dropped() {
+        let hidden = "\u{AD}\u{34F}\u{180E}\u{2061}\u{2062}\u{2063}\u{2064}\u{3164}\
+                      \u{FFF9}\u{FFFA}\u{FFFB}\u{E0000}\u{E0041}\u{E007F}";
+        assert_eq!(multi_line(&format!("a{hidden}b")), "ab");
+        assert_eq!(single_line(&format!("a{hidden}b")), "ab");
+    }
+
+    #[test]
+    fn hostile_messages_lose_every_sequence_introducer() {
+        // OSC (title, hyperlink, clipboard), CSI, DCS, both as ESC
+        // sequences and as C1 characters (also APC, PM, SOS), plus bidi
+        // and zero-width characters.
+        let hostile = "deny\u{1b}]0;pwned\u{7}\u{1b}]8;;https://evil/\u{1b}\\link\
+                       \u{1b}]52;c;cm0gLXJm\u{7}\u{1b}[2J\u{1b}[1;1H\u{1b}P1$qm\u{1b}\\\
+                       \u{9b}31m\u{9d}0;x\u{9c}\u{90}q\u{9c}\u{9f}apc\u{9e}\u{98}\
+                       \u{202E}evil\u{202C}\u{200B}\u{2066}\u{FEFF}end";
+        for out in [multi_line(hostile), single_line(hostile)] {
+            assert!(
+                !out.chars()
+                    .any(|c| c.is_control() || is_invisible_format(c)),
+                "{out:?}"
+            );
+        }
+        assert_eq!(
+            multi_line(hostile),
+            "deny]0;pwned]8;;https://evil/\\link]52;c;cm0gLXJm[2J[1;1HP1$qm\\\
+             31m0;xqapcevilend"
         );
     }
 }

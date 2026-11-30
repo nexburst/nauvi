@@ -74,6 +74,27 @@ test("a forbidden debug container shows the reason in the terminal", async ({ pa
   await expect(term).toContainText("Could not open terminal: Not allowed");
 });
 
+test("a start error's escape sequences are shown as text, not run (#655)", async ({ page }) => {
+  await openApp(page, (cluster) => {
+    // A webhook's deny message that would clear the screen, home the
+    // cursor, retitle the window and draw a link, with bidi and zero-width
+    // characters and a C1 CSI.
+    cluster.debugError =
+      "denied\x1b[2J\x1b[H\x1b]0;pwned\x07\x1b]8;;https://evil.example/\x07click\x1b]8;;\x07" +
+      "\u009b31m \u202Eend\u200B\x1bP+q\x1b\\done";
+  });
+  await openKind(page, "Pods");
+  await menuItem(page, "web-1", "Debug…");
+  await debugDialog(page).getByTestId("debug-confirm").click();
+  const term = pane(page, "debug:demo/web-1/app").getByTestId("terminal");
+  await expect(term).toContainText(
+    "Could not open terminal: denied[2J[H]0;pwned]8;;https://evil.example/click]8;;31m endP+q\\done",
+  );
+  // The progress before it was not cleared.
+  await expect(term).toContainText("Adding a debug container (busybox:1.37)");
+  await expect(term.locator("a")).toHaveCount(0);
+});
+
 test("a node's Shell opens a node shell in the dock and closes it with the tab", async ({ page }) => {
   const fake = await openApp(page);
   await openKind(page, "Nodes");
