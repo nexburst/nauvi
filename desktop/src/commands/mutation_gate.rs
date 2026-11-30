@@ -95,6 +95,7 @@ const READ_ONLY: &[(&str, &str)] = &[
     ("cmdOverviewStop", "stops a watch"),
     ("cmdOverviewUsage", "reads"),
     ("cmdPodEnv", "reads"),
+    ("cmdPodTemplateOwner", "reads"),
     // Starts nothing on a protected context (the forwards come back
     // stopped); a read-only one allows forwards.
     (

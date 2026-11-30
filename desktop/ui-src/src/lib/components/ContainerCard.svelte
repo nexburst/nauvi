@@ -2,7 +2,8 @@
   import type { ContainerDetail } from "../bindings";
   import AvailableTags from "./AvailableTags.svelte";
   import ContainerEnvList from "./ContainerEnvList.svelte";
-  import { settings } from "../stores/settings.svelte";
+  import { usePodImage } from "../stores/imageEdit.svelte";
+  import { withTag } from "../imageEdit";
   import { envTitle } from "../podEnv";
   import { containerImage } from "../imageFindings";
   import { verdict } from "../imageSecurity";
@@ -93,9 +94,16 @@
   <dl class="summary" data-testid="container-summary">
     <dt>Image</dt>
     <dd class="mono image" title={c.image_id ? `${c.image}\n${c.image_id}` : c.image}>{c.image}</dd>
-    {#if settings.current.registry_tags}
-      <dd class="tags-row"><AvailableTags image={c.image} imageId={c.image_id} label={c.name} /></dd>
-    {/if}
+    <dd class="tags-row">
+      <AvailableTags
+        image={c.image}
+        imageId={c.image_id}
+        label={c.name}
+        onUse={pod && c.kind !== "ephemeral"
+          ? (tag) => usePodImage(pod.namespace, pod.name, c.name, c.kind === "init", withTag(c.image, tag))
+          : undefined}
+      />
+    </dd>
     {#if finding && findingVerdict}
       <dt>Vulns</dt>
       <dd class="vulns vulns-{findingVerdict.tone}" data-testid="container-vulns">

@@ -3,6 +3,7 @@
   import NamespacePicker from "./NamespacePicker.svelte";
   import ColumnChooser from "./ColumnChooser.svelte";
   import ExportCsv from "./ExportCsv.svelte";
+  import CheckUpdates from "./CheckUpdates.svelte";
   import TableFilter from "./TableFilter.svelte";
   import { openCreate } from "../stores/create.svelte";
   import { HELM_VIEW } from "../helm";
@@ -73,6 +74,7 @@
   {#if kind}
     <ColumnChooser {kind} />
     <ExportCsv {kind} />
+    <CheckUpdates {kind} />
   {/if}
   {#if !overview && app.view !== HELM_CHARTS_VIEW && app.view !== IMAGE_SECURITY_VIEW}
     <button type="button" class="btn accent create" title="Create resources from YAML" onclick={openCreate}

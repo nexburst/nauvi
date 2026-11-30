@@ -16,19 +16,26 @@
 //! with its setting on; `nauvi tags` when typed.
 
 mod auth;
+mod bulk;
 mod http;
 mod hub;
 mod images;
 mod reference;
 mod text;
 mod versions;
+mod workload;
 
+pub use bulk::{
+    check as check_images, image_host, image_key, plan as plan_check, TagCheckPlan, TagCheckResult,
+    CONCURRENCY, MAX_IMAGES,
+};
 pub use images::{workload_images, ContainerImage};
 pub use reference::{
     check_host, check_resolved, running_digest, system_resolve, ImageRef, DOCKER_HUB,
 };
 pub use text::{report_text, short_digest, state_text};
 pub use versions::{group, Grouped, Version};
+pub use workload::{pod_template_owner, WorkloadName};
 
 use ::http::header::{HeaderName, HeaderValue, ACCEPT, AUTHORIZATION};
 use ::http::{Method, StatusCode, Uri};
@@ -297,7 +304,13 @@ impl TagCache {
         refresh: bool,
     ) -> Result<TagReport, String> {
         let r = ImageRef::parse(image)?;
-        let key = format!("{}/{}:{}@{}", r.registry, r.repository, r.tag, r.digest);
+        // What the registry is asked does not depend on a pinned digest
+        // when there is a tag: pods of one image share the look-up (#648).
+        let key = if r.tag.is_empty() {
+            format!("{}/{}@{}", r.registry, r.repository, r.digest)
+        } else {
+            format!("{}/{}:{}", r.registry, r.repository, r.tag)
+        };
         let cached = (!refresh)
             .then(|| {
                 self.lock()

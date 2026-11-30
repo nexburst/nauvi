@@ -12,11 +12,17 @@
 // does, and one names a port where nothing listens. (Pinned digests, not
 // imageIDs: images loaded with `kind load` have no registry digest in their
 // imageID, and then nauvi rightly says nothing about the tag.)
-// Checks: off by default (no button, no request); the setting in Settings;
-// nothing asked before the click; grouping newer minor / major with the
-// variant kept; the repushed tag; the cache; the private registry's token
-// asked with the docker credentials, which go nowhere else; a plain error
-// for a registry it cannot reach; the workload panel; light and dark theme.
+// Checks: the button is there with the setting off, and nothing is asked
+// before the click; the first click asks inline, naming the host (Cancel
+// asks nothing, Allow is for this run, Always allow turns the setting on,
+// #648); grouping newer minor / major with the variant kept; the repushed
+// tag; the cache; the private registry's token asked with the docker
+// credentials, which go nowhere else; a plain error for a registry it
+// cannot reach; the workload panel; "Use <tag>" opens the Deployment's YAML
+// with the image changed and applies nothing (#648); "Check for updates" on
+// the Pods list names every host before asking any, asks each distinct
+// image once and badges the rows by step, a failed registry a quiet "?"
+// (#648); the Workloads overview's line after it; light and dark theme.
 // Needs openssl (for the test certificates); skipped without it.
 
 import assert from "node:assert/strict";
@@ -28,10 +34,12 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { By, Key } from "selenium-webdriver";
 import { byTestId } from "../lib/app.mjs";
-import { deleteNamespace, kubectl, tempNamespace, waitPodReady } from "../lib/cluster.mjs";
-import { panelText, setTheme } from "../lib/panels.mjs";
+import { deleteNamespace, kubectl, podNames, tempNamespace, waitPodReady } from "../lib/cluster.mjs";
+import { panelText, panelTitle, setTheme } from "../lib/panels.mjs";
 import { createProfile } from "../lib/profile.mjs";
+import { resizeWindow } from "../lib/window.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
+import { answerDiscard, editor, editorValue } from "./area-2-helpers.mjs";
 
 const T = { timeout: 180_000 };
 const SKIP = spawnSync("openssl", ["version"]).status === 0 ? false : "needs openssl for the test certificates";
@@ -208,6 +216,50 @@ const showBox = (app, container) =>
 
 const registryRequests = () => served.requests.filter((r) => r.path.startsWith("/v2/") || r.path === "/token");
 
+/** The inline consent prompt's text (in the panel, or under the toolbar). */
+const consentText = (app) => app.js(`return document.querySelector('[data-testid="tag-consent"]')?.innerText ?? ""`);
+
+/** Click a button of the consent prompt by its text. */
+const consentButton = async (app, text) =>
+  (await app.find(By.xpath(`//*[@data-testid='tag-consent']//button[normalize-space()='${text}']`))).click();
+
+/** The badge text of each row of the table, by pod name. */
+const badges = (app) =>
+  app.js(`return Object.fromEntries(Array.from(document.querySelectorAll('[data-testid="resource-row"]'), (r) => {
+    const c = r.querySelectorAll('[role="gridcell"]');
+    const b = r.querySelector('[data-testid="tag-badge"]');
+    return [c[1]?.getAttribute("aria-label") ?? c[1]?.textContent.trim(), b ? b.textContent.trim() + "/" + b.dataset.tone : ""];
+  }))`);
+
+/** Image cells whose name is cut or whose badge is cut or clipped (#648):
+ *  the column is fitted to the name and its badge. */
+const cutImageCells = (app) =>
+  app.js(`return Array.from(document.querySelectorAll('[data-testid="resource-row"] [data-col="image"]')).flatMap((cell) => {
+    const name = cell.querySelector(".name");
+    const badge = cell.querySelector('[data-testid="tag-badge"]');
+    if (!name || !badge) return [];
+    const out = [];
+    if (name.scrollWidth > name.clientWidth + 1) out.push("name cut: " + name.textContent);
+    if (badge.scrollWidth > badge.clientWidth + 1) out.push("badge cut: " + badge.textContent);
+    if (badge.getBoundingClientRect().right > cell.getBoundingClientRect().right + 0.5) out.push("badge clipped: " + badge.textContent);
+    return out;
+  })`);
+
+/** At `width` x 800 (768 below 1280): the badges whole, and a screenshot. */
+async function badgesAt(app, width, label) {
+  await resizeWindow(app, width, width < 1280 ? 768 : 800);
+  // The columns are fitted again after a resize.
+  const cut = await app.waitFor(
+    async () => {
+      const c = await cutImageCells(app);
+      return c.length === 0 ? c : null;
+    },
+    { timeout: 5_000, message: "image cells whole" },
+  ).catch(async () => cutImageCells(app));
+  await app.shot(label);
+  assert.deepEqual(cut, [], `the image and its badge whole at ${width} px`);
+}
+
 describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
   before(async () => {
     await startServer();
@@ -231,38 +283,39 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     profile.remove();
   });
 
-  it("shows no button and asks nothing while the setting is off", T, async () => {
+  it("shows the button with the setting off and asks nothing before the click", T, async () => {
     const { app } = s;
     await waitLive(app);
+    await setTheme(app, "light");
     await app.openDetail("Pods", ns, "qa-tags");
     await app.waitFor(async () => (await panelText(app)).includes("busybox:1.37"), { message: "the containers" });
-    assert.equal(await app.js(`return document.querySelectorAll('[data-testid="available-tags"]').length`), 0);
+    await app.find(By.css('[data-testid="detail-panel"] button[aria-label="Available tags of old"]'));
+    assert.notEqual(profile.settings()?.registry_tags, true);
     assert.deepEqual(served.requests, []);
   });
 
-  it("turns it on in Settings", T, async () => {
+  it("the first click asks inline, naming the host; Cancel asks nothing", T, async () => {
     const { app } = s;
-    await app.js("document.activeElement?.blur()");
-    await app.driver.actions().keyDown(Key.CONTROL).sendKeys(",").keyUp(Key.CONTROL).perform();
-    await app.find(byTestId("settings"));
-    await app.js(
-      `Array.from(document.querySelectorAll('[data-testid="settings"] [role="tab"]')).find((t) => t.textContent.trim() === "Clusters")?.click()`,
-    );
-    const box = await app.find(By.css('[data-testid="registry-tags-settings"] input[type="checkbox"]'));
-    await app.js(`document.querySelector('[data-testid="registry-tags-settings"]').scrollIntoView({ block: "center" })`);
-    assert.equal(await box.isSelected(), false);
-    await box.click();
-    await app.waitFor(async () => profile.settings()?.registry_tags === true, { message: "registry_tags saved" });
+    await clickTags(app, "old");
+    const text = await app.waitFor(async () => (await consentText(app)) || null, { message: "the consent prompt" });
+    console.log(`consent: ${JSON.stringify(text)}`);
+    assert.match(text, /This asks Docker Hub for its tags, from your computer\./);
+    assert.match(text, /Allow\s+Always allow any registry\s+Cancel/);
+    assert.deepEqual(served.requests, [], "nothing is asked before an answer");
+    await app.js(`document.querySelector('[data-testid="tag-consent"]')?.scrollIntoView({ block: "center" })`);
+    await app.shot("consent prompt in the panel");
+    await consentButton(app, "Cancel");
+    await app.waitFor(async () => !(await consentText(app)), { message: "the prompt gone" });
+    assert.deepEqual(served.requests, [], "Cancel asks nothing");
   });
 
-  it("asks nothing before the click, then groups the newer tags", T, async () => {
+  it("Allow asks, then groups the newer tags", T, async () => {
     const { app } = s;
-    await (await app.find(By.xpath("//*[@data-testid='settings']//button[normalize-space()='Close']"))).click();
-    await setTheme(app, "light");
-    await app.find(By.css('[data-testid="detail-panel"] button[aria-label="Available tags of old"]'));
-    assert.deepEqual(served.requests, [], "nothing is asked before the click");
     await clickTags(app, "old");
+    await app.waitFor(async () => (await consentText(app)) || null, { message: "the consent prompt" });
+    await consentButton(app, "Allow");
     const text = await answer(app, "old");
+    assert.notEqual(profile.settings()?.registry_tags, true, "Allow is for this run only");
     console.log(`old: ${JSON.stringify(text)}`);
     // Pulled images say whether 1.36 was pushed again; kind-loaded ones
     // (CI) have no registry digest, and nothing is said.
@@ -283,11 +336,12 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     await showBox(app, "old");
   });
 
-  it("caches the list of an image", T, async () => {
+  it("caches the list of an image, and asks no more for an allowed host", T, async () => {
     const { app } = s;
     const before = registryRequests().filter((r) => r.path.endsWith("/tags/list")).length;
     await clickTags(app, "current");
     const text = await answer(app, "current");
+    assert.equal(await consentText(app), "", "Docker Hub was allowed for this run");
     assert.match(text, /Newer minor · new features\n?1\.38/);
     // Another tag of the same repository is a new look-up; the same image
     // again comes from the cache.
@@ -304,6 +358,11 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     const { app } = s;
     await app.openDetail("Pods", ns, "qa-private");
     await clickTags(app, "app");
+    // Another host: asked again, and Always allow turns the setting on.
+    const prompt = await app.waitFor(async () => (await consentText(app)) || null, { message: "the consent prompt" });
+    assert.ok(prompt.includes(authority), prompt);
+    await consentButton(app, "Always allow any registry");
+    await app.waitFor(async () => profile.settings()?.registry_tags === true, { message: "registry_tags saved" });
     const text = await answer(app, "app");
     console.log(`private: ${JSON.stringify(text)}`);
     assert.match(text, /Newer patch · safe to update\n?7\.0\.3-jammy\s+7\.0\.2-jammy/);
@@ -350,9 +409,115 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     await showBox(app, "web");
   });
 
+  it("Use <tag> opens the Deployment's YAML with the image changed, nothing applied", T, async () => {
+    const { app } = s;
+    const [pod] = podNames(ns, "app=qa-deploy");
+    assert.ok(pod, "the Deployment's pod");
+    await app.openDetail("Pods", ns, pod);
+    await clickTags(app, "web");
+    await answer(app, "web");
+    await (await app.find(By.xpath("//*[@aria-label='Available tags of web']//button[normalize-space()='Use 1.38']"))).click();
+    await app.waitFor(async () => (await panelTitle(app)).includes(`${ns}/qa-deploy`), { message: "the Deployment's panel" });
+    const el = await editor(app, "yaml-editor");
+    await app.waitFor(async () => (await editorValue(app, el)).includes('image: "busybox:1.38"'), {
+      message: "the image changed in the editor",
+    });
+    const page = await panelText(app);
+    assert.match(page, /Changed the image of web to busybox:1\.38\. Review the change and save to apply it\./);
+    // Nothing applied: the cluster still runs 1.36.
+    const image = kubectl(["-n", ns, "get", "deploy", "qa-deploy", "-o", "jsonpath={.spec.template.spec.containers[0].image}"]);
+    assert.equal(image, "busybox:1.36");
+    await app.shot("use tag in the yaml editor");
+    // Leave without saving: the app asks first.
+    await app.js(`document.querySelector('[data-testid="detail-panel"] button[aria-label="Close details"]')?.click()`);
+    await answerDiscard(app, "Discard changes");
+  });
+
+  it("Check for updates on the Pods list names every host before asking any", T, async () => {
+    const { app } = s;
+    // Turn the setting off again, so the check asks first (Docker Hub and
+    // the private registry stay allowed for this run; 127.0.0.1:1 is new).
+    await app.js("document.activeElement?.blur()");
+    await app.driver.actions().keyDown(Key.CONTROL).sendKeys(",").keyUp(Key.CONTROL).perform();
+    await app.find(byTestId("settings"));
+    await app.js(
+      `Array.from(document.querySelectorAll('[data-testid="settings"] [role="tab"]')).find((t) => t.textContent.trim() === "Clusters")?.click()`,
+    );
+    const box = await app.find(By.css('[data-testid="registry-tags-settings"] input[type="checkbox"]'));
+    await app.js(`document.querySelector('[data-testid="registry-tags-settings"]').scrollIntoView({ block: "center" })`);
+    assert.equal(await box.isSelected(), true, "Always allow turned it on");
+    await box.click();
+    await app.waitFor(async () => profile.settings()?.registry_tags === false, { message: "registry_tags off" });
+    await (await app.find(By.xpath("//*[@data-testid='settings']//button[normalize-space()='Close']"))).click();
+    await app.js(`document.querySelector('[data-testid="detail-panel"] button[aria-label="Close details"]')?.click()`);
+
+    await app.nav("Pods");
+    await app.filter(ns);
+    await app.waitFor(async () => (await app.rows()).length >= 3, { message: "the three pods" });
+    const before = served.requests.length;
+    await (await app.find(By.css('[data-testid="check-updates"] button[aria-label="Check for updates"]'))).click();
+    const text = await app.waitFor(async () => (await consentText(app)) || null, { message: "the consent prompt" });
+    console.log(`list consent: ${JSON.stringify(text)}`);
+    assert.match(text, /This asks these 3 registries for their tags, from your computer:/);
+    for (const host of ["Docker Hub", authority, "127.0.0.1:1"]) assert.ok(text.includes(host), host);
+    assert.equal(served.requests.length, before, "no registry asked before the answer");
+  });
+
+  it("Allow badges each row by step; a failed registry is a quiet ?", T, async () => {
+    const { app } = s;
+    const before = registryRequests().filter((r) => r.path.endsWith("/tags/list")).length;
+    await consentButton(app, "Allow");
+    const got = await app.waitFor(
+      async () => {
+        const b = await badges(app);
+        return Object.values(b).filter(Boolean).length >= 3 ? b : null;
+      },
+      { timeout: 90_000, message: "the badges" },
+    );
+    console.log(`badges: ${JSON.stringify(got)}`);
+    assert.equal(got["qa-tags"], "↑1.38/minor");
+    assert.equal(got["qa-private"], "↑7.0.3-jammy/patch");
+    const deployPod = Object.keys(got).find((n) => n.startsWith("qa-deploy"));
+    assert.equal(got[deployPod], "↑1.38/minor");
+    // Everything was in the 10-minute cache: no list asked again.
+    assert.equal(registryRequests().filter((r) => r.path.endsWith("/tags/list")).length, before, "served from the cache");
+    const note = await app.js(`return document.querySelector('[data-testid="check-note"]')?.textContent ?? ""`);
+    console.log(`note: ${note}`);
+    assert.match(note, /Checked 5 images, 1 could not be checked/);
+    const title = await app.js(
+      `return Array.from(document.querySelectorAll('[data-testid="resource-row"]')).find((r) => r.textContent.includes("qa-private"))?.querySelector('[data-col="image"]')?.title ?? ""`,
+    );
+    assert.match(title, /gone:1\.0: could not check 127\.0\.0\.1:1/);
+    assert.equal(await app.js(`return document.querySelectorAll('[role="alert"]').length`), 0, "no toast per image");
+  });
+
+  it("the image and its badge stay whole at 1280 and 1024 px", T, async () => {
+    const { app } = s;
+    await badgesAt(app, 1280, "list badges 1280");
+    await badgesAt(app, 1024, "list badges 1024");
+    await resizeWindow(app, 1280, 800);
+  });
+
+  it("the Workloads overview says what the check found", T, async () => {
+    const { app } = s;
+    await app.nav("Workloads overview");
+    const line = await app.waitFor(
+      async () => app.js(`return document.querySelector('[data-testid="tag-updates-line"]')?.innerText ?? ""`) || null,
+      { message: "the overview line" },
+    );
+    console.log(`overview: ${line}`);
+    assert.match(line, /workloads? (has|have) newer patch tags/);
+  });
+
   it("reads in the dark theme", T, async () => {
     const { app } = s;
     await setTheme(app, "dark");
+    await app.nav("Pods");
+    await app.filter(ns);
+    await app.waitFor(async () => Object.values(await badges(app)).filter(Boolean).length >= 3, { message: "the badges" });
+    await badgesAt(app, 1280, "list badges dark");
+    await badgesAt(app, 1024, "list badges dark 1024");
+    await resizeWindow(app, 1280, 800);
     await app.openDetail("Pods", ns, "qa-tags");
     await clickTags(app, "old");
     await answer(app, "old");
