@@ -70,9 +70,12 @@
       open = false;
       return;
     }
+    // "Asking…" right away, not an empty box while the answer is saved.
+    loading = true;
     try {
       await allowHosts(hosts, a === "always");
     } catch (e) {
+      loading = false;
       error = String(e);
       return;
     }
