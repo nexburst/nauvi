@@ -12,27 +12,26 @@
 
   var reduceQ = window.matchMedia("(prefers-reduced-motion: reduce)");
   var isReduced = function () { return reduceQ.matches; };
-  var isPhone = function () { return window.matchMedia("(max-width: 639px)").matches; };
 
-  var ICON_PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.25" y="3.25" width="2.75" height="9.5" rx="0.9"/><rect x="9" y="3.25" width="2.75" height="9.5" rx="0.9"/></svg>';
-  var ICON_PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.25 3.7v8.6c0 .62.68 1 1.2.66l6.5-4.3c.47-.31.47-1 0-1.32l-6.5-4.3c-.52-.34-1.2.04-1.2.66Z"/></svg>';
-
-  function setPauseVisual(btn, host, paused, name) {
-    if (!btn) return;
-    btn.setAttribute("aria-pressed", paused ? "true" : "false");
-    btn.setAttribute("aria-label", (paused ? "Play " : "Pause ") + name);
-    btn.title = btn.getAttribute("aria-label");
-    btn.innerHTML = paused ? ICON_PLAY : ICON_PAUSE;
-    if (host) host.classList.toggle("is-paused", paused);
-  }
 
   // ---- 1. Nav mobile toggle & active section scroll-spy ----
   var header = document.querySelector("header.nav");
   var toggle = header && header.querySelector(".nav__toggle");
   if (toggle && header) {
+    var closeMenu = function (refocus) {
+      if (!header.classList.contains("is-open")) return;
+      header.classList.remove("is-open");
+      toggle.setAttribute("aria-expanded", "false");
+      if (refocus) toggle.focus();
+    };
     toggle.addEventListener("click", function () {
       var open = header.classList.toggle("is-open");
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) header.querySelector(".nav__link").focus();
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenu(true); });
+    header.addEventListener("focusout", function (e) {
+      if (e.relatedTarget && !header.contains(e.relatedTarget)) closeMenu(false);
     });
     header.querySelectorAll(".nav__link").forEach(function (a) {
       a.addEventListener("click", function () {
@@ -84,7 +83,13 @@
     "v-term": "img/terminal-dark.png",
   };
   if (views.length && currImg && prevImg) {
-    views.forEach(function (v) { var img = new Image(); img.src = srcs[v.id]; });
+    var preloadViews = function () { views.forEach(function (v) { var img = new Image(); img.src = srcs[v.id]; }); };
+    if ("IntersectionObserver" in window) {
+      var pio = new IntersectionObserver(function (e) {
+        if (e[0].isIntersecting) { pio.disconnect(); preloadViews(); }
+      }, { rootMargin: "600px 0px" });
+      pio.observe(viewPanel);
+    } else preloadViews();
     var curIdx = 0;
     var pickView = function (tab, focus) {
       var nextIdx = views.indexOf(tab);
@@ -225,28 +230,16 @@
       },
     ];
 
-    var wi = 0, wTimer = null, wVisible = false, wPaused = isReduced() || isPhone();
-    var wPauseBtn = watchBox.querySelector(".tc-pause");
+    var wi = 0, wTimer = null, wVisible = false, wPaused = isReduced();
     var runWatch = function () { if (!wPaused && wVisible) { watchSteps[wi % watchSteps.length](); wi++; } };
     var startWatch = function () { if (!wTimer && !wPaused && wVisible) wTimer = setInterval(runWatch, 3200); };
     var stopWatch = function () { clearInterval(wTimer); wTimer = null; cancelDelivery(); };
-    setPauseVisual(wPauseBtn, watchBox, wPaused, "watch stream");
-
-    if (wPauseBtn) {
-      wPauseBtn.addEventListener("click", function () {
-        wPaused = !wPaused;
-        setPauseVisual(wPauseBtn, watchBox, wPaused, "watch stream");
-        if (wPaused) stopWatch();
-        else { runWatch(); startWatch(); }
-      });
-    }
     watchBox.querySelectorAll("tbody tr").forEach(function (tr) {
       var trigger = function () {
         var idx = parseInt(tr.getAttribute("data-step") || "0", 10);
         watchSteps[idx % watchSteps.length]();
       };
       tr.addEventListener("click", trigger);
-      tr.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trigger(); } });
     });
 
     if ("IntersectionObserver" in window) {
@@ -402,6 +395,8 @@
         var n = null;
         if (e.key === "ArrowRight") n = agentTabs[(i + 1) % agentTabs.length];
         else if (e.key === "ArrowLeft") n = agentTabs[(i - 1 + agentTabs.length) % agentTabs.length];
+        else if (e.key === "Home") n = agentTabs[0];
+        else if (e.key === "End") n = agentTabs[agentTabs.length - 1];
         if (n) { e.preventDefault(); pickAgent(n, true); }
       });
     });
@@ -618,12 +613,21 @@
     });
   }
 
+  var copyStatus = document.createElement("p");
+  copyStatus.setAttribute("role", "status");
+  copyStatus.className = "sr-only";
+  (document.querySelector(".install-box") || document.body).appendChild(copyStatus);
   Array.prototype.forEach.call(document.querySelectorAll(".cmd button"), function (b) {
     b.addEventListener("click", function () {
       var wrap = b.parentNode;
       var text = wrap.querySelector("pre").textContent;
       var lbl = b.querySelector(".cmd-copy-lbl");
       var setLabel = function (txt, ok) {
+        copyStatus.textContent = ok ? "Copied to clipboard" : "Could not copy. The command is selected: copy it with your keyboard.";
+        if (!ok) {
+          var r = document.createRange(); r.selectNodeContents(wrap.querySelector("pre"));
+          var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        }
         if (lbl) lbl.textContent = txt;
         else b.textContent = txt;
         b.classList.toggle("is-copied", !!ok);
