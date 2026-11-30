@@ -1276,6 +1276,7 @@ footer.closing {
 /* Blocks below the fold settle in once as they scroll into view. site.js adds
    .rv only to blocks that start off screen and removes it when they land. */
 .rv { opacity: 0; translate: 0 10px; }
+@media print { .rv { opacity: 1; translate: none; } }
 .rv-in { opacity: 1; translate: none; transition: opacity 480ms var(--ease), translate 480ms var(--ease); }
 
 .br-bar-fill { transform-box: fill-box; transform-origin: left center; transition: transform 700ms var(--ease); }

@@ -383,8 +383,6 @@ function start(canvas) {
     camera.updateProjectionMatrix();
     if (reduce) renderOnce();
   }
-  addEventListener("resize", resize);
-  resize();
 
   // ponytail: no pause control by design; reduced motion is the off switch.
   let visible = true, docVisible = !document.hidden, first = true;
@@ -394,6 +392,10 @@ function start(canvas) {
   const timer = new THREE.Timer();
   timer.connect(document);
   let t = 1.2;
+
+  // After `first` and `t` exist: under reduced motion resize() draws a frame.
+  addEventListener("resize", resize);
+  resize();
 
   function renderOnce() {
     if (failed) return;
