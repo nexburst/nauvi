@@ -95,7 +95,7 @@
         return {
           id: s.session,
           intro:
-            `\x1b[90mLocal shell: kubectl uses context ${s.context}, namespace ${s.namespace}.\r\n` +
+            `\x1b[90mLocal shell: kubectl uses context ${terminalText(s.context)}, namespace ${terminalText(s.namespace)}.\r\n` +
             "Changing the app's namespace or context does not change this shell.\x1b[0m\r\n" +
             kubectlIntro(s.kubectl),
           kubectl: s.kubectl,
@@ -124,6 +124,7 @@
   import { openAppLink } from "../stores/links.svelte";
   import { INTERRUPT, TermWriter, termChannel } from "../termOutput";
   import { closesTab } from "../terminalExit";
+  import { terminalText } from "../terminalText";
 
   /** Bytes written before they are acknowledged in one call (#115). */
   const ACK_EVERY = 256 * 1024;
@@ -325,7 +326,8 @@
       if (active) t.focus();
     } catch (e) {
       // After what the start wrote (its progress).
-      w.push("\r\n\x1b[31mCould not open terminal: " + e + "\x1b[0m\r\n");
+      // The error carries cluster text (a deny message): escaped (#655).
+      w.push("\r\n\x1b[31mCould not open terminal: " + terminalText(String(e)) + "\x1b[0m\r\n");
       w.resume();
     }
   });

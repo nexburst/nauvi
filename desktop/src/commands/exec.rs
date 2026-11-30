@@ -124,9 +124,18 @@ pub(crate) struct DebugCheck {
     pub(crate) container: String,
 }
 
-/// Write a line of text into a terminal session (progress, notes).
+/// Write a line of text into a terminal session (progress, notes). Notes
+/// carry cluster and kubeconfig text (waiting reasons, names, a context),
+/// so their escape sequences, control, bidi and zero-width characters are
+/// dropped and only their line breaks kept (#655).
 pub(crate) fn emit_note(out: &TermOut, text: &str) {
-    send_data(out, format!("\x1b[90m{text}\x1b[0m\r\n").into_bytes());
+    send_data(out, note_text(text));
+}
+
+/// `text` as a dimmed note, cleaned ([`nauvi::text::multi_line`]).
+fn note_text(text: &str) -> Vec<u8> {
+    let text = nauvi::text::multi_line(text).replace('\n', "\r\n");
+    format!("\x1b[90m{text}\x1b[0m\r\n").into_bytes()
 }
 
 /// A cluster's failure message as terminal output, on lines of its own.
@@ -364,6 +373,32 @@ mod tests {
     fn a_plain_failure_message_is_kept() {
         let out = failure_text("container not found (\"web\")");
         assert_eq!(out, b"\r\ncontainer not found (\"web\")\r\n");
+    }
+
+    #[test]
+    fn a_note_keeps_only_its_own_styling() {
+        // A waiting reason or context name with OSC, CSI, DCS, C1, bidi and
+        // zero-width characters (#655).
+        let reason = "\r\nErrImagePull\x1b]0;title\x07\x1b[2J\x1bP+q\x1b\\\u{9b}1A\u{9d}x\u{9c}\
+                      \u{202E}\u{2066}\u{200B}\u{E0041}\x0bok";
+        let out = String::from_utf8(note_text(&format!("Debug container: {reason}"))).unwrap();
+        assert_eq!(
+            out,
+            "\x1b[90mDebug container: \r\nErrImagePull]0;title[2JP+q\\1Ax ok\x1b[0m\r\n"
+        );
+        let inner = &out["\x1b[90m".len()..out.len() - "\x1b[0m\r\n".len()];
+        assert!(!inner
+            .chars()
+            .any(|c| c.is_control() && c != '\r' && c != '\n'));
+    }
+
+    #[test]
+    fn a_plain_note_is_kept() {
+        let out = note_text("\r\nkind-dev is now read-only: this terminal was closed");
+        assert_eq!(
+            out,
+            b"\x1b[90m\r\nkind-dev is now read-only: this terminal was closed\x1b[0m\r\n"
+        );
     }
 
     #[tokio::test(start_paused = true)]
