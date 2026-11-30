@@ -1,14 +1,13 @@
 <!doctype html>
-<html lang="en" data-type="software" data-radius="sharp" data-buttons="solid" data-motion>
+<html lang="en" data-motion>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>nauvi: a fast Kubernetes IDE in Rust</title>
 <meta name="description" content="nauvi is a Kubernetes IDE written in Rust: a desktop app and a CLI on one core. Live watches of every resource type, CRDs included, logs, terminals, port forwards, server-side apply, Helm and many clusters at once.">
-<meta name="page-type" content="software">
-<meta name="site-kind" content="software">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0b0e14">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f0e8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="nauvi: a fast Kubernetes IDE in Rust">
 <meta property="og:description" content="A desktop app and a CLI on one Rust core. Live watches, logs, terminals, port forwards, server-side apply, Helm, many clusters at once.">
 <meta property="og:type" content="website">
@@ -20,21 +19,21 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="assets/motion/motion.css">
 <link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('nauvi-theme');if(t==='light'||t==='navy')document.documentElement.classList.add(t)}catch(e){}</script>
 <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 <script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
 <link rel="modulepreload" href="assets/moments/moments.js">
 <link rel="modulepreload" href="assets/moments/lib.js">
-<link rel="modulepreload" href="assets/moments/line-carries-colour/moment.js">
 <link rel="modulepreload" href="assets/moments/word-highlight/moment.js">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
-<!-- Deal: software page, Night Watch palette (ink #0b0e14, surface #0f131a, teal #5cd6c6, brass #d8ab63, paper #e9edf2), Archivo wide/normal, sharp radius (developer tool), one WebGL scene in the hero (pausable container yard), two dealt moments (line-carries-colour on Budgets, word-highlight on CLI), causal demo/crashed thread across Workspace -> Watches -> Agents -> CLI. -->
 <header class="nav top">
   <div class="wrap nav__bar top-row">
-    <a class="skip-link skip" href="#product">Skip to content</a>
+    <a class="skip-link skip" href="#top">Skip to content</a>
     <a class="brand nav__logo" href="#top" aria-label="nauvi home">
       <svg class="mark" viewBox="0 0 1024 1024" aria-hidden="true"><rect x="48" y="48" width="928" height="928" rx="212" fill="#151a23"/><rect x="136" y="232" width="76" height="560" rx="38" fill="#5cd6c6"/><path d="M368 716 V492 a152 152 0 0 1 304 0 V716" fill="none" stroke="#e3e8f0" stroke-width="124" stroke-linecap="round" stroke-linejoin="round"/><rect x="738" y="730" width="116" height="116" rx="14" transform="rotate(45 796 788)" fill="#d8ab63"/></svg>
       <span>nauvi</span>
@@ -47,12 +46,13 @@
       <a class="nav__link" href="#agents">Agents</a>
       <a class="nav__link" href="#cli">CLI</a>
       <a class="nav__link" href="docs/">Docs</a>
-      <a class="nav__link" href="https://github.com/nexburst/nauvi">GitHub</a>
+      <a class="nav__link nav__link--gh" href="https://github.com/nexburst/nauvi"><svg class="gh-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a>
     </nav>
     <div class="nav__actions">
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch colour theme"><svg class="ic-moon" viewBox="0 0 18 18" aria-hidden="true"><path d="M15.2 10.6A6.6 6.6 0 0 1 7.4 2.8a6.6 6.6 0 1 0 7.8 7.8z"/></svg><svg class="ic-sun" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="3.4"/><path d="M9 1.6v1.8M9 14.6v1.8M1.6 9h1.8M14.6 9h1.8M3.8 3.8l1.3 1.3M12.9 12.9l1.3 1.3M3.8 14.2l1.3-1.3M12.9 5.1l1.3-1.3"/></svg></button>
       <a class="btn btn--primary btn-solid" href="#install">Install nauvi</a>
       <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="nav__ic" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><line class="nav__ic-top" x1="2" y1="5" x2="16" y2="5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line class="nav__ic-bot" x1="2" y1="13" x2="16" y2="13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
     </div>
   </div>
@@ -76,7 +76,7 @@
   </div>
 </section>
 
-<section id="product" class="product" style="--h: 1" aria-labelledby="product-title">
+<section id="product" class="product" aria-labelledby="product-title">
   <div class="wrap product-wrap">
     <div class="split-grid product-head">
       <div class="col-left">
@@ -99,10 +99,12 @@
         <span class="chrome-view" data-view-label>Overview · 1 pod needs a look</span>
       </div>
       <div class="app-stage">
-        <img class="app-prev" src="img/overview-dark.png" width="1280" height="800" alt="" aria-hidden="true" loading="lazy" decoding="async">
-        <img class="app-curr" src="img/overview-dark.png" width="1280" height="800" alt="The Overview of a kind cluster: one pod needs a look, problem pods, warning events and pods per namespace." loading="lazy" decoding="async">
+        <picture class="app-pic">
+          <source data-theme-source media="(prefers-color-scheme: light)" srcset="img/overview-light.png">
+          <img class="app-curr" src="img/overview-dark.png" width="1280" height="800" alt="The Overview of a kind cluster: one pod needs a look, problem pods, warning events and pods per namespace.">
+        </picture>
       </div>
-      <div class="app-hud" aria-hidden="true">
+      <div class="app-hud" aria-live="polite">
         <span class="hud-pill hud-bad" data-hud-pill>CrashLoopBackOff</span>
         <span class="hud-detail" data-hud-detail>demo/crashed · 4 restarts · back-off restarting failed container</span>
       </div>
@@ -110,7 +112,7 @@
   </div>
 </section>
 
-<section id="watch" class="watch" style="--h: 1" aria-labelledby="watch-title">
+<section id="watch" class="watch" aria-labelledby="watch-title">
   <div class="wrap watch-wrap">
     <div class="split-grid watch-head">
       <div class="col-left">
@@ -132,22 +134,24 @@
         <svg class="watch-bus" viewBox="0 0 460 30" width="460" height="30" aria-hidden="true">
           <defs>
             <linearGradient id="wb-grad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#5cd6c6" stop-opacity="0"/>
-              <stop offset="70%" stop-color="#5cd6c6" stop-opacity="0.95"/>
-              <stop offset="100%" stop-color="#e3e8f0" stop-opacity="1"/>
+              <stop offset="0%" class="wb-stop-0"/>
+              <stop offset="70%" class="wb-stop-70"/>
+              <stop offset="100%" class="wb-stop-100"/>
             </linearGradient>
           </defs>
-          <rect x="1" y="4" width="118" height="22" rx="4" fill="#151a23" stroke="#334055"/>
-          <text x="12" y="19" fill="#9aa5b6" font-family="ui-monospace, Menlo, monospace" font-size="11">kube-apiserver</text>
-          <line x1="119" y1="15" x2="342" y2="15" stroke="#242c39" stroke-width="1.5"/>
-          <line class="wb-packet" x1="122" y1="15" x2="176" y2="15" stroke="url(#wb-grad)" stroke-width="2.6" stroke-linecap="round"/>
-          <rect class="wb-store" x="342" y="4" width="117" height="22" rx="4" fill="#151a23" stroke="#5cd6c6" stroke-opacity="0.45"/>
-          <text x="358" y="19" fill="#5cd6c6" font-family="ui-monospace, Menlo, monospace" font-size="11">nauvi store</text>
+          <rect class="wb-node" x="1" y="4" width="124" height="22" rx="4"/>
+          <text class="wb-text-muted" x="11" y="19" font-size="12">kube-apiserver</text>
+          <line class="wb-wire" x1="125" y1="15" x2="338" y2="15" stroke-width="1.5"/>
+          <line class="wb-packet" x1="128" y1="15" x2="182" y2="15" stroke="url(#wb-grad)" stroke-width="2.6" stroke-linecap="round"/>
+          <rect class="wb-store" x="338" y="4" width="121" height="22" rx="4"/>
+          <text class="wb-text-accent" x="355" y="19" font-size="12">nauvi store</text>
         </svg>
         <div class="tc-head-right">
-          <span class="tc-live"><span class="live-dot" aria-hidden="true"></span>Watching</span>
+          <span class="tc-live"><span class="live-dot" aria-hidden="true"></span><span data-watch-state>Watching</span></span>
+          <button type="button" class="replay-btn" data-watch-toggle>Pause</button>
         </div>
       </div>
+      <p id="watch-row-hint" class="sr-only">Activate any pod name to simulate a live Kubernetes watch event for that row.</p>
       <table class="tc">
         <thead>
           <tr>
@@ -160,12 +164,12 @@
           </tr>
         </thead>
         <tbody>
-          <tr data-row="crashed" data-step="0"><td><span class="nm">crashed</span></td><td><span class="csq csq-bad" aria-label="0 of 1 ready"><i></i><span>0/1</span></span></td><td><span class="st st-bad">CrashLoopBackOff</span></td><td class="tc-node">worker-3</td><td class="num" data-restarts>4</td><td class="num">12m</td></tr>
-          <tr data-row="logger" data-step="4"><td><span class="nm">logger-6c9f7b5d4-q2xkp</span></td><td><span class="csq csq-ok" aria-label="1 of 1 ready"><i></i><span>1/1</span></span></td><td><span class="st st-ok">Running</span></td><td class="tc-node">worker-1</td><td class="num">0</td><td class="num">4h</td></tr>
-          <tr data-row="web" data-step="4"><td><span class="nm">web-7d4b9c8f6-8rlzn</span></td><td><span class="csq csq-ok" aria-label="1 of 1 ready"><i></i><span>1/1</span></span></td><td><span class="st st-ok">Running</span></td><td class="tc-node">worker-4</td><td class="num">0</td><td class="num">2d</td></tr>
-          <tr data-row="multi" data-step="4"><td><span class="nm">multi-5f8d6c7b9-vwm4t</span></td><td><span class="csq csq-ok" aria-label="2 of 2 ready"><i></i><i></i><span>2/2</span></span></td><td><span class="st st-ok">Running</span></td><td class="tc-node">worker-1</td><td class="num">0</td><td class="num">18h</td></tr>
-          <tr data-row="api" data-step="4"><td><span class="nm">api-5c8b4f7c9-x4j2k</span></td><td><span class="csq csq-ok" aria-label="1 of 1 ready"><i></i><span>1/1</span></span></td><td><span class="st st-ok">Running</span></td><td class="tc-node">worker-2</td><td class="num">0</td><td class="num">9h</td></tr>
-          <tr data-row="hungry" data-step="3"><td><span class="nm">hungry</span></td><td><span class="csq csq-wait" aria-label="0 of 1 ready"><i></i><span>0/1</span></span></td><td><span class="st st-wait">Pending</span></td><td class="tc-node">unscheduled</td><td class="num">0</td><td class="num">3m</td></tr>
+          <tr data-row="crashed" data-step="0"><td><button type="button" class="tc-row-btn" aria-describedby="watch-row-hint"><span class="nm">crashed</span></button></td><td><span class="csq csq-bad" aria-label="0 of 1 ready"><i></i><span>0/1</span></span></td><td><span class="st st-bad">CrashLoopBackOff</span></td><td class="tc-node">worker-3</td><td class="num" data-restarts>4</td><td class="num">12m</td></tr>
+          <tr data-row="logger" data-step="4"><td><button type="button" class="tc-row-btn" aria-describedby="watch-row-hint"><span class="nm">logger-6c9f7b5d4-q2xkp</span></button></td><td><span class="csq csq-ok" aria-label="1 of 1 ready"><i></i><span>1/1</span></span></td><td><span class="st st-ok">Running</span></td><td class="tc-node">worker-1</td><td class="num">0</td><td class="num">4h</td></tr>
+          <tr data-row="web" data-step="4"><td><button type="button" class="tc-row-btn" aria-describedby="watch-row-hint"><span class="nm">web-7d4b9c8f6-8rlzn</span></button></td><td><span class="csq csq-ok" aria-label="1 of 1 ready"><i></i><span>1/1</span></span></td><td><span class="st st-ok">Running</span></td><td class="tc-node">worker-4</td><td class="num">0</td><td class="num">2d</td></tr>
+          <tr data-row="multi" data-step="4"><td><button type="button" class="tc-row-btn" aria-describedby="watch-row-hint"><span class="nm">multi-5f8d6c7b9-vwm4t</span></button></td><td><span class="csq csq-ok" aria-label="2 of 2 ready"><i></i><i></i><span>2/2</span></span></td><td><span class="st st-ok">Running</span></td><td class="tc-node">worker-1</td><td class="num">0</td><td class="num">18h</td></tr>
+          <tr data-row="api" data-step="4"><td><button type="button" class="tc-row-btn" aria-describedby="watch-row-hint"><span class="nm">api-5c8b4f7c9-x4j2k</span></button></td><td><span class="csq csq-ok" aria-label="1 of 1 ready"><i></i><span>1/1</span></span></td><td><span class="st st-ok">Running</span></td><td class="tc-node">worker-2</td><td class="num">0</td><td class="num">9h</td></tr>
+          <tr data-row="hungry" data-step="3"><td><button type="button" class="tc-row-btn" aria-describedby="watch-row-hint"><span class="nm">hungry</span></button></td><td><span class="csq csq-wait" aria-label="0 of 1 ready"><i></i><span>0/1</span></span></td><td><span class="st st-wait">Pending</span></td><td class="tc-node">unscheduled</td><td class="num">0</td><td class="num">3m</td></tr>
         </tbody>
       </table>
       <ul class="tc-feed" data-watch-feed aria-live="off">
@@ -173,11 +177,12 @@
         <li class="tc-event"><span class="tc-kind">WARNING</span><span class="tc-msg">pod/hungry: 0/2 nodes available: 1 Insufficient cpu on worker-2</span><span class="tc-age">3s</span></li>
         <li class="tc-event"><span class="tc-kind is-ok">MODIFIED</span><span class="tc-msg">pod/web-7d4b9c8f6-8rlzn: Readiness probe succeeded on worker-4</span><span class="tc-age">6s</span></li>
       </ul>
+      <p class="sr-only" role="status" data-watch-status></p>
     </div>
   </div>
 </section>
 
-<section id="budgets" class="numbers" style="--h: 1" data-moment="line-carries-colour" data-moment-opts='{"from": "surface", "start": 0.35}' aria-labelledby="numbers-title">
+<section id="budgets" class="numbers" aria-labelledby="numbers-title">
   <div class="wrap numbers-wrap">
     <div class="split-grid numbers-head">
       <div class="col-left">
@@ -198,38 +203,52 @@
         <p class="bh-desc"><code>cluster_budget_per_idle_cluster</code> connects 1 then 6 contexts and takes the median of 3 runs: <code>(RSS6 − RSS1) / 5</code>, leaving 32% headroom below the PR-failing cap.</p>
       </div>
       <div class="bh-chart">
-        <svg class="ci-chart" viewBox="0 0 560 198" width="560" height="198" role="img" aria-label="Measured backend RSS delta between 1 cluster baseline (0 MB added) and 6 idle clusters (+17.0 MB median of 3 CI runs), compared against the +25.0 MB PR merge ceiling for 5 added clusters">
-          <line x1="50" y1="27" x2="544" y2="27" stroke="#c8d3e0" stroke-width="1"/>
-          <line x1="50" y1="52" x2="544" y2="52" stroke="#dce4ee" stroke-width="1"/>
-          <line x1="50" y1="77" x2="544" y2="77" stroke="#dce4ee" stroke-width="1"/>
-          <line x1="50" y1="102" x2="544" y2="102" stroke="#dce4ee" stroke-width="1"/>
-          <line x1="50" y1="127" x2="544" y2="127" stroke="#dce4ee" stroke-width="1"/>
-          <line x1="50" y1="152" x2="544" y2="152" stroke="#9fb0c4" stroke-width="1.3"/>
-          <g fill="#3b4655" font-family="ui-monospace, Menlo, monospace" font-size="10.5" text-anchor="end">
-            <text x="42" y="31">25 MB</text>
-            <text x="42" y="56">20 MB</text>
-            <text x="42" y="81">15 MB</text>
-            <text x="42" y="106">10 MB</text>
-            <text x="42" y="131">5 MB</text>
-            <text x="42" y="156">0 MB</text>
+        <svg class="ci-chart" viewBox="0 0 580 212" width="580" height="212" role="img" aria-label="Measured backend RSS delta between 1 cluster baseline (0 MB added) and 6 idle clusters (+17.0 MB median of 3 CI runs), compared against the +25.0 MB PR merge ceiling for 5 added clusters">
+          <line class="ch-grid-cap" x1="58" y1="30" x2="564" y2="30" stroke-width="1"/>
+          <line class="ch-grid" x1="58" y1="55" x2="564" y2="55" stroke-width="1"/>
+          <line class="ch-grid" x1="58" y1="80" x2="564" y2="80" stroke-width="1"/>
+          <line class="ch-grid" x1="58" y1="105" x2="564" y2="105" stroke-width="1"/>
+          <line class="ch-grid" x1="58" y1="130" x2="564" y2="130" stroke-width="1"/>
+          <line class="ch-axis" x1="58" y1="155" x2="564" y2="155" stroke-width="1.3"/>
+          <g class="ch-label" font-size="12" text-anchor="end">
+            <text x="50" y="34">25 MB</text>
+            <text x="50" y="59">20 MB</text>
+            <text x="50" y="84">15 MB</text>
+            <text x="50" y="109">10 MB</text>
+            <text x="50" y="134">5 MB</text>
+            <text x="50" y="159">0 MB</text>
           </g>
-          <polygon points="102,152 342,27 342,67 102,152" fill="#0b5d55" opacity="0.09"/>
-          <line x1="102" y1="152" x2="342" y2="27" stroke="#0f131a" stroke-width="1.6" stroke-dasharray="5 4"/>
-          <line x1="102" y1="152" x2="342" y2="67" stroke="#0b5d55" stroke-width="2" stroke-dasharray="3 3"/>
-          <rect x="306" y="67" width="72" height="85" rx="4" fill="#0b5d55"/>
-          <rect x="442" y="27" width="72" height="125" rx="4" fill="none" stroke="#0f131a" stroke-width="1.6" stroke-dasharray="5 4"/>
-          <circle cx="102" cy="152" r="4.5" fill="#0f131a" stroke="#f6f8fb" stroke-width="2"/>
-          <circle cx="342" cy="67" r="5" fill="#0b5d55" stroke="#f6f8fb" stroke-width="2"/>
-                    <text x="342" y="55" text-anchor="middle" fill="#0b5d55" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700">+17.0 MB</text>
-          <text x="478" y="18" text-anchor="middle" fill="#0f131a" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">+25.0 MB cap</text>
-          <text x="236" y="62" text-anchor="end" fill="#0b5d55" font-family="ui-monospace, Menlo, monospace" font-size="10.5">32% headroom</text>
-          <g fill="#3b4655" font-family="ui-monospace, Menlo, monospace" font-size="11" text-anchor="middle">
-            <text x="102" y="172">1 ctx (RSS1)</text>
-            <text x="342" y="172" fill="#0f131a" font-weight="700">6 ctx (RSS6)</text>
-            <text x="478" y="172">PR cap (5×5 MB)</text>
+          <polygon class="ch-headroom-fill" points="116,155 352,30 352,70 116,155"/>
+          <line class="ch-cap-line" x1="116" y1="155" x2="352" y2="30" stroke-width="1.6" stroke-dasharray="5 4"/>
+          <line class="ch-meas-line" x1="116" y1="155" x2="352" y2="70" stroke-width="2" stroke-dasharray="3 3"/>
+          <rect class="ch-bar-meas" x="316" y="70" width="72" height="85" rx="4"/>
+          <rect class="ch-bar-cap" x="454" y="30" width="72" height="125" rx="4" fill="none" stroke-width="1.6" stroke-dasharray="5 4"/>
+          <circle class="ch-dot-base" cx="116" cy="155" r="4.5" stroke-width="2"/>
+          <circle class="ch-dot-meas" cx="352" cy="70" r="5" stroke-width="2"/>
+          <text class="ch-val-accent" x="352" y="57" text-anchor="middle" font-size="12" font-weight="700">+17.0 MB</text>
+          <text class="ch-val-ink" x="490" y="20" text-anchor="middle" font-size="12" font-weight="700">+25.0 MB cap</text>
+          <text class="ch-val-accent" x="234" y="54" text-anchor="end" font-size="12">32% headroom</text>
+          <g class="ch-label" font-size="12" text-anchor="middle">
+            <text x="116" y="177">1 ctx (RSS1)</text>
+            <text class="ch-val-ink" x="352" y="177" font-weight="700">6 ctx (RSS6)</text>
+            <text x="490" y="177">PR cap (5×5 MB)</text>
           </g>
-          <text x="50" y="192" fill="#3b4655" font-family="ui-monospace, Menlo, monospace" font-size="10.5">Measured endpoints only · dotted: 3.4 MB/cluster median · dashed: cap</text>
+          <text class="ch-label" x="58" y="201" font-size="12">Measured endpoints · dotted: 3.4 MB/cluster median · dashed: cap</text>
         </svg>
+
+        <dl class="bh-bars-mobile" aria-label="Measured RSS delta vs PR merge ceiling">
+          <div class="bhm-row">
+            <dt>6 ctx median (RSS6 − RSS1)</dt>
+            <dd><strong>+17.0 MB</strong></dd>
+            <div class="bhm-track" aria-hidden="true"><span class="bhm-fill bhm-fill--meas" style="width: 68%"></span></div>
+          </div>
+          <div class="bhm-row">
+            <dt>PR merge cap (5 × 5 MB)</dt>
+            <dd><span>+25.0 MB</span></dd>
+            <div class="bhm-track" aria-hidden="true"><span class="bhm-fill bhm-fill--cap" style="width: 100%"></span></div>
+          </div>
+          <p class="bhm-note">1 ctx baseline: 0 MB added · 32% headroom below cap</p>
+        </dl>
       </div>
     </div>
 
@@ -237,23 +256,23 @@
       <div class="br-item">
         <div class="br-top"><span class="br-val">0.92&nbsp;s</span><span class="br-cap">≤ 1.5 s nightly cap</span></div>
         <p class="br-desc">Cluster tree startup with 50 contexts, 49 unreachable.</p>
-        <svg class="br-bar" viewBox="0 0 260 8" preserveAspectRatio="none" width="260" height="8" aria-hidden="true"><rect width="260" height="8" rx="4" fill="#c5d0dc"/><rect width="160" height="8" rx="4" fill="#0b5d55"/></svg>
+        <svg class="br-bar" viewBox="0 0 260 8" preserveAspectRatio="none" width="260" height="8" aria-hidden="true"><rect class="br-bar-track" width="260" height="8" rx="4"/><rect class="br-bar-fill" width="160" height="8" rx="4"/></svg>
       </div>
       <div class="br-item">
         <div class="br-top"><span class="br-val">16&nbsp;ms</span><span class="br-cap">≤ 50 ms cap</span></div>
         <p class="br-desc">Median latency to open a port-forward connection on kind.</p>
-        <svg class="br-bar" viewBox="0 0 260 8" preserveAspectRatio="none" width="260" height="8" aria-hidden="true"><rect width="260" height="8" rx="4" fill="#c5d0dc"/><rect width="84" height="8" rx="4" fill="#0b5d55"/></svg>
+        <svg class="br-bar" viewBox="0 0 260 8" preserveAspectRatio="none" width="260" height="8" aria-hidden="true"><rect class="br-bar-track" width="260" height="8" rx="4"/><rect class="br-bar-fill" width="84" height="8" rx="4"/></svg>
       </div>
       <div class="br-item">
         <div class="br-top"><span class="br-val">8.8&nbsp;MB</span><span class="br-cap">15.6 MB .deb</span></div>
         <p class="br-desc">Windows MSI installer; Linux <code>.deb</code> package is 15.6&nbsp;MB.</p>
-        <svg class="br-bar" viewBox="0 0 260 8" preserveAspectRatio="none" width="260" height="8" aria-hidden="true"><rect width="260" height="8" rx="4" fill="#c5d0dc"/><rect width="147" height="8" rx="4" fill="#0b5d55"/></svg>
+        <svg class="br-bar" viewBox="0 0 260 8" preserveAspectRatio="none" width="260" height="8" aria-hidden="true"><rect class="br-bar-track" width="260" height="8" rx="4"/><rect class="br-bar-fill" width="147" height="8" rx="4"/></svg>
       </div>
     </div>
   </div>
 </section>
 
-<section id="fleet" class="fleet" style="--h: 1" aria-labelledby="fleet-title">
+<section id="fleet" class="fleet" aria-labelledby="fleet-title">
   <picture class="layer fleet-pic" aria-hidden="true">
     <source media="(max-width: 760px)" srcset="media/terminal-phone.jpg">
     <img class="fleet-photo" src="media/terminal-1600.jpg" width="1600" height="900" alt="" loading="lazy" decoding="async">
@@ -263,12 +282,12 @@
       <h2 id="fleet-title">Every Kubernetes cluster in one tree.</h2>
       <p class="section-lede">EKS in prod, k3s at the edge, kind on your laptop. Cloud auth plugins run only after approval. Mark prod read-only to block writes, or mark staging protected to confirm first.</p>
       <div class="flavours" role="tablist" aria-label="Select a cluster type to inspect its auth and guard policy">
-        <button type="button" role="tab" class="fl-btn" aria-selected="false" tabindex="-1" data-ctx-pick="eks" aria-controls="ctx-card"><img src="icons/aws-eks.svg" width="24" height="24" alt="" loading="lazy" decoding="async"><span>EKS</span></button>
-        <button type="button" role="tab" class="fl-btn is-lit" aria-selected="true" tabindex="0" data-ctx-pick="gke" aria-controls="ctx-card"><img src="icons/google-cloud.svg" width="24" height="20" alt="" loading="lazy" decoding="async"><span>GKE</span></button>
-        <button type="button" role="tab" class="fl-btn" aria-selected="false" tabindex="-1" data-ctx-pick="aks" aria-controls="ctx-card"><img src="icons/azure.svg" width="24" height="23" alt="" loading="lazy" decoding="async"><span>AKS</span></button>
-        <button type="button" role="tab" class="fl-btn" aria-selected="false" tabindex="-1" data-ctx-pick="kubeadm" aria-controls="ctx-card"><img src="icons/kubernetes.svg" width="24" height="24" alt="" loading="lazy" decoding="async"><span>kubeadm</span></button>
-        <button type="button" role="tab" class="fl-btn" aria-selected="false" tabindex="-1" data-ctx-pick="k3s" aria-controls="ctx-card"><img src="icons/k3s.svg" width="24" height="20" alt="" class="ic-mono" loading="lazy" decoding="async"><span>k3s</span></button>
-        <button type="button" role="tab" class="fl-btn" aria-selected="false" tabindex="-1" data-ctx-pick="kind" aria-controls="ctx-card"><img src="icons/kubernetes.svg" width="24" height="24" alt="" loading="lazy" decoding="async"><span>kind</span></button>
+        <button type="button" role="tab" class="fl-btn" id="fl-eks" aria-selected="false" tabindex="-1" data-ctx-pick="eks" aria-controls="ctx-card"><img src="icons/aws-eks.svg" width="24" height="24" alt="" loading="lazy" decoding="async"><span>EKS</span></button>
+        <button type="button" role="tab" class="fl-btn is-lit" id="fl-gke" aria-selected="true" tabindex="0" data-ctx-pick="gke" aria-controls="ctx-card"><img src="icons/google-cloud.svg" width="24" height="20" alt="" loading="lazy" decoding="async"><span>GKE</span></button>
+        <button type="button" role="tab" class="fl-btn" id="fl-aks" aria-selected="false" tabindex="-1" data-ctx-pick="aks" aria-controls="ctx-card"><img src="icons/azure.svg" width="24" height="23" alt="" loading="lazy" decoding="async"><span>AKS</span></button>
+        <button type="button" role="tab" class="fl-btn" id="fl-kubeadm" aria-selected="false" tabindex="-1" data-ctx-pick="kubeadm" aria-controls="ctx-card"><img src="icons/kubernetes.svg" width="24" height="24" alt="" loading="lazy" decoding="async"><span>kubeadm</span></button>
+        <button type="button" role="tab" class="fl-btn" id="fl-k3s" aria-selected="false" tabindex="-1" data-ctx-pick="k3s" aria-controls="ctx-card"><img src="icons/k3s.svg" width="24" height="20" alt="" class="ic-mono" loading="lazy" decoding="async"><span>k3s</span></button>
+        <button type="button" role="tab" class="fl-btn" id="fl-kind" aria-selected="false" tabindex="-1" data-ctx-pick="kind" aria-controls="ctx-card"><img src="icons/kubernetes.svg" width="24" height="24" alt="" loading="lazy" decoding="async"><span>kind</span></button>
       </div>
     </div>
     <div class="col-right">
@@ -278,14 +297,14 @@
           <span class="ctx-count">6 providers</span>
         </div>
         <ul class="ctx-list">
-          <li><button type="button" class="ctx-row" data-ctx="eks" aria-pressed="false"><span class="ctx-sw" style="--c:#f0646c" aria-hidden="true"></span><span class="ctx-name">eks-prod-eu-west</span><span class="ctx-mode ctx-ro">Read-only</span></button></li>
-          <li><button type="button" class="ctx-row ctx-on" data-ctx="gke" aria-pressed="true"><span class="ctx-sw" style="--c:#d8ab63" aria-hidden="true"></span><span class="ctx-name">gke-staging</span><span class="ctx-mode">Protected</span></button></li>
-          <li><button type="button" class="ctx-row" data-ctx="aks" aria-pressed="false"><span class="ctx-sw" style="--c:#5cd6c6" aria-hidden="true"></span><span class="ctx-name">aks-payments-us</span><span class="ctx-mode ctx-ok">Approved exec</span></button></li>
-          <li><button type="button" class="ctx-row" data-ctx="kubeadm" aria-pressed="false"><span class="ctx-sw" style="--c:#5cd6c6" aria-hidden="true"></span><span class="ctx-name">baremetal-dc1</span><span class="ctx-state">Client cert</span></button></li>
-          <li><button type="button" class="ctx-row" data-ctx="kind" aria-pressed="false"><span class="ctx-sw" style="--c:#5cd6c6" aria-hidden="true"></span><span class="ctx-name">kind-nauvi-test</span><span class="ctx-state"><span class="live-dot live-dot--sm live-dot--calm" aria-hidden="true"></span>Connected</span></button></li>
-          <li><button type="button" class="ctx-row" data-ctx="k3s" aria-pressed="false"><span class="ctx-sw" style="--c:#7d8a99" aria-hidden="true"></span><span class="ctx-name">k3s-edge</span><span class="ctx-state">Idle, disconnected</span></button></li>
+          <li><button type="button" class="ctx-row" data-ctx="eks" aria-pressed="false" aria-controls="ctx-card"><span class="ctx-sw ctx-sw--red" aria-hidden="true"></span><span class="ctx-name">eks-prod-eu-west</span><span class="ctx-mode ctx-ro">Read-only</span></button></li>
+          <li><button type="button" class="ctx-row ctx-on" data-ctx="gke" aria-pressed="true" aria-controls="ctx-card"><span class="ctx-sw ctx-sw--brass" aria-hidden="true"></span><span class="ctx-name">gke-staging</span><span class="ctx-mode">Protected</span></button></li>
+          <li><button type="button" class="ctx-row" data-ctx="aks" aria-pressed="false" aria-controls="ctx-card"><span class="ctx-sw ctx-sw--teal" aria-hidden="true"></span><span class="ctx-name">aks-payments-us</span><span class="ctx-mode ctx-ok">Approved exec</span></button></li>
+          <li><button type="button" class="ctx-row" data-ctx="kubeadm" aria-pressed="false" aria-controls="ctx-card"><span class="ctx-sw ctx-sw--teal" aria-hidden="true"></span><span class="ctx-name">baremetal-dc1</span><span class="ctx-state">Client cert</span></button></li>
+          <li><button type="button" class="ctx-row" data-ctx="kind" aria-pressed="false" aria-controls="ctx-card"><span class="ctx-sw ctx-sw--teal" aria-hidden="true"></span><span class="ctx-name">kind-nauvi-test</span><span class="ctx-state"><span class="live-dot live-dot--sm live-dot--calm" aria-hidden="true"></span>Connected</span></button></li>
+          <li><button type="button" class="ctx-row" data-ctx="k3s" aria-pressed="false" aria-controls="ctx-card"><span class="ctx-sw ctx-sw--idle" aria-hidden="true"></span><span class="ctx-name">k3s-edge</span><span class="ctx-state">Idle, disconnected</span></button></li>
         </ul>
-        <div class="ctx-ask" id="ctx-card" role="tabpanel" aria-live="polite" data-ctx-card>
+        <div class="ctx-ask" id="ctx-card" role="tabpanel" aria-labelledby="fl-gke" aria-live="polite" data-ctx-card>
           <span class="ctx-badge ctx-badge--warn" data-ctx-badge>Confirmation required</span>
           <strong data-ctx-title>Scale deploy/web in gke-staging?</strong>
           <span data-ctx-body>gke-staging is protected: nauvi asks for the cluster name before every write. Auth runs gke-gcloud-auth-plugin only after approval.</span>
@@ -295,7 +314,7 @@
   </div>
 </section>
 
-<section id="agents" class="agents" style="--h: 1" aria-labelledby="agents-title">
+<section id="agents" class="agents" aria-labelledby="agents-title">
   <div class="wrap agents-wrap">
     <div class="split-grid agents-head">
       <div class="col-left">
@@ -311,7 +330,7 @@
       </div>
     </div>
 
-    <div class="ask-dock ui ui-panel frame" data-visual id="ask-panel" role="tabpanel" aria-label="Ask AI dock window diagnosing demo/crashed">
+    <div class="ask-dock ui ui-panel frame" data-visual id="ask-panel" role="tabpanel" aria-labelledby="ag-claude">
       <aside class="ask-side">
         <div class="ask-side-block">
           <span class="as-label">Active target</span>
@@ -364,7 +383,7 @@
   </div>
 </section>
 
-<section id="cli" class="cli" style="--h: 1" data-moment="word-highlight" aria-labelledby="cli-title">
+<section id="cli" class="cli" data-moment="word-highlight" aria-labelledby="cli-title">
   <div class="wrap split-grid cli-grid">
     <div class="col-left cli-copy">
       <h2 id="cli-title">The nauvi CLI.</h2>
@@ -397,7 +416,7 @@
     </div>
 
     <div class="col-right cli-stage">
-      <div class="cli-term ui ui-panel frame" data-visual id="cli-panel" role="tabpanel" aria-label="Interactive nauvi CLI output">
+      <div class="cli-term ui ui-panel frame" data-visual id="cli-panel" role="tabpanel" aria-labelledby="cli-tab-problems">
         <div class="cli-term-bar">
           <span class="cli-term-ctx">nauvi · kind-nauvi-test</span>
           <span class="cli-term-hint" data-cli-comment># only what is wrong, and why</span>
@@ -420,7 +439,7 @@
   </div>
 </section>
 
-<section id="install" class="install" style="--h: 1" aria-labelledby="install-title">
+<section id="install" class="install" aria-labelledby="install-title">
   <div class="wrap install-wrap">
     <div class="install-intro">
       <h2 id="install-title">Install nauvi in one line.</h2>
@@ -455,7 +474,7 @@
 </section>
 </main>
 
-<footer class="closing foot" style="--h: 1" aria-labelledby="close-title">
+<footer class="closing foot" aria-labelledby="close-title">
   <div class="wrap closing-wrap">
     <div class="closing__cta">
       <div class="closing__head">
@@ -464,7 +483,7 @@
       </div>
       <div class="btn-row">
         <a class="btn btn--primary btn-solid" href="#install">Install nauvi<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
-        <a class="btn btn--secondary btn-line" href="https://github.com/nexburst/nauvi">View on GitHub</a>
+        <a class="btn btn--secondary btn-line" href="https://github.com/nexburst/nauvi"><svg class="gh-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>View on GitHub</a>
       </div>
     </div>
     <div class="closing__links">
