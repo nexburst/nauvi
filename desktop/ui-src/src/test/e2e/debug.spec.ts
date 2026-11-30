@@ -81,7 +81,7 @@ test("a start error's escape sequences are shown as text, not run (#655)", async
     // characters and a C1 CSI.
     cluster.debugError =
       "denied\x1b[2J\x1b[H\x1b]0;pwned\x07\x1b]8;;https://evil.example/\x07click\x1b]8;;\x07" +
-      "\u009b31m ‮end​\x1bP+q\x1b\\done";
+      "\u009b31m \u202Eend\u200B\x1bP+q\x1b\\done";
   });
   await openKind(page, "Pods");
   await menuItem(page, "web-1", "Debug…");
