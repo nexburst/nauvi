@@ -1,20 +1,21 @@
 // Interactive components for the nauvi landing page:
-// 1) nav scroll-spy & mobile sheet
-// 2) workspace 260ms directional clip-wipe switcher + live demo/crashed HUD
-// 3) visibility-gated causal Kubernetes watch console (packet lands at 420ms -> row flash + feed)
+// 1) nav scroll-spy (rAF-throttled) & mobile sheet (Escape + outside click)
+// 2) theme-aware workspace 260ms directional clip-wipe switcher + live demo/crashed HUD
+// 3) visibility-gated causal Kubernetes watch console with keyboard-accessible row triggers
 // 4) user-driven 6-provider Cluster Guard Matrix (accessible tablist + context rows)
 // 5) Ask AI docked diagnostic trace (plays once on scroll arrival / agent switch / Replay, then holds)
-// 6) interactive CLI terminal (instant on keyboard nav, plays once on scroll / click / Replay, settles caret)
+// 6) interactive CLI terminal (instant on keyboard nav, Home/End support, play-once-and-settle on click/Replay)
 // 7) OS install tabs + truthful Copy -> Copied confirmation
 (function () {
   "use strict";
   document.documentElement.classList.add("js");
 
   var reduceQ = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var lightQ = window.matchMedia("(prefers-color-scheme: light)");
   var isReduced = function () { return reduceQ.matches; };
+  var themeSuffix = function () { return lightQ.matches ? "-light.png" : "-dark.png"; };
 
-
-  // ---- 1. Nav mobile toggle & active section scroll-spy ----
+  // ---- 1. Nav mobile toggle & rAF-throttled active section scroll-spy ----
   var header = document.querySelector("header.nav");
   var toggle = header && header.querySelector(".nav__toggle");
   if (toggle && header) {
@@ -27,33 +28,43 @@
     toggle.addEventListener("click", function () {
       var open = header.classList.toggle("is-open");
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
-      if (open) header.querySelector(".nav__link").focus();
+      if (open) {
+        var firstLink = header.querySelector(".nav__link");
+        if (firstLink) firstLink.focus();
+      }
     });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenu(true); });
+    document.addEventListener("click", function (e) {
+      if (header.classList.contains("is-open") && !header.contains(e.target)) closeMenu(false);
+    });
     header.addEventListener("focusout", function (e) {
       if (e.relatedTarget && !header.contains(e.relatedTarget)) closeMenu(false);
     });
     header.querySelectorAll(".nav__link").forEach(function (a) {
-      a.addEventListener("click", function () {
-        header.classList.remove("is-open");
-        toggle.setAttribute("aria-expanded", "false");
-      });
+      a.addEventListener("click", function () { closeMenu(false); });
     });
   }
 
   var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav__link[href^="#"]'));
   var tracked = navLinks.map(function (a) {
-    return { link: a, el: document.querySelector(a.getAttribute("href")) };
+    return { link: a, el: document.querySelector(a.getAttribute("href")), top: 0 };
   }).filter(function (x) { return !!x.el; });
   var installSec = document.getElementById("install");
+  var installTop = 0;
 
   if (tracked.length) {
+    var measureNav = function () {
+      tracked.forEach(function (t) { t.top = t.el.offsetTop; });
+      installTop = installSec ? installSec.offsetTop : Infinity;
+    };
+    var navRaf = 0;
     var setActiveNav = function () {
+      navRaf = 0;
       var y = window.scrollY + window.innerHeight * 0.35;
       var cur = null;
-      if (!installSec || y < installSec.offsetTop) {
+      if (y < installTop) {
         for (var k = 0; k < tracked.length; k++) {
-          if (tracked[k].el.offsetTop <= y) cur = tracked[k];
+          if (tracked[k].top <= y) cur = tracked[k];
         }
       }
       tracked.forEach(function (t) {
@@ -63,45 +74,91 @@
         else t.link.removeAttribute("aria-current");
       });
     };
-    window.addEventListener("scroll", setActiveNav, { passive: true });
+    var onScrollNav = function () {
+      if (!navRaf) navRaf = requestAnimationFrame(setActiveNav);
+    };
+    measureNav();
+    window.addEventListener("resize", function () { measureNav(); onScrollNav(); }, { passive: true });
+    window.addEventListener("scroll", onScrollNav, { passive: true });
     setActiveNav();
   }
 
-  // ---- 2. Workspace 260ms directional clip-wipe + live HUD ----
+  // ---- 2. Theme-aware Workspace 260ms directional clip-wipe + live HUD ----
   var views = Array.prototype.slice.call(document.querySelectorAll(".views [role='tab']"));
   var viewPanel = document.getElementById("view-panel");
-  var prevImg = viewPanel && viewPanel.querySelector("img.app-prev");
+  var viewStage = viewPanel && viewPanel.querySelector(".app-stage");
   var currImg = viewPanel && viewPanel.querySelector("img.app-curr");
+  var currSource = viewPanel && viewPanel.querySelector(".app-pic source");
   var viewLabel = viewPanel && viewPanel.querySelector("[data-view-label]");
   var hudPill = viewPanel && viewPanel.querySelector("[data-hud-pill]");
   var hudDetail = viewPanel && viewPanel.querySelector("[data-hud-detail]");
-  var srcs = {
-    "v-overview": "img/overview-dark.png",
-    "v-pods": "img/pods-dark.png",
-    "v-logs": "img/logs-dark.png",
-    "v-env": "img/pod-env-dark.png",
-    "v-term": "img/terminal-dark.png",
+  var prevImg = null;
+  var viewBases = {
+    "v-overview": "img/overview",
+    "v-pods": "img/pods",
+    "v-logs": "img/logs",
+    "v-env": "img/pod-env",
+    "v-term": "img/terminal",
   };
-  if (views.length && currImg && prevImg) {
-    var preloadViews = function () { views.forEach(function (v) { var img = new Image(); img.src = srcs[v.id]; }); };
+  var srcFor = function (id) { return (viewBases[id] || "img/overview") + themeSuffix(); };
+
+  if (views.length && currImg && viewStage) {
+    var ensurePrev = function () {
+      if (prevImg) return prevImg;
+      prevImg = document.createElement("img");
+      prevImg.className = "app-prev";
+      prevImg.width = 1280;
+      prevImg.height = 800;
+      prevImg.alt = "";
+      prevImg.setAttribute("aria-hidden", "true");
+      prevImg.decoding = "async";
+      viewStage.prepend(prevImg);
+      return prevImg;
+    };
+
+    var syncCurrPicture = function (id, alt) {
+      var base = viewBases[id] || "img/overview";
+      var nextLight = base + "-light.png";
+      var nextDark = base + "-dark.png";
+      if (currSource && currSource.getAttribute("srcset") !== nextLight) currSource.srcset = nextLight;
+      if (currImg.getAttribute("src") !== nextDark) currImg.src = nextDark;
+      if (alt) currImg.alt = alt;
+    };
+
+    var preloadViews = function () {
+      var suf = themeSuffix();
+      views.forEach(function (v) {
+        var img = new Image();
+        img.src = (viewBases[v.id] || "img/overview") + suf;
+      });
+    };
     if ("IntersectionObserver" in window) {
       var pio = new IntersectionObserver(function (e) {
         if (e[0].isIntersecting) { pio.disconnect(); preloadViews(); }
       }, { rootMargin: "600px 0px" });
       pio.observe(viewPanel);
     } else preloadViews();
+
     var curIdx = 0;
+
+    lightQ.addEventListener("change", function () {
+      var active = views[curIdx] || views[0];
+      if (prevImg) prevImg.src = srcFor(active.id);
+      preloadViews();
+    });
+
     var pickView = function (tab, focus) {
       var nextIdx = views.indexOf(tab);
       if (nextIdx < 0) return;
       var dir = nextIdx >= curIdx ? "wipe-fwd" : "wipe-bwd";
+      var oldSrc = currImg.currentSrc || srcFor((views[curIdx] || views[0]).id);
       curIdx = nextIdx;
       views.forEach(function (v) {
         var on = v === tab;
         v.setAttribute("aria-selected", on ? "true" : "false");
         v.tabIndex = on ? 0 : -1;
       });
-      document.getElementById("view-panel").setAttribute("aria-labelledby", tab.id);
+      viewPanel.setAttribute("aria-labelledby", tab.id);
       if (viewLabel) viewLabel.textContent = tab.getAttribute("data-label") || "";
       if (hudPill) {
         hudPill.textContent = tab.getAttribute("data-hud-state") || "";
@@ -109,18 +166,16 @@
       }
       if (hudDetail) hudDetail.textContent = tab.getAttribute("data-hud-detail") || "";
 
-      var nextSrc = srcs[tab.id];
+      var alt = tab.getAttribute("data-alt");
       if (isReduced()) {
-        prevImg.src = nextSrc;
-        currImg.src = nextSrc;
-        currImg.alt = tab.getAttribute("data-alt");
+        if (prevImg) prevImg.src = srcFor(tab.id);
+        syncCurrPicture(tab.id, alt);
       } else {
-        prevImg.src = currImg.src;
+        var p = ensurePrev();
+        p.src = oldSrc;
         currImg.classList.remove("wipe-fwd", "wipe-bwd");
-        currImg.src = nextSrc;
-        currImg.alt = tab.getAttribute("data-alt");
-        void currImg.offsetWidth;
-        currImg.classList.add(dir);
+        syncCurrPicture(tab.id, alt);
+        requestAnimationFrame(function () { currImg.classList.add(dir); });
       }
       if (focus) tab.focus();
     };
@@ -142,6 +197,7 @@
   if (watchBox) {
     var row = function (n) { return watchBox.querySelector('[data-row="' + n + '"]'); };
     var feed = watchBox.querySelector("[data-watch-feed]");
+    var watchStatus = watchBox.querySelector("[data-watch-status]");
     var restarts = 4;
     var deliverT = null, arriveT = null;
 
@@ -155,24 +211,42 @@
         sq.className = "csq " + sqCls;
         var sp = sq.querySelector("span");
         if (sp && sqLabel) sp.textContent = sqLabel;
+        if (sqLabel) {
+          var parts = sqLabel.split("/");
+          if (parts.length === 2) sq.setAttribute("aria-label", parts[0] + " of " + parts[1] + " ready");
+        }
       }
       r.classList.remove("flash", "flash-warn", "flash-bad");
-      void r.offsetWidth;
-      r.classList.add(flashCls || "flash");
+      if (!isReduced()) {
+        requestAnimationFrame(function () { r.classList.add(flashCls || "flash"); });
+      }
     };
 
-    var pushFeed = function (kindText, kindCls, msg) {
-      if (!feed) return;
-      feed.querySelectorAll("li").forEach(function (li, idx) {
-        li.classList.remove("is-latest");
-        var ageEl = li.querySelector(".tc-age");
-        if (ageEl) ageEl.textContent = ((idx + 1) * 3) + "s";
-      });
-      var li = document.createElement("li");
-      li.className = "tc-event is-latest";
-      li.innerHTML = '<span class="tc-kind ' + (kindCls || "") + '">' + kindText + '</span><span class="tc-msg">' + msg + '</span><span class="tc-age">0s</span>';
-      feed.prepend(li);
-      while (feed.children.length > 3) feed.lastElementChild.remove();
+    var pushFeed = function (kindText, kindCls, msg, announce) {
+      if (feed) {
+        feed.querySelectorAll("li").forEach(function (li, idx) {
+          li.classList.remove("is-latest");
+          var ageEl = li.querySelector(".tc-age");
+          if (ageEl) ageEl.textContent = ((idx + 1) * 3) + "s";
+        });
+        var li = document.createElement("li");
+        li.className = "tc-event is-latest";
+        var spKind = document.createElement("span");
+        spKind.className = "tc-kind " + (kindCls || "");
+        spKind.textContent = kindText;
+        var spMsg = document.createElement("span");
+        spMsg.className = "tc-msg";
+        spMsg.textContent = msg;
+        var spAge = document.createElement("span");
+        spAge.className = "tc-age";
+        spAge.textContent = "0s";
+        li.append(spKind, spMsg, spAge);
+        feed.prepend(li);
+        while (feed.children.length > 3) feed.lastElementChild.remove();
+      }
+      if (announce && watchStatus) {
+        watchStatus.textContent = kindText + ": " + msg;
+      }
     };
 
     var cancelDelivery = function () {
@@ -181,74 +255,83 @@
       watchBox.classList.remove("is-pulse", "is-arrived");
     };
 
-    // Causal delivery: packet travels 420ms across bus, THEN store chips pulse & table updates
     var dispatchWatch = function (applyFn) {
       cancelDelivery();
       if (isReduced()) { applyFn(); return; }
-      void watchBox.offsetWidth;
-      watchBox.classList.add("is-pulse");
-      deliverT = setTimeout(function () {
-        watchBox.classList.remove("is-pulse");
-        watchBox.classList.add("is-arrived");
-        applyFn();
-        arriveT = setTimeout(function () { watchBox.classList.remove("is-arrived"); }, 560);
-      }, 420);
+      requestAnimationFrame(function () {
+        watchBox.classList.add("is-pulse");
+        deliverT = setTimeout(function () {
+          watchBox.classList.remove("is-pulse");
+          watchBox.classList.add("is-arrived");
+          applyFn();
+          arriveT = setTimeout(function () { watchBox.classList.remove("is-arrived"); }, 560);
+        }, 420);
+      });
     };
 
     var watchSteps = [
-      function () {
+      function (announce) {
         dispatchWatch(function () {
           updateRow(row("crashed"), "st-ok", "Running", "csq-ok", "1/1", "flash");
-          pushFeed("MODIFIED", "is-ok", "pod/crashed: Started container app on worker-3");
+          pushFeed("MODIFIED", "is-ok", "pod/crashed: Started container app on worker-3", announce);
         });
       },
-      function () {
+      function (announce) {
         dispatchWatch(function () {
           restarts++;
           updateRow(row("crashed"), "st-bad", "Error", "csq-bad", "0/1", "flash-bad");
           row("crashed").querySelector("[data-restarts]").textContent = restarts;
-          pushFeed("MODIFIED", "is-bad", "pod/crashed: container app exited with code 1");
+          pushFeed("MODIFIED", "is-bad", "pod/crashed: container app exited with code 1", announce);
         });
       },
-      function () {
+      function (announce) {
         dispatchWatch(function () {
           updateRow(row("crashed"), "st-bad", "CrashLoopBackOff", "csq-bad", "0/1", "flash-bad");
-          pushFeed("MODIFIED", "is-bad", "pod/crashed: Back-off restarting failed container app");
+          pushFeed("MODIFIED", "is-bad", "pod/crashed: Back-off restarting failed container app", announce);
         });
       },
-      function () {
+      function (announce) {
         dispatchWatch(function () {
           updateRow(row("hungry"), "st-wait", "Pending", "csq-wait", "0/1", "flash-warn");
-          pushFeed("WARNING", "", "pod/hungry: 0/2 nodes available: 1 Insufficient cpu on worker-2");
+          pushFeed("WARNING", "", "pod/hungry: 0/2 nodes available: 1 Insufficient cpu on worker-2", announce);
         });
       },
-      function () {
+      function (announce) {
         dispatchWatch(function () {
           updateRow(row("web"), "st-ok", "Running", "csq-ok", "1/1", "flash");
-          pushFeed("MODIFIED", "is-ok", "pod/web-7d4b9c8f6-8rlzn: Readiness probe succeeded");
+          pushFeed("MODIFIED", "is-ok", "pod/web-7d4b9c8f6-8rlzn: Readiness probe succeeded", announce);
         });
       },
     ];
 
-    var wi = 0, wTimer = null, wVisible = false, wPaused = isReduced();
-    var runWatch = function () { if (!wPaused && wVisible) { watchSteps[wi % watchSteps.length](); wi++; } };
-    var startWatch = function () { if (!wTimer && !wPaused && wVisible) wTimer = setInterval(runWatch, 3200); };
+    var wi = 0, wTimer = null, wVisible = false;
+    var runWatch = function () { if (!isReduced() && wVisible) { watchSteps[wi % watchSteps.length](false); wi++; } };
+    var startWatch = function () { if (!wTimer && !isReduced() && wVisible) wTimer = setInterval(runWatch, 3200); };
     var stopWatch = function () { clearInterval(wTimer); wTimer = null; cancelDelivery(); };
+
     watchBox.querySelectorAll("tbody tr").forEach(function (tr) {
       var trigger = function () {
         var idx = parseInt(tr.getAttribute("data-step") || "0", 10);
-        watchSteps[idx % watchSteps.length]();
+        watchSteps[idx % watchSteps.length](true);
       };
+      var btn = tr.querySelector(".tc-row-btn");
+      if (btn) {
+        btn.addEventListener("click", function (e) { e.stopPropagation(); trigger(); });
+      }
       tr.addEventListener("click", trigger);
     });
 
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(function (entries) {
         wVisible = entries[0].isIntersecting;
-        if (wVisible && !wPaused) startWatch();
+        if (wVisible && !isReduced()) startWatch();
         else stopWatch();
       }, { threshold: 0.25 }).observe(watchBox);
     }
+    reduceQ.addEventListener("change", function () {
+      if (isReduced()) stopWatch();
+      else if (wVisible) startWatch();
+    });
   }
 
   // ---- 4. User-driven 6-provider Cluster Guard Matrix (.fleet) ----
@@ -279,13 +362,18 @@
         r.classList.toggle("ctx-on", on);
         r.setAttribute("aria-pressed", on ? "true" : "false");
       });
+      var activeTabId = "";
       flBtns.forEach(function (b) {
         var on = b.getAttribute("data-ctx-pick") === id;
         b.classList.toggle("is-lit", on);
         b.setAttribute("aria-selected", on ? "true" : "false");
         b.tabIndex = on ? 0 : -1;
-        if (on && focusTab) b.focus();
+        if (on) {
+          activeTabId = b.id;
+          if (focusTab) b.focus();
+        }
       });
+      if (ctxCard && activeTabId) ctxCard.setAttribute("aria-labelledby", activeTabId);
       var apply = function () {
         ctxBadge.textContent = d.badge;
         ctxBadge.className = "ctx-badge " + d.cls;
@@ -315,9 +403,10 @@
     });
   }
 
-  // ---- 5. Ask AI docked diagnostic trace (plays once on scroll arrival / agent switch / Replay) ----
+  // ---- 5. Ask AI docked diagnostic trace ----
   var askSection = document.getElementById("agents");
   if (askSection) {
+    var askPanel = document.getElementById("ask-panel");
     var agentTabs = Array.prototype.slice.call(askSection.querySelectorAll(".ask-agents [role='tab']"));
     var agentPrompt = askSection.querySelector("[data-agent-prompt]");
     var agentBin = askSection.querySelector("[data-agent-bin]");
@@ -376,6 +465,7 @@
         t.setAttribute("aria-selected", on ? "true" : "false");
         t.tabIndex = on ? 0 : -1;
       });
+      if (askPanel) askPanel.setAttribute("aria-labelledby", tab.id);
       if (info) {
         if (agentBin) agentBin.textContent = info.bin;
         if (agentPrompt) {
@@ -401,13 +491,16 @@
       });
     });
 
-    // Play once when a human scrolls into #agents, then hold on the completed proposal
-    if ("IntersectionObserver" in window && !isReduced()) {
+    reduceQ.addEventListener("change", function () {
+      if (isReduced()) { clearAskTimers(); setAskStage(3); }
+    });
+
+    if ("IntersectionObserver" in window) {
       var userScrolled = false;
       window.addEventListener("wheel", function () { userScrolled = true; }, { once: true, passive: true });
       window.addEventListener("touchmove", function () { userScrolled = true; }, { once: true, passive: true });
       new IntersectionObserver(function (entries, obs) {
-        if (entries[0].isIntersecting && userScrolled && !askPlayed) {
+        if (entries[0].isIntersecting && userScrolled && !askPlayed && !isReduced()) {
           playAskOnce();
           obs.disconnect();
         }
@@ -415,9 +508,10 @@
     }
   }
 
-  // ---- 6. Interactive CLI terminal (instant on keyboard nav, play-once-and-settle on click/Replay/scroll) ----
+  // ---- 6. Interactive CLI terminal ----
   var cliSection = document.getElementById("cli");
   if (cliSection) {
+    var cliPanel = document.getElementById("cli-panel");
     var cliTabs = Array.prototype.slice.call(cliSection.querySelectorAll(".cli-rail [role='tab']"));
     var cliComment = cliSection.querySelector("[data-cli-comment]");
     var cliCmd = cliSection.querySelector("[data-cli-cmd]");
@@ -497,9 +591,13 @@
       cliComment.textContent = d.comment;
       cliCmd.textContent = d.cmd;
       if (cliCaret) cliCaret.classList.add("is-settled");
-      cliLinesBox.innerHTML = d.lines.map(function (l) {
-        return '<div class="cli-ln ' + l.cls + ' is-in">' + l.text + "</div>";
-      }).join("");
+      cliLinesBox.textContent = "";
+      d.lines.forEach(function (l) {
+        var div = document.createElement("div");
+        div.className = "cli-ln " + l.cls + " is-in";
+        div.textContent = l.text;
+        cliLinesBox.appendChild(div);
+      });
     };
 
     var playCommandOnce = function (key) {
@@ -511,10 +609,14 @@
       cliComment.textContent = d.comment;
       cliCmd.textContent = "";
       if (cliCaret) cliCaret.classList.remove("is-settled");
-      cliLinesBox.innerHTML = d.lines.map(function (l) {
-        return '<div class="cli-ln ' + l.cls + '">' + l.text + "</div>";
-      }).join("");
-      var lineEls = Array.prototype.slice.call(cliLinesBox.children);
+      cliLinesBox.textContent = "";
+      var lineEls = d.lines.map(function (l) {
+        var div = document.createElement("div");
+        div.className = "cli-ln " + l.cls;
+        div.textContent = l.text;
+        cliLinesBox.appendChild(div);
+        return div;
+      });
       var cmd = d.cmd;
       var perChar = Math.max(24, Math.min(40, Math.round(640 / Math.max(1, cmd.length))));
       for (var c = 1; c <= cmd.length; c++) {
@@ -542,6 +644,7 @@
         t.setAttribute("aria-selected", on ? "true" : "false");
         t.tabIndex = on ? 0 : -1;
       });
+      if (cliPanel) cliPanel.setAttribute("aria-labelledby", tab.id);
       if (isKeyboard) {
         renderFinished(key);
         tab.focus();
@@ -555,16 +658,22 @@
         var n = null;
         if (e.key === "ArrowDown" || e.key === "ArrowRight") n = cliTabs[(i + 1) % cliTabs.length];
         else if (e.key === "ArrowUp" || e.key === "ArrowLeft") n = cliTabs[(i - 1 + cliTabs.length) % cliTabs.length];
+        else if (e.key === "Home") n = cliTabs[0];
+        else if (e.key === "End") n = cliTabs[cliTabs.length - 1];
         if (n) { e.preventDefault(); pickCli(n, true); }
       });
     });
 
-    if ("IntersectionObserver" in window && !isReduced()) {
+    reduceQ.addEventListener("change", function () {
+      if (isReduced()) renderFinished(curKey);
+    });
+
+    if ("IntersectionObserver" in window) {
       var cliUserScrolled = false;
       window.addEventListener("wheel", function () { cliUserScrolled = true; }, { once: true, passive: true });
       window.addEventListener("touchmove", function () { cliUserScrolled = true; }, { once: true, passive: true });
       new IntersectionObserver(function (entries, obs) {
-        if (entries[0].isIntersecting && cliUserScrolled && !cliPlayed) {
+        if (entries[0].isIntersecting && cliUserScrolled && !cliPlayed && !isReduced()) {
           playCommandOnce(curKey);
           obs.disconnect();
         }
