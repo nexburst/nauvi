@@ -129,6 +129,24 @@ pub(crate) fn emit_note(out: &TermOut, text: &str) {
     send_data(out, format!("\x1b[90m{text}\x1b[0m\r\n").into_bytes());
 }
 
+/// A cluster's failure message as terminal output, on lines of its own.
+/// The API server or kubelet wrote it, so its escape sequences, control,
+/// bidi and zero-width characters are dropped (its text and line breaks
+/// stay): it cannot restyle, move or hide what the terminal shows (#651).
+fn failure_text(msg: &str) -> Vec<u8> {
+    let msg = nauvi::text::multi_line(msg).replace('\n', "\r\n");
+    format!("\r\n{msg}\r\n").into_bytes()
+}
+
+/// What `read` finds, or `None` (a normal exit) when it takes longer than
+/// `wait`: a slow API server must not hold the tab's close (#651).
+async fn within(
+    wait: Duration,
+    read: impl std::future::Future<Output = Option<String>>,
+) -> Option<String> {
+    tokio::time::timeout(wait, read).await.ok().flatten()
+}
+
 /// Send what `r` reads to `out` until it ends.
 async fn pump(r: Option<impl AsyncRead + Unpin>, out: &TermOut) {
     let Some(mut r) = r else { return };
@@ -211,7 +229,7 @@ pub(crate) async fn start_session(
                 if let Some(note) = stopped_note_of(s) {
                     emit_note(&task_out, &format!("\r\n{note}"));
                 } else if let Some(msg) = s.message.as_deref() {
-                    send_data(&task_out, format!("\r\n{msg}\r\n").into_bytes());
+                    send_data(&task_out, failure_text(msg));
                 }
             }
         }
@@ -221,9 +239,8 @@ pub(crate) async fn start_session(
         // An attach (a debug shell) ends with a bare Success however its
         // process ended: ask the pod whether it was killed.
         if let (true, Some(d)) = (exited, debug_check) {
-            if let Some(note) =
-                debug_shell_stopped(&d.client, &d.namespace, &d.pod, &d.container).await
-            {
+            let read = debug_shell_stopped(&d.client, &d.namespace, &d.pod, &d.container);
+            if let Some(note) = within(STATUS_WAIT, read).await {
                 emit_note(&task_out, &format!("\r\n{note}"));
                 exited = false;
             }
@@ -327,4 +344,40 @@ pub(crate) async fn cmd_exec_close(cluster: Cluster, session: String) -> Result<
         entry.close().await;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failure_message_reaches_the_terminal_without_escapes() {
+        let msg = "bad\x1b]8;;http://x\x07link\x1b[2J \u{9b}31m\u{202E}gone\u{200B}\r\nnext\x07";
+        let out = String::from_utf8(failure_text(msg)).unwrap();
+        assert_eq!(out, "\r\nbad]8;;http://xlink[2J 31mgone\r\nnext\r\n");
+        assert!(!out
+            .chars()
+            .any(|c| c.is_control() && c != '\r' && c != '\n'));
+    }
+
+    #[test]
+    fn a_plain_failure_message_is_kept() {
+        let out = failure_text("container not found (\"web\")");
+        assert_eq!(out, b"\r\ncontainer not found (\"web\")\r\n");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_pod_read_that_takes_too_long_counts_as_an_exit() {
+        let slow = async {
+            tokio::time::sleep(STATUS_WAIT * 10).await;
+            Some("stopped".to_string())
+        };
+        assert_eq!(within(STATUS_WAIT, slow).await, None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_pod_read_in_time_gives_its_note() {
+        let quick = async { Some("stopped".to_string()) };
+        assert_eq!(within(STATUS_WAIT, quick).await.as_deref(), Some("stopped"));
+    }
 }
