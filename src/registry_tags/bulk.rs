@@ -89,12 +89,7 @@ pub fn plan(images: &[String], allowed: impl Fn(&str) -> bool) -> TagCheckPlan {
     let hosts: HashSet<String> = out.images.iter().filter_map(|i| image_host(i)).collect();
     out.hosts = hosts.into_iter().collect();
     out.hosts.sort();
-    out.needs_consent = out
-        .hosts
-        .iter()
-        .filter(|h| !allowed(h))
-        .cloned()
-        .collect();
+    out.needs_consent = out.hosts.iter().filter(|h| !allowed(h)).cloned().collect();
     out
 }
 
@@ -172,7 +167,10 @@ mod tests {
             ]),
             |_| false,
         );
-        assert_eq!(p.images, s(&["mongo:7.0.1", "ghcr.io/org/app:2", "mongo:7.0.2"]));
+        assert_eq!(
+            p.images,
+            s(&["mongo:7.0.1", "ghcr.io/org/app:2", "mongo:7.0.2"])
+        );
         assert_eq!(p.hosts, s(&["docker.io", "ghcr.io"]));
         assert_eq!(p.needs_consent, p.hosts);
         assert_eq!(p.skipped, 0);

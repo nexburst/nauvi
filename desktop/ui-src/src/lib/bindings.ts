@@ -560,14 +560,32 @@ export const commands = {
 	 */
 	cmdSetClusterProxy: (id: string, url: string | null, local: boolean, caFile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ClusterProxyInfo>("cmd_set_cluster_proxy", { id, url, local, caFile }, options),
 	/**
+	 *  "Use <tag>" in the pod panel: the object whose YAML sets the pod's
+	 *  images (its Deployment, StatefulSet, DaemonSet, CronJob, or the pod).
+	 */
+	cmdPodTemplateOwner: (cluster: string, namespace: string, pod: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkloadName>("cmd_pod_template_owner", { cluster, namespace, pod }, options),
+	/**
 	 *  The newer tags of `image` and whether its tag was pushed again since
 	 *  `image_id` (a container's `imageID`, `""` if unknown). `refresh` skips
-	 *  the cache. Refused with the setting off.
+	 *  the cache. Refused unless its registry is allowed.
 	 */
 	cmdRegistryTags: (image: string, imageId: string, refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<TagReport>("cmd_registry_tags", { image, imageId, refresh }, options),
+	/**  "Allow" in the prompt: `hosts` may be asked until the app quits. */
+	cmdRegistryTagsAllow: (hosts: string[], options?: InvokeOptions) => __TAURI_INVOKE<void>("cmd_registry_tags_allow", { hosts }, options),
 	/**
-	 *  The containers and images of a workload's pod template, for its panel.
-	 *  Empty with the setting off (no request to the cluster).
+	 *  "Check for updates" on a list: the newer tags of each distinct image of
+	 *  `images` (at most `MAX_IMAGES`, `CONCURRENCY` at a time). Hosts not
+	 *  allowed are not asked; their rows say so.
+	 */
+	cmdRegistryTagsCheck: (images: string[], refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<TagCheckResult[]>("cmd_registry_tags_check", { images, refresh }, options),
+	/**
+	 *  What a check of `images` would ask (distinct images, capped) and which
+	 *  of its hosts the user has not allowed yet. Asks nothing.
+	 */
+	cmdRegistryTagsPlan: (images: string[], options?: InvokeOptions) => __TAURI_INVOKE<TagCheckPlan>("cmd_registry_tags_plan", { images }, options),
+	/**
+	 *  The containers and images of a workload's pod template, for its panel
+	 *  (from the cluster only: no registry is asked).
 	 */
 	cmdWorkloadImages: (cluster: string, resource: ResourceRef, namespace: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<ContainerImage[]>("cmd_workload_images", { cluster, resource, namespace, name }, options),
 	/**
@@ -3753,6 +3771,38 @@ export type StatusCount = {
 	count: number,
 };
 
+/**  What a check of `images` would ask, before anything is asked. */
+export type TagCheckPlan = {
+	/**
+	 *  The distinct images to ask, in the order given, at most
+	 *  [`MAX_IMAGES`] (a reference that does not parse is kept: its row
+	 *  gets the reason, and no host is contacted for it).
+	 */
+	images: string[],
+	/**  Distinct images left out by the cap. */
+	skipped: number,
+	/**
+	 *  Every registry the check would contact, sorted (`docker.io`,
+	 *  `ghcr.io`).
+	 */
+	hosts: string[],
+	/**
+	 *  The hosts of `hosts` the user has not allowed yet: the app asks
+	 *  before the check when this is not empty.
+	 */
+	needs_consent: string[],
+};
+
+/**  One image's answer in a check: its report, or why there is none. */
+export type TagCheckResult = {
+	/**  The image as it was asked for. */
+	image: string,
+	/**  Why there is no report (`""`: there is one). */
+	error: string,
+	/**  Empty when `error` is set. */
+	report: TagReport,
+};
+
 /**  Tags of one group, newest first, at most [`GROUP_MAX`]. */
 export type TagGroup = {
 	tags: TagInfo[],
@@ -4143,6 +4193,17 @@ export type WorkloadLogOptions_Serialize = {
 	tailLines: number | null,
 	sinceSeconds: number | null,
 	timestamps: boolean | null,
+};
+
+/**
+ *  The object to edit: `group` is `""` for core and the built-in groups
+ *  of the controllers (`apps`, `batch`), as the owner columns say them.
+ */
+export type WorkloadName = {
+	/**  The API group (`apps`, `batch`, `""` for a pod). */
+	group: string,
+	kind: string,
+	name: string,
 };
 
 /**  A change in which pods a merged stream is following. */

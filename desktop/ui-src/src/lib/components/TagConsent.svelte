@@ -4,7 +4,7 @@
 
   /** The consent asked before a registry is first contacted (#648): names
    *  every host, then Allow (until the app quits), Always allow (turns on
-   *  Settings → "Show available tags") or Cancel. Nothing is asked before
+   *  Settings → "Always allow registry look-ups") or Cancel. Nothing is asked before
    *  an answer. */
   let { hosts, answer }: { hosts: string[]; answer: (a: "once" | "always" | null) => void } = $props();
 
@@ -18,6 +18,8 @@
   }
 </script>
 
+<!-- Escape answers Cancel from any of its buttons. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   class="consent"
   role="group"
@@ -45,7 +47,7 @@
     <button
       type="button"
       class="btn small"
-      title="Turns on Settings → Clusters → Show available tags"
+      title="Turns on Settings → Clusters → Always allow registry look-ups"
       onclick={() => answer("always")}>Always allow</button
     >
     <button type="button" class="btn small" onclick={() => answer(null)}>Cancel</button>

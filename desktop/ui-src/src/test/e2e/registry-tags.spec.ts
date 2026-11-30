@@ -39,7 +39,8 @@ test("with the setting off, the first click asks inline, naming the host", async
   await tagsButton(page, "app").click();
   await prompt.getByRole("button", { name: "Allow", exact: true }).click();
   await expect(tagsBox(page, "app").getByTestId("tags-minor")).toContainText("1.29");
-  expect(await fake.calls("cmdUpdateSettings")).toHaveLength(0);
+  const saved = await fake.calls("cmdUpdateSettings");
+  expect(saved.filter((c) => "registry_tags" in (c.patch as object))).toHaveLength(0);
   // Another image on the same registry is not asked about again.
   await tagsButton(page, "sidecar").click();
   await expect(tagsBox(page, "sidecar").getByTestId("tags-minor")).toContainText("1.29");
@@ -80,7 +81,7 @@ test("Use <tag> opens the workload's YAML with the image changed, nothing applie
   await tagsButton(page, "app").click();
   await tagsBox(page, "app").getByRole("button", { name: "Use 1.29" }).click();
   // The pod's Deployment, on its YAML tab, with the edit not saved.
-  await expect(panel(page).locator(".title")).toHaveText("demo/web");
+  await expect(panel(page).locator("h2 .title")).toHaveText("demo/web");
   await expect(panel(page).getByRole("tab", { name: "YAML" })).toHaveAttribute("aria-selected", "true");
   const editor = panel(page).getByTestId("yaml-editor");
   await expect(editor).toContainText("image: nginx:1.29");
@@ -100,14 +101,14 @@ test("Use <tag> on a Job's pod says why not", async ({ page }) => {
   await tagsButton(page, "app").click();
   await tagsBox(page, "app").getByRole("button", { name: "Use 1.29" }).click();
   await expect(tagsBox(page, "app").getByTestId("use-error")).toContainText("Job migrate sets this pod's images");
-  await expect(panel(page).locator(".title")).toHaveText("demo/web-1");
+  await expect(panel(page).locator("h2 .title")).toHaveText("demo/web-1");
 });
 
 test("the setting is in Settings, Clusters, and saved", async ({ page }) => {
   const fake = await openApp(page);
   await page.keyboard.press("ControlOrMeta+,");
   await page.getByRole("tab", { name: "Clusters" }).click();
-  const box = page.getByTestId("registry-tags-settings").getByRole("checkbox", { name: "Show available tags" });
+  const box = page.getByTestId("registry-tags-settings").getByRole("checkbox", { name: "Always allow registry look-ups" });
   await expect(box).not.toBeChecked();
   await box.check();
   expect((await fake.lastCall("cmdUpdateSettings")).patch).toEqual({ registry_tags: true });

@@ -50,8 +50,10 @@ test("asks for consent naming every host, then badges each row by step", async (
   await expect(page.getByRole("columnheader", { name: "Image" })).toHaveCount(0);
 
   await checkButton(page).click();
-  // Both registries are named before either is asked.
-  await expect(consent(page)).toContainText("This asks Docker Hub and ghcr.io for their tags, from your computer.");
+  // Every registry is named before any is asked (the list has every
+  // namespace: coredns too).
+  await expect(consent(page)).toContainText("This asks these 3 registries for their tags, from your computer:");
+  await expect(consent(page).getByRole("listitem")).toHaveText(["Docker Hub", "ghcr.io", "registry.k8s.io"]);
   expect(await fake.calls("cmdRegistryTagsCheck")).toHaveLength(0);
   await consent(page).getByRole("button", { name: "Allow", exact: true }).click();
   await expect(consent(page)).toHaveCount(0);
@@ -77,7 +79,7 @@ test("asks for consent naming every host, then badges each row by step", async (
   expect(images).toHaveLength(new Set(images).size);
   expect(images).toContain("ghcr.io/shop/web:1.4.2");
   expect(images.some((i) => i.includes("@sha256"))).toBe(false);
-  expect(await fake.lastCall("cmdRegistryTagsAllow")).toEqual(expect.objectContaining({ hosts: ["docker.io", "ghcr.io"] }));
+  expect(await fake.lastCall("cmdRegistryTagsAllow")).toEqual(expect.objectContaining({ hosts: ["docker.io", "ghcr.io", "registry.k8s.io"] }));
   await expect(page.getByTestId("check-note")).toContainText("could not be checked");
   // No toast per image.
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -97,7 +99,8 @@ test("Cancel asks nothing; with the setting on there is no prompt", async ({ pag
   await checkButton(page).click();
   await consent(page).getByRole("button", { name: "Always allow" }).click();
   await expect(badge(page, "web-1")).toBeVisible();
-  expect((await fake.lastCall("cmdUpdateSettings")).patch).toEqual(expect.objectContaining({ registry_tags: true }));
+  const saved = await fake.calls("cmdUpdateSettings");
+  expect(saved.some((c) => (c.patch as { registry_tags?: boolean }).registry_tags === true)).toBe(true);
   await page.getByTestId("check-updates").getByRole("button", { name: "Refresh" }).click();
   await expect.poll(async () => (await fake.calls("cmdRegistryTagsCheck")).length).toBe(2);
   expect((await fake.lastCall("cmdRegistryTagsCheck")).refresh).toBe(true);
@@ -151,6 +154,6 @@ test("the Check button is only on Pods and the workload lists", async ({ page })
   await openApp(page);
   await openKind(page, "Deployments");
   await expect(page.getByTestId("check-updates")).toBeVisible();
-  await openKind(page, "ConfigMaps");
+  await openKind(page, "Nodes");
   await expect(page.getByTestId("check-updates")).toHaveCount(0);
 });

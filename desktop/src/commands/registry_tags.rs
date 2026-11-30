@@ -1,7 +1,7 @@
 //! Available tags (#539, #648): the newer tags of a container's image in
 //! its registry, for the pod and workload panels and the lists' "Check for
 //! updates". A registry is contacted only after a click, and only when the
-//! user allowed it: for good in Settings ("Show available tags", or
+//! user allowed it: for good in Settings ("Always allow registry look-ups", or
 //! "Always allow" in the prompt), or for this run of the app, host by host
 //! ("Allow", `cmd_registry_tags_allow`). The prompt names every host of
 //! `cmd_registry_tags_plan` first. Answers are cached for ten minutes
@@ -130,7 +130,10 @@ pub(crate) async fn cmd_registry_tags_check(
     let setting = settings.get().registry_tags;
     let out = check_images(cache(), &images, refresh, allowed(setting)).await;
     let failed = out.iter().filter(|r| !r.error.is_empty()).count();
-    tracing::info!("checked {} images for newer tags, {failed} failed", out.len());
+    tracing::info!(
+        "checked {} images for newer tags, {failed} failed",
+        out.len()
+    );
     Ok(out)
 }
 

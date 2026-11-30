@@ -67,12 +67,20 @@ pub async fn pod_template_owner(
         ("ReplicaSet", "apps") => Api::<ReplicaSet>::namespaced(client.clone(), namespace)
             .get(&owner.name)
             .await
-            .map(|rs| controller(&rs.metadata).filter(|o| o.kind == "Deployment").map(named))
+            .map(|rs| {
+                controller(&rs.metadata)
+                    .filter(|o| o.kind == "Deployment")
+                    .map(named)
+            })
             .with_context(|| format!("ReplicaSet {namespace}/{}", owner.name))?,
         ("Job", "batch") => Api::<Job>::namespaced(client.clone(), namespace)
             .get(&owner.name)
             .await
-            .map(|j| controller(&j.metadata).filter(|o| o.kind == "CronJob").map(named))
+            .map(|j| {
+                controller(&j.metadata)
+                    .filter(|o| o.kind == "CronJob")
+                    .map(named)
+            })
             .with_context(|| format!("Job {namespace}/{}", owner.name))?,
         _ => None,
     };

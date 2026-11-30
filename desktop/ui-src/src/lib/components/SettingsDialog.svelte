@@ -593,8 +593,8 @@
       <legend>Container images</legend>
       <div class="setting">
         <div class="text">
-          <label class="name" for="set-registry-tags">Show available tags</label>
-          <p class="desc">An Available tags button by each image, which asks its registry on a click.</p>
+          <label class="name" for="set-registry-tags">Always allow registry look-ups</label>
+          <p class="desc">Available tags and Check for updates ask the registries without asking you first.</p>
         </div>
         <input
           id="set-registry-tags"
@@ -606,8 +606,9 @@
       <details class="more">
         <summary>Details</summary>
         <p>
-          In the pod and workload panels. The registry is asked from this computer, over HTTPS only. Private
-          registries use your docker login, never the cluster's pull secrets. Nothing is asked until you click.
+          Off, the first look-up at a registry asks first, naming it. The registry is asked from this computer, over
+          HTTPS only. Private registries use your docker login, never the cluster's pull secrets. Nothing is asked
+          until you click.
         </p>
       </details>
     </fieldset>
