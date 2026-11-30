@@ -40,15 +40,23 @@
 
   /** The click: ask first when the registry is not allowed yet. */
   async function start() {
+    // "Asking…" from the click on: the plan is a step of the same answer.
+    const id = ++seq;
     open = true;
+    loading = true;
     error = "";
+    report = null;
     try {
       const plan = await commands.cmdRegistryTagsPlan([image]);
+      if (id !== seq) return;
       if (plan.needs_consent.length > 0) {
+        loading = false;
         consent = plan.hosts;
         return;
       }
     } catch (e) {
+      if (id !== seq) return;
+      loading = false;
       error = String(e);
       return;
     }

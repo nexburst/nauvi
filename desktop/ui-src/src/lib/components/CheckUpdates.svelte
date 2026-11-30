@@ -37,7 +37,9 @@
     <button
       type="button"
       class="btn"
-      title="Ask the registries which newer tags the images shown have"
+      title={note && !busy
+        ? `${note.text}. Check again (answers are reused for ten minutes)`
+        : "Ask the registries which newer tags the images shown have"}
       aria-label="Check for updates"
       disabled={!ready || !!tagChecks.busy}
       aria-busy={busy}
@@ -46,10 +48,19 @@
         >{busy ? "Checking…" : "Check for updates"}</span
       ></button
     >
+    <!-- What the last check found, for a screen reader; the badges and
+         the button's tooltip show it. -->
+    <span class="sr-only" role="status" data-testid="check-note">{note && !busy ? note.text : ""}</span>
     {#if note && !busy}
-      <span class="note muted" role="status" data-testid="check-note" title={note.text}>{note.text}</span>
-      <button type="button" class="link" title="Ask the registries again, past the ten-minute cache" onclick={() => run(true)}
-        >Refresh</button
+      <button
+        type="button"
+        class="btn refresh"
+        aria-label="Refresh"
+        title="Ask the registries again, past the ten-minute cache"
+        onclick={() => run(true)}
+        ><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"
+          ><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8" /></svg
+        ></button
       >
     {/if}
     {#if consent}
@@ -65,8 +76,20 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
     min-width: 0;
+    flex-shrink: 0;
+  }
+  .refresh {
+    padding: 4px 6px;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .btn {
     display: inline-flex;
@@ -83,29 +106,12 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .note {
-    font-size: 12px;
-    max-width: 280px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .link {
-    background: transparent;
-    border: none;
-    color: var(--accent);
-    padding: 0;
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .link:hover {
-    text-decoration: underline;
-  }
   .pop {
     position: absolute;
     top: calc(100% + 6px);
-    left: 0;
+    /* Under the button, towards the table: it is never near the window's
+       left edge (the namespace picker and the filter come first). */
+    right: 0;
     z-index: 30;
     width: 320px;
     max-width: calc(100vw - 32px);
@@ -113,8 +119,7 @@
   }
   /* Beside the inspector: the button keeps its icon. */
   @container toolbar (max-width: 720px) {
-    .label,
-    .note {
+    .label {
       display: none;
     }
   }

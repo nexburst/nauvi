@@ -27,13 +27,19 @@
     min-width: 0;
   }
   .name {
-    min-width: 0;
+    /* A few letters of the image stay when the cell is narrow. */
+    flex: 0 1 auto;
+    min-width: 3em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .badge {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     padding: 0 5px;
     border-radius: 8px;
     font-size: 11px;
