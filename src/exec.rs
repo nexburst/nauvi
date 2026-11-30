@@ -14,8 +14,25 @@ use tokio::sync::mpsc::Sender;
 // Pod exec.
 // ---------------------------------------------------------------------------
 
-/// Open an interactive TTY shell (`/bin/sh`) in a pod. The caller drives
-/// stdin/stdout/stderr and the terminal size on the returned process.
+/// The script [`exec_pod`] runs with `/bin/sh -c`: the best shell the
+/// container has, `bash`, then `ash` (busybox, Alpine), then `/bin/sh`
+/// itself. `dash`, Debian's `/bin/sh`, has no line editing, so without this
+/// Tab and the arrow keys did nothing in Debian images (#646). `exec`
+/// replaces the script's shell, so no extra process stays behind and
+/// [`end_shell`] reaches the interactive shell directly. A constant: no
+/// user or cluster input ever goes into it.
+pub const SHELL_SCRIPT: &str = "if command -v bash >/dev/null 2>&1; then exec bash; \
+     elif command -v ash >/dev/null 2>&1; then exec ash; \
+     else exec /bin/sh; fi";
+
+/// The command [`exec_pod`] runs: `/bin/sh -c` [`SHELL_SCRIPT`]. An image
+/// without `/bin/sh` fails as before, with the runtime's plain error.
+pub fn shell_command() -> [&'static str; 3] {
+    ["/bin/sh", "-c", SHELL_SCRIPT]
+}
+
+/// Open an interactive TTY shell ([`shell_command`]) in a pod. The caller
+/// drives stdin/stdout/stderr and the terminal size on the returned process.
 pub async fn exec_pod(
     client: &Client,
     namespace: &str,
@@ -25,7 +42,7 @@ pub async fn exec_pod(
     let pods: Api<Pod> = Api::namespaced(client.clone(), namespace);
     let mut params = AttachParams::interactive_tty();
     params.container = container.map(str::to_string);
-    Ok(pods.exec(name, ["/bin/sh"], &params).await?)
+    Ok(pods.exec(name, shell_command(), &params).await?)
 }
 
 /// What [`end_shell`] types into a shell: Ctrl-C (stops the foreground
@@ -247,6 +264,36 @@ mod tests {
         }
         let s = status(serde_json::json!({ "status": "Failure" }));
         assert_eq!(failure_of(&s), (1, "the command could not be run".into()));
+    }
+
+    #[test]
+    fn the_pod_shell_prefers_bash_then_ash_then_sh() {
+        let [sh, c, script] = shell_command();
+        assert_eq!((sh, c), ("/bin/sh", "-c"));
+        let bash = script.find("exec bash").unwrap();
+        let ash = script.find("exec ash").unwrap();
+        let sh = script.find("exec /bin/sh").unwrap();
+        assert!(bash < ash && ash < sh, "{script}");
+        // Every branch replaces the script's shell: nothing stays behind.
+        assert_eq!(script.matches("exec ").count(), 3, "{script}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_pod_shell_script_parses_in_a_posix_sh() {
+        // The same /bin/sh -c, with each `exec` turned into an echo.
+        let [sh, c, script] = shell_command();
+        let probe = script
+            .replace("exec bash", "echo bash")
+            .replace("exec ash", "echo ash")
+            .replace("exec /bin/sh", "echo sh");
+        let out = std::process::Command::new(sh)
+            .args([c, probe.as_str()])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        let got = String::from_utf8(out.stdout).unwrap();
+        assert!(["bash\n", "ash\n", "sh\n"].contains(&got.as_str()), "{got}");
     }
 
     #[tokio::test(start_paused = true)]
