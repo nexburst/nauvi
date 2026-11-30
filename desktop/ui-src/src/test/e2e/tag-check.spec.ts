@@ -97,7 +97,7 @@ test("Cancel asks nothing; with the setting on there is no prompt", async ({ pag
 
   // Always allow turns the setting on: the next check asks nothing first.
   await checkButton(page).click();
-  await consent(page).getByRole("button", { name: "Always allow" }).click();
+  await consent(page).getByRole("button", { name: "Always allow any registry" }).click();
   await expect(badge(page, "web-1")).toBeVisible();
   const saved = await fake.calls("cmdUpdateSettings");
   expect(saved.some((c) => (c.patch as { registry_tags?: boolean }).registry_tags === true)).toBe(true);

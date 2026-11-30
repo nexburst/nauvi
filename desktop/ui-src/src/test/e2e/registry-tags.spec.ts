@@ -52,15 +52,12 @@ test("Always allow turns the setting on", async ({ page }) => {
   const fake = await openApp(page);
   await openWeb1(page);
   await tagsButton(page, "app").click();
-  await card(page, "app").getByTestId("tag-consent").getByRole("button", { name: "Always allow" }).click();
+  await card(page, "app").getByTestId("tag-consent").getByRole("button", { name: "Always allow any registry" }).click();
   await expect(tagsBox(page, "app").getByTestId("tags-minor")).toContainText("1.29");
   expect((await fake.lastCall("cmdUpdateSettings")).patch).toEqual({ registry_tags: true });
 });
 
-test("Use <tag> opens the workload's YAML with the image changed, nothing applied", async ({ page }) => {
-  const fake = await openApp(page, (cluster) => {
-    cluster.settings = { ...cluster.settings, registry_tags: true };
-    cluster.yaml["apps/v1/deployments|demo/web"] = [
+const WEB_YAML = [
       "apiVersion: apps/v1",
       "kind: Deployment",
       "metadata:",
@@ -76,7 +73,12 @@ test("Use <tag> opens the workload's YAML with the image changed, nothing applie
       "        name: sidecar",
       "",
     ].join("\n");
+
+test("Use <tag> opens the workload's YAML with the image changed, nothing applied", async ({ page }) => {
+  const fake = await openApp(page, (cluster) => {
+    cluster.settings = { ...cluster.settings, registry_tags: true };
   });
+  await page.evaluate((y) => (window.__fake.cluster.yaml["apps/v1/deployments|demo/web"] = y), WEB_YAML);
   await openWeb1(page);
   await tagsButton(page, "app").click();
   await tagsBox(page, "app").getByRole("button", { name: "Use 1.29" }).click();
@@ -84,7 +86,7 @@ test("Use <tag> opens the workload's YAML with the image changed, nothing applie
   await expect(panel(page).locator("h2 .title")).toHaveText("demo/web");
   await expect(panel(page).getByRole("tab", { name: "YAML" })).toHaveAttribute("aria-selected", "true");
   const editor = panel(page).getByTestId("yaml-editor");
-  await expect(editor).toContainText("image: nginx:1.29");
+  await expect(editor).toContainText('image: "nginx:1.29"');
   await expect(editor).toContainText("image: envoyproxy/envoy:v1.31.0");
   await expect(panel(page)).toContainText("Changed the image of app to nginx:1.29. Review the change and save to apply it.");
   await expect(panel(page).getByTestId("yaml-review")).toBeEnabled();
@@ -92,17 +94,44 @@ test("Use <tag> opens the workload's YAML with the image changed, nothing applie
   expect(await fake.calls("cmdApplyResourceYaml")).toHaveLength(0);
 });
 
-test("Use <tag> on a Job's pod says why not", async ({ page }) => {
-  await openApp(page, (cluster) => {
+test("a Use <tag> edit whose YAML failed to load is not applied to a later opening", async ({ page }) => {
+  const fake = await openApp(page, (cluster) => {
     cluster.settings = { ...cluster.settings, registry_tags: true };
-    cluster.podTemplateOwners = { "web-1": { group: "batch", kind: "Job", name: "migrate" } };
   });
+  await page.evaluate((y) => (window.__fake.cluster.yaml["apps/v1/deployments|demo/web"] = y), WEB_YAML);
   await openWeb1(page);
   await tagsButton(page, "app").click();
+  await fake.failNext("cmdGetResourceYaml", 'deployments.apps "web" is forbidden');
   await tagsBox(page, "app").getByRole("button", { name: "Use 1.29" }).click();
-  await expect(tagsBox(page, "app").getByTestId("use-error")).toContainText("Job migrate sets this pod's images");
-  await expect(panel(page).locator("h2 .title")).toHaveText("demo/web-1");
+  await expect(panel(page).locator("h2 .title")).toHaveText("demo/web");
+  await expect(panel(page)).toContainText("Could not load YAML");
+  // Later, the same Deployment's YAML opened from its list: as it is.
+  await openKind(page, "Deployments");
+  await row(page, "web").click();
+  await panel(page).getByRole("tab", { name: "YAML" }).click();
+  const editor = panel(page).getByTestId("yaml-editor");
+  await expect(editor).toContainText("image: nginx:1.27");
+  await expect(editor).not.toContainText("nginx:1.29");
+  await expect(panel(page)).not.toContainText("Changed the image");
 });
+
+for (const why of [
+  "Job migrate sets the images of pod web-1, and a Job's pod template cannot be changed. Run a new Job with the image you want.",
+  "Pod web-1 is a static pod: node kind-control-plane runs it from a manifest file on the node, so its image can only be changed in that file.",
+]) {
+  test(`Use <tag> says why not: ${why.split(" ").slice(0, 3).join(" ")}`, async ({ page }) => {
+    await openApp(page, (cluster) => {
+      cluster.settings = { ...cluster.settings, registry_tags: true };
+    });
+    await page.evaluate((w) => (window.__fake.cluster.podTemplateOwners = { "web-1": w }), why);
+    await openWeb1(page);
+    await tagsButton(page, "app").click();
+    await tagsBox(page, "app").getByRole("button", { name: "Use 1.29" }).click();
+    // Said as the backend says it, with nothing opened.
+    await expect(tagsBox(page, "app").getByTestId("use-error")).toHaveText(why);
+    await expect(panel(page).locator("h2 .title")).toHaveText("demo/web-1");
+  });
+}
 
 test("the setting is in Settings, Clusters, and saved", async ({ page }) => {
   const fake = await openApp(page);
@@ -249,6 +278,6 @@ test("Use <tag> in the workload panel edits its own YAML", async ({ page }) => {
   await row(page, "web").click();
   await tagsButton(page, "web").click();
   await tagsBox(page, "web").getByRole("button", { name: "Use 1.29" }).click();
-  await expect(panel(page).getByTestId("yaml-editor")).toContainText("image: nginx:1.29");
+  await expect(panel(page).getByTestId("yaml-editor")).toContainText('image: "nginx:1.29"');
   expect(await fake.calls("cmdApplyResourceYaml")).toHaveLength(0);
 });

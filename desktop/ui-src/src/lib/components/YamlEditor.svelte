@@ -24,10 +24,13 @@
   import type { Target } from "../stores/detail.svelte";
   import { confirmDiscard, markSaved, markUnsaved } from "../stores/unsaved.svelte";
   import { errorLine, resourceVersionOf } from "../yamlEdit";
-  import { takeImageEdit } from "../stores/imageEdit.svelte";
+  import { dropImageEdit, takeImageEdit } from "../stores/imageEdit.svelte";
+  import { detail } from "../stores/detail.svelte";
   import type { DiffLayout } from "../editor/setup";
 
   let { target }: { target: Target } = $props();
+  /** The panel opening this editor belongs to ("Use <tag>", #648). */
+  const opening = detail.nonce;
 
   // The panel is remounted for every object, so `target` is fixed here.
   // svelte-ignore state_referenced_locally
@@ -120,6 +123,8 @@
     } catch (e) {
       base = text = "";
       status = "Could not load YAML: " + e;
+      // "Use <tag>" (#648) is not applied to a later opening.
+      dropImageEdit(opening);
     }
   }
 
@@ -267,7 +272,7 @@
   /** "Use <tag>" (#648) opened this editor: the image changed in the
    *  text, nothing applied until the user reviews and saves. */
   function useImageEdit() {
-    const edit = takeImageEdit(target, text);
+    const edit = takeImageEdit(target, opening, text);
     if (!edit) return;
     text = edit.text;
     status = edit.note;
@@ -283,6 +288,8 @@
   });
 
   onDestroy(() => {
+    // Gone before it loaded: a waiting "Use <tag>" edit is not kept.
+    if (!loaded) dropImageEdit(opening);
     // Still registered as unsaved: the guard asks before dropping these.
     if (dirty) drafts.set(id, { base, text, resourceVersion, revealed });
   });

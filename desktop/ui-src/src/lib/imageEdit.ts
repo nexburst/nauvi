@@ -50,9 +50,12 @@ export function setContainerImage(
     const raw = lines[imageAt - 1];
     const f = field(raw);
     if (!f || f.key !== "image") return null;
-    // Keep the indent, the dash and the key as written; replace the value.
+    // Keep the indent, the dash and the key as written; replace the value,
+    // quoted: a registry written as an IPv6 literal (`[fd00::1]:5000/app`)
+    // would start a YAML flow sequence unquoted. JSON's double-quoted
+    // string is a YAML one too.
     const colon = raw.indexOf(":", raw.indexOf("image"));
-    lines[imageAt - 1] = `${raw.slice(0, colon + 1)} ${image}`;
+    lines[imageAt - 1] = `${raw.slice(0, colon + 1)} ${JSON.stringify(image)}`;
     return lines.join("\n");
   }
   return null;

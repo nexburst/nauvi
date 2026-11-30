@@ -3,9 +3,10 @@
   import { registryName } from "../registryTags";
 
   /** The consent asked before a registry is first contacted (#648): names
-   *  every host, then Allow (until the app quits), Always allow (turns on
-   *  Settings → "Always allow registry look-ups") or Cancel. Nothing is asked before
-   *  an answer. */
+   *  every host, then Allow (these hosts, until the app quits), Always
+   *  allow any registry (turns on Settings → "Always allow registry
+   *  look-ups", for every registry, not only these) or Cancel. Nothing is
+   *  asked before an answer. */
   let { hosts, answer }: { hosts: string[]; answer: (a: "once" | "always" | null) => void } = $props();
 
   const names = $derived(hosts.map(registryName));
@@ -47,8 +48,8 @@
     <button
       type="button"
       class="btn small"
-      title="Turns on Settings → Clusters → Always allow registry look-ups"
-      onclick={() => answer("always")}>Always allow</button
+      title="Turns on Settings → Clusters → Always allow registry look-ups: any registry is asked without this prompt"
+      onclick={() => answer("always")}>Always allow any registry</button
     >
     <button type="button" class="btn small" onclick={() => answer(null)}>Cancel</button>
   </div>

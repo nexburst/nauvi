@@ -62,6 +62,10 @@ export interface Column {
   draw?: "containers" | "rollout" | "image";
   /** The Image cell's newer-tag badge after a check (#648). */
   badge?(row: Row): TagBadge | null;
+  /** How the column is fitted now, when that changes (`fit` otherwise):
+   *  the Image column once it has badges (#648). A method, so it survives
+   *  `{ ...column }`. */
+  fitNow?(): Fit;
   /** "end": a number, right-aligned with its header (#614). */
   align?: "end";
 }
@@ -187,11 +191,25 @@ function baseFit(def: ColumnDef): Fit {
 /** The px drawn before a status cell's text: its icon and the gap. */
 export const STATUS_ICON_PX = 20;
 
+/** An Image column with badges (#648): as wide as its widest name and
+ *  badge, up to `max`, and never narrower than they are. */
+export const IMAGE_BADGE_FIT: Fit = { min: 120, max: 360, grow: 0, give: 0 };
+
+/** A badge's padding and border, and its gap after the image, less the
+ *  space its text is measured with (ImageTagCell.svelte). */
+export const BADGE_PX = 16;
+
+/** Whether an Image cell's text ends with a badge (`… ↑1.38`, `… ?`). */
+function hasBadge(text: string): boolean {
+  return / (↑\S+|\?)$/.test(text);
+}
+
 /** The px a cell of `col` showing `text` takes, padding included: what is
  *  drawn in it (squares, an icon) as well as the text. */
 export function cellWidth(col: Column, text: string, measure: Measure): number {
   if (col.draw === "containers") return CELL_PAD + parseContainers(text).length * 13;
   if (col.draw === "rollout") return CELL_PAD + STATUS_ICON_PX + measure(text);
+  if (col.draw === "image" && hasBadge(text)) return CELL_PAD + measure(text) + BADGE_PX;
   const lead = col.cls ? STATUS_ICON_PX : 0;
   // A metric's sparkline may follow its value.
   const spark = col.spark && text !== "—" ? SPARK_PX : 0;
@@ -373,6 +391,10 @@ function column(def: ColumnDef, index: number, kind: ResourceKind): Column {
         },
         badge,
         draw: "image",
+        // With badges, the cell is never cut below its name and badge
+        // (#648): `busybox:1.36 ↑1.38` stays whole, and other columns give
+        // way first. The user turned the column on (or the check did).
+        fitNow: () => (tagChecks.results.size > 0 ? IMAGE_BADGE_FIT : base.fit),
       };
     }
     default:

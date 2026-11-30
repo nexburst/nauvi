@@ -37,6 +37,7 @@ import { byTestId } from "../lib/app.mjs";
 import { deleteNamespace, kubectl, podNames, tempNamespace, waitPodReady } from "../lib/cluster.mjs";
 import { panelText, panelTitle, setTheme } from "../lib/panels.mjs";
 import { createProfile } from "../lib/profile.mjs";
+import { resizeWindow } from "../lib/window.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
 import { answerDiscard, editor, editorValue } from "./area-2-helpers.mjs";
 
@@ -230,6 +231,35 @@ const badges = (app) =>
     return [c[1]?.getAttribute("aria-label") ?? c[1]?.textContent.trim(), b ? b.textContent.trim() + "/" + b.dataset.tone : ""];
   }))`);
 
+/** Image cells whose name is cut or whose badge is cut or clipped (#648):
+ *  the column is fitted to the name and its badge. */
+const cutImageCells = (app) =>
+  app.js(`return Array.from(document.querySelectorAll('[data-testid="resource-row"] [data-col="image"]')).flatMap((cell) => {
+    const name = cell.querySelector(".name");
+    const badge = cell.querySelector('[data-testid="tag-badge"]');
+    if (!name || !badge) return [];
+    const out = [];
+    if (name.scrollWidth > name.clientWidth + 1) out.push("name cut: " + name.textContent);
+    if (badge.scrollWidth > badge.clientWidth + 1) out.push("badge cut: " + badge.textContent);
+    if (badge.getBoundingClientRect().right > cell.getBoundingClientRect().right + 0.5) out.push("badge clipped: " + badge.textContent);
+    return out;
+  })`);
+
+/** At `width` x 800 (768 below 1280): the badges whole, and a screenshot. */
+async function badgesAt(app, width, label) {
+  await resizeWindow(app, width, width < 1280 ? 768 : 800);
+  // The columns are fitted again after a resize.
+  const cut = await app.waitFor(
+    async () => {
+      const c = await cutImageCells(app);
+      return c.length === 0 ? c : null;
+    },
+    { timeout: 5_000, message: "image cells whole" },
+  ).catch(async () => cutImageCells(app));
+  await app.shot(label);
+  assert.deepEqual(cut, [], `the image and its badge whole at ${width} px`);
+}
+
 describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
   before(async () => {
     await startServer();
@@ -270,7 +300,7 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     const text = await app.waitFor(async () => (await consentText(app)) || null, { message: "the consent prompt" });
     console.log(`consent: ${JSON.stringify(text)}`);
     assert.match(text, /This asks Docker Hub for its tags, from your computer\./);
-    assert.match(text, /Allow\s+Always allow\s+Cancel/);
+    assert.match(text, /Allow\s+Always allow any registry\s+Cancel/);
     assert.deepEqual(served.requests, [], "nothing is asked before an answer");
     await app.js(`document.querySelector('[data-testid="tag-consent"]')?.scrollIntoView({ block: "center" })`);
     await app.shot("consent prompt in the panel");
@@ -331,7 +361,7 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     // Another host: asked again, and Always allow turns the setting on.
     const prompt = await app.waitFor(async () => (await consentText(app)) || null, { message: "the consent prompt" });
     assert.ok(prompt.includes(authority), prompt);
-    await consentButton(app, "Always allow");
+    await consentButton(app, "Always allow any registry");
     await app.waitFor(async () => profile.settings()?.registry_tags === true, { message: "registry_tags saved" });
     const text = await answer(app, "app");
     console.log(`private: ${JSON.stringify(text)}`);
@@ -389,7 +419,7 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     await (await app.find(By.xpath("//*[@aria-label='Available tags of web']//button[normalize-space()='Use 1.38']"))).click();
     await app.waitFor(async () => (await panelTitle(app)).includes(`${ns}/qa-deploy`), { message: "the Deployment's panel" });
     const el = await editor(app, "yaml-editor");
-    await app.waitFor(async () => (await editorValue(app, el)).includes("image: busybox:1.38"), {
+    await app.waitFor(async () => (await editorValue(app, el)).includes('image: "busybox:1.38"'), {
       message: "the image changed in the editor",
     });
     const page = await panelText(app);
@@ -461,6 +491,13 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     assert.equal(await app.js(`return document.querySelectorAll('[role="alert"]').length`), 0, "no toast per image");
   });
 
+  it("the image and its badge stay whole at 1280 and 1024 px", T, async () => {
+    const { app } = s;
+    await badgesAt(app, 1280, "list badges 1280");
+    await badgesAt(app, 1024, "list badges 1024");
+    await resizeWindow(app, 1280, 800);
+  });
+
   it("the Workloads overview says what the check found", T, async () => {
     const { app } = s;
     await app.nav("Workloads overview");
@@ -478,7 +515,9 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     await app.nav("Pods");
     await app.filter(ns);
     await app.waitFor(async () => Object.values(await badges(app)).filter(Boolean).length >= 3, { message: "the badges" });
-    await app.shot("list badges dark");
+    await badgesAt(app, 1280, "list badges dark");
+    await badgesAt(app, 1024, "list badges dark 1024");
+    await resizeWindow(app, 1280, 800);
     await app.openDetail("Pods", ns, "qa-tags");
     await clickTags(app, "old");
     await answer(app, "old");

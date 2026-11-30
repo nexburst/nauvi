@@ -11,7 +11,10 @@ import {
   shownColumns,
   cellWidth,
   imageCell,
+  BADGE_PX,
+  IMAGE_BADGE_FIT,
 } from "./columns";
+import { tagChecks } from "./stores/tagCheck.svelte";
 import type { Ctx, Metrics } from "./columns";
 
 function kindWith(kinds: [string, ColumnKind][], kind = "Pod", group = ""): ResourceKind {
@@ -313,5 +316,25 @@ describe("the Image column (#547)", () => {
     expect(image.text(r, ctx)).toBe("web:1.4.2 +1");
     expect(image.sort(r, ctx)).toBe("web:1.4.2 +1");
     expect(image.title?.(r, "local", ctx)).toBe(cell);
+  });
+
+  it("is fitted to the image and its badge once a check found one (#648)", () => {
+    const [image] = columnsFor(kindWith([["image", "image"]]));
+    const m = (t: string) => t.length * 7;
+    // The badge's padding, border and gap are counted, not only its text.
+    expect(cellWidth(image, "busybox:1.36 ↑1.38", m)).toBe(16 + 18 * 7 + BADGE_PX);
+    expect(cellWidth(image, "redis:7 ?", m)).toBe(16 + 9 * 7 + BADGE_PX);
+    expect(cellWidth(image, "busybox:1.36 +1", m)).toBe(16 + 15 * 7);
+    // Without results it gives way like other text; with them, never.
+    expect(image.fitNow?.()).toEqual(image.fit);
+    expect(image.fit.give).toBeGreaterThan(0);
+    const before = tagChecks.results;
+    tagChecks.results = new Map([["docker.io/library/busybox:1.36", { image: "busybox:1.36", error: "" } as never]]);
+    try {
+      expect(image.fitNow?.()).toEqual(IMAGE_BADGE_FIT);
+      expect(IMAGE_BADGE_FIT.give).toBe(0);
+    } finally {
+      tagChecks.results = before;
+    }
   });
 });

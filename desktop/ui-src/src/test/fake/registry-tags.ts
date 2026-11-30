@@ -84,8 +84,12 @@ export function registryTagsHandlers(s: FakeState) {
         return typeof a === "string" ? { image, error: a, report: nginxReport("") } : { image, error: "", report: { ...a, image } };
       });
     },
-    cmdPodTemplateOwner: (_namespace: string, pod: string): WorkloadName =>
-      s.cluster.podTemplateOwners?.[pod] ?? { group: "apps", kind: "Deployment", name: "web" },
+    cmdPodTemplateOwner: (_namespace: string, pod: string): WorkloadName => {
+      // A string: the backend's refusal (a Job, a static pod).
+      const w = s.cluster.podTemplateOwners?.[pod] ?? { group: "apps", kind: "Deployment", name: "web" };
+      if (typeof w === "string") throw w;
+      return w;
+    },
     cmdWorkloadImages: (_resource: unknown, _namespace: string, name: string): ContainerImage[] =>
       s.cluster.workloadImages?.[name] ?? [{ container: name, image: "nginx:1.27", kind: "regular" }],
   } satisfies AreaHandlers;

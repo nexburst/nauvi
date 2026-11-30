@@ -66,15 +66,18 @@ export class TableFit {
   readonly #all: { col: Column; input: FitInput }[] = $derived.by(() => {
     const user = this.src.userWidths();
     const sort = this.src.sortKey();
-    return this.src.columns().map((c) => ({
-      col: c,
-      input: {
-        // The sorted column is never hidden for room (#614).
-        fit: c.key === sort && c.fit.hide ? { ...c.fit, hide: undefined } : c.fit,
-        natural: this.natural(c.key) ?? c.fit.min,
-        user: this.dragging?.key === c.key ? this.dragging.px : user[c.key],
-      },
-    }));
+    return this.src.columns().map((c) => {
+      const fit = c.fitNow?.() ?? c.fit;
+      return {
+        col: c,
+        input: {
+          // The sorted column is never hidden for room (#614).
+          fit: c.key === sort && fit.hide ? { ...fit, hide: undefined } : fit,
+          natural: this.natural(c.key) ?? fit.min,
+          user: this.dragging?.key === c.key ? this.dragging.px : user[c.key],
+        },
+      };
+    });
   });
   /** The ones there is room for (#614): QoS, IP, then Node go when even
    *  cut the columns are wider than the table. What the table draws.
