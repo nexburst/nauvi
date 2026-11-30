@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "../icons/Icon.svelte";
   import type { AiObject } from "../askAi";
-  import { oneLine } from "../askAi";
+  import { objectSubject } from "../askAi";
   import { addToAiContext, aiContextRefused } from "../stores/aiContext.svelte";
 
   /** "Add to Ask AI" on a Problem group or Warning group row (#608): puts
@@ -9,7 +9,8 @@
    *  tooltip) when it is already there or the list is full. */
   let { object }: { object: AiObject } = $props();
 
-  const who = $derived(`${oneLine(object.kind)} ${object.namespace ? `${oneLine(object.namespace)}/` : ""}${oneLine(object.name)}`);
+  // As the prompt names it (#643).
+  const who = $derived(objectSubject(object.kind, object.namespace, object.name));
   const refused = $derived(aiContextRefused(object));
 </script>
 

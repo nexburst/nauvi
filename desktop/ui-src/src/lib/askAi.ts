@@ -76,6 +76,10 @@ export function promptKind(kind: string): string {
   return KIND_SHAPE.test(kind) ? kind : "object";
 }
 
+/** Double quotes, ASCII and look-alikes (curly, fullwidth), that would
+ *  close a quoted name or reason in a prompt; they become `'` (#643). */
+const QUOTES = /["\u201C\u201D\uFF02]/g;
+
 /** A Kubernetes name's shape (a DNS subdomain), at most 253 characters. */
 const NAME_SHAPE = /^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$/;
 
@@ -85,12 +89,14 @@ const NAME_SHAPE = /^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$/;
 export function promptName(name: string, max = NAME_MAX): string {
   const n = oneLine(name, 254);
   if (n.length <= 253 && NAME_SHAPE.test(n)) return n.slice(0, Math.max(0, max));
-  return `"${n.replace(/"/g, "'").slice(0, Math.max(0, max - 2))}"`;
+  return `"${n.replace(QUOTES, "'").slice(0, Math.max(0, max - 2))}"`;
 }
 
 /** "Pod demo/web-1": the kind, namespace and name, each through its rule.
- *  The name gives way so it fits in `max`, and keeps its quotes. */
-function objectSubject(kind: string, namespace: string, name: string, max = Infinity): string {
+ *  The name gives way so it fits in `max`, and keeps its quotes. The Ask
+ *  AI list and its add button show this too, so what the user reviews is
+ *  what the prompt says (#643). */
+export function objectSubject(kind: string, namespace: string, name: string, max = Infinity): string {
   const prefix = `${promptKind(kind)} ${namespace ? `${oneLine(namespace)}/` : ""}`;
   return prefix + promptName(name, Math.min(NAME_MAX, max - prefix.length));
 }
@@ -263,7 +269,7 @@ const OWN_STATE = /^(Pending for( \d{1,4}[ydhms]){1,2}|Not ready( \(unknown\))?|
  *  sentence above all, in quotes, so it reads as data (ADR 0010). */
 export function promptReason(reason: string): string {
   const r = oneLine(reason).slice(0, REASON_MAX);
-  return /^[A-Za-z][A-Za-z0-9]*$/.test(r) || OWN_STATE.test(r) ? r : `"${r.replace(/"/g, "'")}"`;
+  return /^[A-Za-z][A-Za-z0-9]*$/.test(r) || OWN_STATE.test(r) ? r : `"${r.replace(QUOTES, "'")}"`;
 }
 
 /** What a started session got, in words. */

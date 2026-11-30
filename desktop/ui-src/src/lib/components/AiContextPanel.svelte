@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import Icon from "../icons/Icon.svelte";
-  import { issueShort, objectsText, oneLine } from "../askAi";
+  import { issueShort, objectSubject, objectsText } from "../askAi";
   import { AI_CONTEXT_MAX, objectKey } from "../aiContext";
   import { keyboard } from "../stores/keyboard.svelte";
   import { aiContextList, aiContextPanel, clearAiContext, removeFromAiContext } from "../stores/aiContext.svelte";
@@ -35,8 +35,8 @@
     openAskAiAbout();
   }
 
-  const subject = (o: (typeof list)[number]) =>
-    `${oneLine(o.kind)} ${o.namespace ? `${oneLine(o.namespace)}/` : ""}${oneLine(o.name)}`;
+  // As the prompt names it (#643): a hostile kind reads "object", an odd name quoted.
+  const subject = (o: (typeof list)[number]) => objectSubject(o.kind, o.namespace, o.name);
 </script>
 
 <svelte:window {onkeydown} />
