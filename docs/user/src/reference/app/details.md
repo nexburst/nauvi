@@ -80,9 +80,8 @@ volume is.
   read the Secret, the row says so.
 - Values in command lines that look like secrets (`--token=`, `--password`,
   `…PASSWORD=`, passwords in URLs) are shown as `••••`.
-- With **Show available tags** on (Settings → Clusters), **Available tags**
-  under the image lists its newer tags, and says whether the tag was pushed
-  again in the registry
+- **Available tags** under the image lists its newer tags, says whether the
+  tag was pushed again in the registry, and offers **Use <tag>**
   ([Find a newer tag](../../how-to/image-tags.md)).
 - With [image security](../../how-to/image-security.md) on, a **Vulns** line
   gives the image's verdict ("2 critical and 5 high. All 7 have a fix."),
@@ -115,9 +114,8 @@ tab shows it as stored.
 
 - Deployments, StatefulSets, DaemonSets, ReplicaSets and Jobs chart the summed
   CPU and memory of their pods.
-- With **Show available tags** on, their panels, and a CronJob's, have an
-  **Images** section: the pod template's containers and images, each with an
-  **Available tags** button
+- Their panels, and a CronJob's, have an **Images** section: the pod
+  template's containers and images, each with an **Available tags** button
   ([Find a newer tag](../../how-to/image-tags.md)).
 - With [image security](../../how-to/image-security.md) on, a **Security**
   tab shows the verdict for each image the workload (or CronJob) runs, with **Show

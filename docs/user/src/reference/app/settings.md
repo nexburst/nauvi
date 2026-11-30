@@ -33,9 +33,9 @@ They hold:
 - **Updates**: **Check for updates automatically** (on start, then about
   every 12 hours), and a button to check now
   ([Update](../../how-to/update.md)).
-- **Container images**: **Show available tags** (off by default) adds an
-  **Available tags** button by each image in the pod and workload panels
-  ([Find a newer tag](../../how-to/image-tags.md)).
+- **Container images**: **Always allow registry look-ups** (off by default)
+  lets **Available tags** and **Check for updates** ask any registry without
+  asking you first ([Find a newer tag](../../how-to/image-tags.md)).
 - **Local terminal**: "Offer a kubectl that matches the cluster"
   ([The dock](dock.md#matching-kubectl)).
 - **AI**: the custom command for [Ask AI](ask-ai.md), **Let Ask AI open

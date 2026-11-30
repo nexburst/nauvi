@@ -104,6 +104,12 @@ Secret's panel. The same goes for a field path under
 The optional columns are **Controlled by** (a link to the owner), **QoS**,
 **IP**, **Nominated node**, **Containers** and **Image**.
 
+**Check for updates** in the toolbar of Pods, Deployments, StatefulSets and
+DaemonSets asks the registries for newer tags of the images shown. The
+**Image** column then turns on, with a badge such as `↑1.38` after each image
+that has a newer tag: green for a patch, amber for a minor version, red for a
+major version ([Check a whole list](../../how-to/image-tags.md#check-a-whole-list)).
+
 **Containers** has one square per container, init containers first:
 
 | Square | Meaning |

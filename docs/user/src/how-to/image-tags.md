@@ -5,16 +5,18 @@ whether the tag you run was pushed again since your pod pulled it.
 
 ## In the app
 
-**Available tags** is off until you turn it on.
-
-1. Open **Settings → Clusters → Container images** and turn on **Show
-   available tags**.
-2. Open a pod's detail panel. Each container card now has an **Available
-   tags** button under its image. The panel of a Deployment, StatefulSet,
+1. Open a pod's detail panel. Each container card has an **Available tags**
+   button under its image. The panel of a Deployment, StatefulSet,
    DaemonSet, ReplicaSet, Job or CronJob has the same button in its **Images**
    section, one per container of the pod template.
-3. Click it. nauvi asks the image's registry for its tags and lists the
-   newer ones, newest first:
+2. Click it. The first time, nauvi asks before it contacts the registry:
+   "This asks Docker Hub for its tags, from your computer."
+   - **Allow** asks this registry until nauvi quits.
+   - **Always allow any registry** turns on **Settings → Clusters →
+     Container images → Always allow registry look-ups**, so nauvi no longer
+     asks first, for any registry.
+   - **Cancel** asks nothing.
+3. nauvi lists the newer tags, newest first:
    - **Newer patch**: safe to update;
    - **Newer minor**: new features;
    - **Newer major**: may break things;
@@ -32,8 +34,33 @@ that the registry no longer has the tag. When the pod does not report a
 registry digest (for example an image loaded straight into the node), it
 says nothing about it.
 
-nauvi only shows tags. To update an image, edit the workload's YAML
-([Edit a Deployment's YAML safely](edit-yaml.md)).
+**Use <tag>**, next to the newest tag of each group, opens the YAML of the
+workload that sets the image with only the image changed: the Deployment of
+a pod's ReplicaSet, the CronJob of its Job, a StatefulSet or DaemonSet, or
+the pod itself. Nothing changes until you **Review & save**
+([Edit a Deployment's YAML safely](edit-yaml.md)). nauvi says plainly when it
+cannot: a Job's pods (run a new Job), a static pod (its manifest is a file
+on the node) or a ReplicaSet without a Deployment (it does not replace the
+pods it already runs).
+
+## Check a whole list
+
+**Check for updates** in the toolbar of **Pods**, **Deployments**,
+**StatefulSets** and **DaemonSets** checks every image of the rows shown.
+
+- It first names every registry it will ask, with the same **Allow**,
+  **Always allow any registry** and **Cancel**.
+- It asks once per distinct image, at most 50 images per check and 4 at a
+  time.
+- The **Image** column then shows a badge after each image that has a newer
+  tag, `busybox:1.36 ↑1.38`, coloured by step: green for a patch, amber for
+  a minor version, red for a major version. Its tooltip lists the newer
+  tags.
+- A `?` means that registry could not be asked; its tooltip says why.
+- The button then reads **Check again**, which asks the registries again.
+  Otherwise answers are reused for 10 minutes.
+- The **Workloads overview** then says how many workloads have newer tags,
+  for example "4 workloads have newer patch tags".
 
 ## From the CLI
 
@@ -60,18 +87,24 @@ again. See [`nauvi tags`](../reference/cli/inspect.md#nauvi-tags).
 - Registries that work: Docker Hub, GHCR, Quay, Harbor, GitLab (gitlab.com
   and self-hosted), Azure Container Registry, and others that sign you in on
   their own host or its parent domain.
+- **Amazon ECR** works through its credential helper: `credHelpers` in
+  `~/.docker/config.json` naming `ecr-login`, with
+  `docker-credential-ecr-login` on your `PATH`. **Google Artifact Registry**
+  should work the same way with `docker-credential-gcloud`
+  (`gcloud auth configure-docker <region>-docker.pkg.dev`), but it is not
+  tested yet.
 - Registries that do not work yet:
   - those that sign in on an unrelated host (for example nvcr.io, which
     signs in at authn.nvidia.com);
-  - Amazon ECR and Google Artifact Registry, which need cloud credentials;
   - a private project on a self-hosted GitLab whose registry has its own
     port (public projects work);
   - a registry you can reach only through a proxy.
 
 ## What it asks, and from where
 
-- Only when you click. Nothing is asked at start-up or while you are idle.
-  An answer is reused for 10 minutes; **Refresh** asks again.
+- Only when you click, and only registries you allowed. Nothing is asked at
+  start-up or while you are idle. An answer is reused for 10 minutes;
+  **Refresh** (or **Check again** on a list) asks again.
 - From your computer, over HTTPS only. The cluster's proxy setting is not
   used, and neither are proxy environment variables.
 - Registries on your private network (an internal Harbor, for example) work.

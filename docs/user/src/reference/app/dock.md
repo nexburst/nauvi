@@ -29,6 +29,17 @@ views.
 
 **Shell** opens an interactive terminal in a container (pod exec).
 
+- It starts `bash` if the container has it, else `ash` (busybox and Alpine
+  images), else `sh`, so Tab completion and ↑/↓ history work wherever the
+  image allows. The node shell and debug shells do the same.
+- Typing `exit` or `Ctrl+D` closes the tab, in pod, node, debug and local
+  shells. If the connection drops, or the pod is deleted or its container
+  stopped under the shell, the tab stays open and says why. Attach tabs stay
+  open when the process ends.
+- Text from the cluster that nauvi writes into a terminal (an error when it
+  cannot start, a note) is shown as plain text: escape sequences in it
+  cannot clear the screen, change the title or draw links.
+
 - Links a terminal prints (OSC 8) open in your browser when they are http or
   https; other links are ignored.
 - `Ctrl+Shift+F` (`⌘F` on macOS) searches a terminal's output: `Enter` /
