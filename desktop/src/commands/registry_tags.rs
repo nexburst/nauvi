@@ -15,9 +15,9 @@ use nauvi::registry_tags::{
     ContainerImage, TagCache, TagCheckPlan, TagCheckResult, TagReport, WorkloadName,
 };
 use nauvi::resources::{self, ResourceRef};
-use std::collections::HashSet;
 use serde::Serialize;
 use specta::Type;
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{Manager, State, WebviewWindow};
 use tauri_specta::Event;
