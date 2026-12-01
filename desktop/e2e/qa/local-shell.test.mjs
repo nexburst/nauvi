@@ -87,7 +87,7 @@ describe("local shell intro with a hostile context name (#659)", { timeout: 10 *
     await app.nav("Overview");
     const read = () =>
       app.js(`
-        const t = (sel) => document.querySelector(sel)?.textContent ?? null;
+        const t = (sel) => document.querySelector(sel)?.textContent?.trim() ?? null;
         return {
           kicker: t('[data-testid="deck-kicker"]'),
           tab: t('[data-testid="dock"] [role="tab"] .name'),
