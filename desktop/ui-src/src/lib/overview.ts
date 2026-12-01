@@ -1,5 +1,6 @@
 import type { Capacity, EventInfo, PodCounts, ProblemGroup, ResourceKind } from "./bindings";
 import { formatCpu, formatMemory } from "./format";
+import { shownName } from "./shownName";
 import { PROBLEMS_STATUS } from "./workloads";
 
 /** The Overview's budgets (#605): it fits one screen however big the cluster. */
@@ -197,5 +198,5 @@ export function deckHeadline(pods: PodCounts | null, context: string): { text: s
 
 /** The line above it: the context and what it covers ("kind-dev · all namespaces"). */
 export function deckKicker(context: string, namespace: string | null): string {
-  return [context, namespace ? `namespace ${namespace}` : "all namespaces"].filter(Boolean).join(" · ");
+  return [shownName(context), namespace ? `namespace ${shownName(namespace)}` : "all namespaces"].filter(Boolean).join(" · ");
 }

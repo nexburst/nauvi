@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import { shownLines } from "../shownName";
   import { placeTip, tipDelay } from "../tooltip";
 
   /**
@@ -92,7 +93,8 @@
       const t = tipText(el);
       if (!t) return;
       if (setAside) stash(el);
-      text = t;
+      // Names in a tip come from the kubeconfig or the cluster (#676).
+      text = shownLines(t);
     }, delay);
   }
 

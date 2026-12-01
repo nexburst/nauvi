@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shownName } from "../shownName";
   import type { Application, AppWorkload } from "../bindings";
   import { healthTone, sourceLabel } from "../applications";
   import { HELM_VIEW } from "../helm";
@@ -34,7 +35,7 @@
 
 <aside data-testid="application-detail">
   <div class="header">
-    <span class="title"><span class="muted">Application</span> {target.namespace}/{target.name}</span>
+    <span class="title"><span class="muted">Application</span> {shownName(target.namespace)}/{shownName(target.name)}</span>
     <button type="button" class="close" aria-label="Close details" title="Close (Esc)" onclick={() => selectApplication(null)}>✕</button>
   </div>
 

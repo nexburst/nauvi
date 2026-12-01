@@ -57,6 +57,8 @@ tower = { version = "0.5", features = ["buffer", "filter", "retry", "util"] }
 tower-http = { version = "0.7", features = ["decompression-gzip", "map-response-body", "util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# General category Cf: the invisible format characters `text` drops (#676).
+unicode-general-category = "1.1"
 
 [features]
 # `nauvi mcp`, the MCP server (#298). The CLI needs it; the desktop app

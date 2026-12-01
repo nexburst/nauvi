@@ -51,6 +51,12 @@ describe("context modes (#338)", () => {
     expect(isDryRun("cmdDeleteResource", [pod, "demo", "web"])).toBe(false);
   });
 
+  it("shows names from the cluster without bidi or line breaks (#676)", () => {
+    const rlo = String.fromCodePoint(0x202e);
+    expect(describeMutation("cmdDeleteResource", [pod, `de${rlo}mo`, "web\nx"])).toBe("Delete Pod demo/web x");
+    expect(describeMutation("cmdDrainNode", [`node${rlo}-1`])).toBe("Drain node node-1");
+  });
+
   it("says what each change does", () => {
     expect(describeMutation("cmdDeleteResource", [pod, "demo", "web"])).toBe(
       "Delete Pod demo/web",

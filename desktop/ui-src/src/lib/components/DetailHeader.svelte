@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shownName } from "../shownName";
   import { onDestroy, onMount } from "svelte";
   import type { Snippet } from "svelte";
   import ActionBar from "./ActionBar.svelte";
@@ -52,7 +53,7 @@
          namespace's slash first (#384). -->
     <h2 class="name">
       <span class="kind">{target.resource.kind}</span>
-      <span class="title">{#if target.namespace}{target.namespace}/<wbr />{/if}{target.name}</span>
+      <span class="title">{#if target.namespace}{shownName(target.namespace)}/<wbr />{/if}{shownName(target.name)}</span>
     </h2>
     <button type="button" class="close" aria-label="Close details" title="Close (Esc)" onclick={closeDetail}>✕</button>
   </div>

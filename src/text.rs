@@ -56,27 +56,20 @@ pub fn is_hidden(c: char) -> bool {
     c.is_control() || is_invisible_format(c)
 }
 
-/// Unicode bidi marks, embeddings, overrides and isolates; the
-/// zero-width space, joiners, word joiner, invisible operators and byte
-/// order mark; and other characters that show nothing: the soft hyphen,
-/// combining grapheme joiner, Mongolian vowel separator, Hangul filler,
-/// interlinear annotation marks and tag characters.
+/// The characters that show nothing as written (#676): every format
+/// character (general category Cf: bidi marks, embeddings, overrides and
+/// isolates, zero-width space and joiners, word joiner, invisible
+/// operators, byte order mark, soft hyphen, tag characters, prepended
+/// concatenation marks…), plus the combining grapheme joiner, the Hangul
+/// fillers and the whole tag block. `INVISIBLE` in
+/// `desktop/ui-src/src/lib/shownName.ts` is the same set; both are checked
+/// against `src/text_hidden.txt`.
 fn is_invisible_format(c: char) -> bool {
+    use unicode_general_category::{get_general_category, GeneralCategory};
     matches!(
         c,
-        '\u{00AD}'
-            | '\u{034F}'
-            | '\u{061C}'
-            | '\u{180E}'
-            | '\u{200B}'..='\u{200F}'
-            | '\u{202A}'..='\u{202E}'
-            | '\u{2060}'..='\u{2064}'
-            | '\u{2066}'..='\u{2069}'
-            | '\u{3164}'
-            | '\u{FEFF}'
-            | '\u{FFF9}'..='\u{FFFB}'
-            | '\u{E0000}'..='\u{E007F}'
-    )
+        '\u{034F}' | '\u{115F}' | '\u{1160}' | '\u{3164}' | '\u{FFA0}' | '\u{E0000}'..='\u{E007F}'
+    ) || get_general_category(c) == GeneralCategory::Format
 }
 
 #[cfg(test)]
@@ -118,6 +111,31 @@ mod tests {
                       \u{FFF9}\u{FFFA}\u{FFFB}\u{E0000}\u{E0041}\u{E007F}";
         assert_eq!(multi_line(&format!("a{hidden}b")), "ab");
         assert_eq!(single_line(&format!("a{hidden}b")), "ab");
+    }
+
+    /// The set is exactly the ranges of `src/text_hidden.txt`, which the
+    /// UI's `INVISIBLE` is checked against too.
+    #[test]
+    fn invisible_format_is_the_shared_list() {
+        let mut want = std::collections::BTreeSet::new();
+        for line in include_str!("text_hidden.txt").lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let (a, b) = line.split_once('-').unwrap_or((line, line));
+            let (a, b) = (
+                u32::from_str_radix(a, 16).unwrap(),
+                u32::from_str_radix(b, 16).unwrap(),
+            );
+            want.extend(a..=b);
+        }
+        let got: std::collections::BTreeSet<u32> = (0..=0x10FFFF)
+            .filter_map(char::from_u32)
+            .filter(|&c| is_invisible_format(c))
+            .map(|c| c as u32)
+            .collect();
+        assert_eq!(got, want);
     }
 
     #[test]

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shownName } from "../../shownName";
   import { onMount } from "svelte";
   import type { ContextInfo, SourceInfo } from "../../bindings";
   import {
@@ -230,7 +231,7 @@
                   <ModeBadge mode={cs.mode} name={c.context} />
                 </div>
               {/if}
-              {#if name !== c.name}<div class="muted id">{c.name}</div>{/if}
+              {#if name !== shownName(c.name)}<div class="muted id">{shownName(c.name)}</div>{/if}
             </td>
             <td class="status" data-testid="catalog-status">
               {#if check === "checking"}
@@ -272,13 +273,13 @@
               {/if}
             </td>
             <td class="mono">
-              <div class="clip" data-testid="catalog-server" title={c.server || undefined}>{c.server || "—"}</div>
-              <div class="clip muted user" data-testid="catalog-user" title={c.user || undefined}>{c.user || "—"}</div>
+              <div class="clip" data-testid="catalog-server" title={c.server || undefined}>{shownName(c.server) || "—"}</div>
+              <div class="clip muted user" data-testid="catalog-user" title={c.user || undefined}>{shownName(c.user) || "—"}</div>
             </td>
             <td class="mono" data-testid="catalog-file" title={c.file}>
               <!-- Wraps between folders only (#179). -->
               <div class="source">
-                {#each pathParts(c.file) as part, i (i)}<span class="part">{part}</span><wbr />{/each}
+                {#each pathParts(c.file) as part, i (i)}<span class="part">{shownName(part)}</span><wbr />{/each}
               </div>
               {#if c.source}
                 <div class="muted kind">

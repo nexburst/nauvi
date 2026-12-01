@@ -35,9 +35,15 @@ pub(crate) fn title(context: Option<&str>) -> String {
             .ok()
             .and_then(|k| k.current_context)
     };
-    match context {
+    // The name comes from the kubeconfig: without line breaks, bidi or
+    // zero-width characters in the title bar and task bar (#676).
+    let name = match context {
         Some(c) if !c.is_empty() => c.to_string(),
-        _ => current().unwrap_or_else(|| "nauvi".to_string()),
+        _ => current().unwrap_or_default(),
+    };
+    match nauvi::text::single_line(&name) {
+        s if s.is_empty() => "nauvi".to_string(),
+        s => s,
     }
 }
 
@@ -373,5 +379,9 @@ mod tests {
     #[test]
     fn titles_name_the_context() {
         assert_eq!(title(Some("kind-staging")), "kind-staging");
+        assert_eq!(
+            title(Some("qa-ctx\nLocal shell: fake line\u{202E}\u{200F}")),
+            "qa-ctx Local shell: fake line"
+        );
     }
 }

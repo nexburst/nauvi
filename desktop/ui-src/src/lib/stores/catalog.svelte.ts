@@ -6,6 +6,7 @@ import { commands, events } from "../bindings";
 import type { ContextCheck, ExecCommand, SourceInfo } from "../bindings";
 import { checkedOnOpen, commandsToAsk, displayName, runLimited, toggleFavourite } from "../catalog";
 import { shortLabels } from "../contextLabel";
+import { shownName } from "../shownName";
 import { app, loadContexts } from "./app.svelte";
 import { contextSettings, settings, updateSettings } from "./settings.svelte";
 
@@ -194,7 +195,7 @@ export function contextLabel(id: string): string {
  *  and the context name if they differ. */
 export function contextFullName(id: string): string {
   const set = contextSettings(id).display_name.trim();
-  return set && set !== id ? `${set} (${id})` : id;
+  return shownName(set && set !== id ? `${set} (${id})` : id);
 }
 
 export function openClusterSettings(id: string) {

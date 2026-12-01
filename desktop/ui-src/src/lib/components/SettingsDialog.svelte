@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shownName } from "../shownName";
   import AgentSettings from "./AgentSettings.svelte";
   import ImageSecuritySettings from "./ImageSecuritySettings.svelte";
   import { onMount } from "svelte";
@@ -637,7 +638,7 @@
       <legend>Prometheus</legend>
       <div class="setting">
         <div class="text">
-          <label class="name" for="set-prometheus">Service{context ? ` for ${context}` : ""}</label>
+          <label class="name" for="set-prometheus">Service{context ? ` for ${shownName(context)}` : ""}</label>
           <p class="desc">Empty detects it; namespace/service:port picks one; off uses only metrics-server.</p>
         </div>
         <input

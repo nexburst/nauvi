@@ -5,6 +5,7 @@
 
 import type { DockTabSpec } from "./dock";
 import { ALL_CONTAINERS } from "./logs";
+import { shownName } from "./shownName";
 
 /** What the log options are set to (unused by shells). */
 export interface LogOptions {
@@ -39,6 +40,10 @@ const kubectlAt = (context: string, namespace: string) =>
  * of them), `shellContainer` the shell's (`null`: the default one).
  */
 export function dockContext(spec: DockTabSpec, opts: LogOptions & { shellContainer?: string | null } = {}): string {
+  return shownName(sentence(spec, opts));
+}
+
+function sentence(spec: DockTabSpec, opts: LogOptions & { shellContainer?: string | null }): string {
   switch (spec.type) {
     case "podLogs":
       return (

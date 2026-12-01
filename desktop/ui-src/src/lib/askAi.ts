@@ -10,6 +10,7 @@
 
 import type { AskAiCli, AskAiSetup, AskAiSkill, AskAiStarted, ContextMode, ProblemGroup, ProblemWorkload } from "./bindings";
 import { kubectlIntro } from "./kubectlMatch";
+import { CONTROL, INVISIBLE } from "./shownName";
 import type { WarningGroup } from "./warningGroups";
 
 /** What the assistant is asked about. */
@@ -57,13 +58,11 @@ export type AskAiIssue =
 /** At most this much of a name goes into a prompt or a title. */
 const NAME_MAX = 200;
 
-/** Control characters (C0, C1) and format characters (zero-width, bidi). */
-const HIDDEN = /[\p{Cc}\p{Cf}]+/gu;
-
-/** `text` on one line, without control or bidi characters, capped. Names
- *  come from the kubeconfig and the cluster. */
+/** `text` on one line, every control, bidi or zero-width character (the
+ *  set the UI drops, #676) a space, capped. Names come from the kubeconfig
+ *  and the cluster; a space keeps a name with one from passing for another. */
 export function oneLine(text: string, max = NAME_MAX): string {
-  return text.replace(HIDDEN, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  return text.replace(CONTROL, " ").replace(INVISIBLE, " ").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
 /** A kind's shape: a word, as Kubernetes kinds are (#643). */
