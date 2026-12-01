@@ -335,6 +335,40 @@ fn invisible_characters_are_shown_as_escapes() {
 }
 
 #[test]
+fn the_shared_hidden_set_is_shown_as_escapes() {
+    // Characters the hand-written list missed (#678): the combining
+    // grapheme joiner, the Hangul fillers and the whole tag block.
+    for (c, escape) in [
+        ('\u{034f}', r"\u034f"),
+        ('\u{115f}', r"\u115f"),
+        ('\u{1160}', r"\u1160"),
+        ('\u{3164}', r"\u3164"),
+        ('\u{ffa0}', r"\uffa0"),
+        ('\u{e0000}', r"\U000e0000"),
+        ('\u{e0002}', r"\U000e0002"),
+        ('\u{e001f}', r"\U000e001f"),
+        ('\u{e007f}', r"\U000e007f"),
+    ] {
+        assert!(is_invisible(c), "{:x}", c as u32);
+        assert_eq!(shell_word(&format!("a{c}b")), format!("$'a{escape}b'"));
+    }
+    // Line and paragraph separators stay escaped.
+    assert_eq!(shell_word("a\u{2028}b\u{2029}c"), r"$'a\u2028b\u2029c'");
+    // Everything the hand-written list had is still in the set.
+    for c in [
+        0x00AD, 0x0600, 0x0605, 0x061C, 0x06DD, 0x070F, 0x0890, 0x0891, 0x08E2, 0x180E, 0x200B,
+        0x200F, 0x2028, 0x202E, 0x2060, 0x2064, 0x2066, 0x206F, 0xFEFF, 0xFFF9, 0xFFFB, 0x110BD,
+        0x110CD, 0x13430, 0x1343F, 0x1BCA0, 0x1BCA3, 0x1D173, 0x1D17A, 0xE0001, 0xE0020, 0xE007F,
+    ] {
+        assert!(is_invisible(char::from_u32(c).unwrap()), "{c:x}");
+    }
+    // Visible text, combining accents and other scripts are not escaped.
+    assert_eq!(shell_word("caf\u{e9}"), "'caf\u{e9}'");
+    assert_eq!(shell_word("e\u{301}"), "'e\u{301}'");
+    assert_eq!(shell_word("\u{d55c}\u{ae00}"), "'\u{d55c}\u{ae00}'");
+}
+
+#[test]
 fn an_args_or_env_trick_shows_in_the_login_command() {
     let auth: kube::config::AuthInfo = serde_json::from_value(serde_json::json!({
         "exec": {

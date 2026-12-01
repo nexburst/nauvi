@@ -10,7 +10,8 @@
 // local shell still runs the allowed command (the shell gets a copy, never
 // the file), and Check asks about the new one. Screenshots of the prompt
 // (light, dark), of the refused and connected rows and of the swap at
-// 1280x800.
+// 1280x800. #678: an argument with a Hangul filler and a tag character
+// is shown with both escaped.
 // #243: a second plugin that fails, with a secret in its kubeconfig `env`
 // and a token on stdout: the row shows its exit code and stderr, and
 // neither secret appears in the page or the app log.
@@ -82,7 +83,9 @@ const kubeconfig = {
         exec: {
           apiVersion: "client.authentication.k8s.io/v1",
           command: plugin,
-          args: ["--cluster-name", "qa"],
+          // #678: a Hangul filler and a tag character show as nothing; the
+          // prompt writes them as escapes.
+          args: ["--cluster-name", "qa", "--profile", "team\u3164\u{E0041}a"],
           // Shown and part of what is allowed: it can change what runs.
           env: [{ name: "QA_PROFILE", value: "team a" }],
           interactiveMode: "Never",
@@ -93,8 +96,9 @@ const kubeconfig = {
   contexts: [{ name: ID, context: { cluster: "c", user: "plugin" } }],
 };
 writeFileSync(file, JSON.stringify(kubeconfig, null, 2), { mode: 0o600 });
-const COMMAND = `env QA_PROFILE='team a' ${plugin} --cluster-name qa`;
-const SWAPPED_COMMAND = `env QA_PROFILE='team a' ${swappedPlugin} --cluster-name qa`;
+const ARGS = String.raw`--cluster-name qa --profile $'team\u3164\U000e0041a'`;
+const COMMAND = `env QA_PROFILE='team a' ${plugin} ${ARGS}`;
+const SWAPPED_COMMAND = `env QA_PROFILE='team a' ${swappedPlugin} ${ARGS}`;
 
 // #243: a plugin that prints a token, then fails, with a secret env value.
 const FAIL_ID = "qa-exec-243";
