@@ -207,6 +207,7 @@ pub(crate) fn specta_builder() -> Builder<tauri::Wry> {
             crate::catalog::KubeconfigsChanged,
             crate::state::idle::ClusterStateChanged,
             links::LinkPending,
+            registry_tags::RegistryTagsProgress,
             updater::UpdateProgress,
             window::UnsavedCloseRequested,
         ])

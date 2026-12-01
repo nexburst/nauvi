@@ -3,8 +3,11 @@
 // the command fails with. An image without one gets `nginx:1.27`'s report
 // with its own name, so any container shows something. Like the backend, a
 // registry is asked only with the setting on or after "Allow" (kept for
-// the page's life), and a check asks each distinct image once, at most 50.
+// the page's life), and a check asks each distinct image once, at most 50,
+// one at a time (`cluster.registryTagsStepMs` each), with a
+// `registry-tags-progress` event as each is answered (#686).
 
+import { events } from "../../lib/bindings";
 import type { ContainerImage, TagCheckPlan, TagCheckResult, TagReport, WorkloadName } from "../../lib/bindings";
 import { imageRegistry } from "../../lib/registryTags";
 import { imageKey } from "../../lib/tagBadges";
@@ -75,14 +78,18 @@ export function registryTagsHandlers(s: FakeState) {
     cmdRegistryTagsAllow: (hosts: string[]) => {
       for (const h of hosts) session.add(h.trim().toLowerCase());
     },
-    cmdRegistryTagsCheck: async (images: string[], _refresh: boolean): Promise<TagCheckResult[]> => {
-      await new Promise((r) => setTimeout(r, 100));
-      return plan(images).images.map((image) => {
+    cmdRegistryTagsCheck: async (images: string[], _refresh: boolean, checkId: string): Promise<TagCheckResult[]> => {
+      const asked = plan(images).images;
+      const out: TagCheckResult[] = [];
+      for (const image of asked) {
+        await new Promise((r) => setTimeout(r, s.cluster.registryTagsStepMs ?? 20));
         const host = imageRegistry(image);
-        if (!allowed(host)) return { image, error: `Not asked: ${shown(host)} was not allowed.`, report: nginxReport("") };
-        const a = answer(image);
-        return typeof a === "string" ? { image, error: a, report: nginxReport("") } : { image, error: "", report: { ...a, image } };
-      });
+        const a = allowed(host) ? answer(image) : `Not asked: ${shown(host)} was not allowed.`;
+        const result = typeof a === "string" ? { image, error: a, report: nginxReport("") } : { image, error: "", report: { ...a, image } };
+        out.push(result);
+        await events.registryTagsProgress.emit({ checkId, done: out.length, total: asked.length, result });
+      }
+      return out;
     },
     cmdPodTemplateOwner: (_namespace: string, pod: string): WorkloadName => {
       // A string: the backend's refusal (a Job, a static pod).

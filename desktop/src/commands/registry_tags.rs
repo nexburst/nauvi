@@ -9,15 +9,18 @@
 //! limits of a check.
 
 use crate::settings::SettingsStore;
-use crate::state::Cluster;
+use crate::state::{Cluster, WindowEmitter};
 use nauvi::registry_tags::{
     check_images, image_host, plan_check, pod_template_owner, shown_registry, workload_images,
     ContainerImage, TagCache, TagCheckPlan, TagCheckResult, TagReport, WorkloadName,
 };
 use nauvi::resources::{self, ResourceRef};
 use std::collections::HashSet;
+use serde::Serialize;
+use specta::Type;
 use std::sync::{Arc, Mutex, OnceLock};
-use tauri::State;
+use tauri::{Manager, State, WebviewWindow};
+use tauri_specta::Event;
 
 /// Hosts the user allowed for this run of the app ("Allow").
 fn session_hosts() -> &'static Mutex<HashSet<String>> {
@@ -117,18 +120,43 @@ pub(crate) fn cmd_registry_tags_allow(hosts: Vec<String>) {
     }
 }
 
+/// One image of a check answered (#686), sent to the window that runs the
+/// check: `done` of `total` are answered (failed ones too). `check_id` is
+/// the caller's id of the check, so the answers of an earlier one are not
+/// counted in the next.
+#[derive(Debug, Clone, Serialize, Type, Event)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RegistryTagsProgress {
+    check_id: String,
+    done: u32,
+    total: u32,
+    result: TagCheckResult,
+}
+
 /// "Check for updates" on a list: the newer tags of each distinct image of
 /// `images` (at most `MAX_IMAGES`, `CONCURRENCY` at a time). Hosts not
-/// allowed are not asked; their rows say so.
+/// allowed are not asked; their rows say so. Each answer is also sent as a
+/// `RegistryTagsProgress` event named `check_id` as it comes.
 #[tauri::command]
 #[specta::specta]
 pub(crate) async fn cmd_registry_tags_check(
+    window: WebviewWindow,
     settings: State<'_, Arc<SettingsStore>>,
     images: Vec<String>,
     refresh: bool,
+    check_id: String,
 ) -> Result<Vec<TagCheckResult>, String> {
     let setting = settings.get().registry_tags;
-    let out = check_images(cache(), &images, refresh, allowed(setting)).await;
+    let out = WindowEmitter::new(window.app_handle().clone(), window.label().to_string());
+    let progress = |done: usize, total: usize, result: &TagCheckResult| {
+        out.emit(RegistryTagsProgress {
+            check_id: check_id.clone(),
+            done: done as u32,
+            total: total as u32,
+            result: result.clone(),
+        })
+    };
+    let out = check_images(cache(), &images, refresh, allowed(setting), progress).await;
     let failed = out.iter().filter(|r| !r.error.is_empty()).count();
     tracing::info!(
         "checked {} images for newer tags, {failed} failed",

@@ -160,6 +160,10 @@ export interface FakeCluster {
   /** Available tags (#539) by image: a report, or the error the command
    *  fails with; others get `fake/registry-tags.ts`'s default. */
   registryTags?: Record<string, TagReport | string>;
+  /** How long "Check for updates" takes per image (#686), in ms, one
+   *  image at a time with a `registry-tags-progress` event after each;
+   *  20 by default. */
+  registryTagsStepMs?: number;
   /** A workload's template images (#539) by its name; by default one
    *  container named after it, running `nginx:1.27`. */
   workloadImages?: Record<string, ContainerImage[]>;

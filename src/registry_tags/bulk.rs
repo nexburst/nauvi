@@ -10,6 +10,7 @@ use super::{ImageRef, TagCache, TagReport};
 use futures::stream::{self, StreamExt};
 use serde::Serialize;
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Distinct images asked per check at most: a big namespace does not
 /// flood the registries (Docker Hub limits anonymous pulls and lists).
@@ -96,14 +97,20 @@ pub fn plan(images: &[String], allowed: impl Fn(&str) -> bool) -> TagCheckPlan {
 /// Ask the registries for the images of [`plan`]`(images)`, [`CONCURRENCY`]
 /// at a time, through `cache` (`refresh` skips it). An image whose host is
 /// not `allowed` is not asked: its row says so. Images over the cap get no
-/// row.
+/// row. `on_answer(done, total, result)` is called as each image is
+/// answered, in the order the answers come (a failed image counts too), so
+/// a caller can show how far along the check is.
 pub async fn check(
     cache: &TagCache,
     images: &[String],
     refresh: bool,
     allowed: impl Fn(&str) -> bool,
+    on_answer: impl Fn(usize, usize, &TagCheckResult) + Sync,
 ) -> Vec<TagCheckResult> {
     let p = plan(images, &allowed);
+    let total = p.images.len();
+    let done = AtomicUsize::new(0);
+    let (done, on_answer) = (&done, &on_answer);
     // Owned items: the futures borrow nothing but `cache` (a stream of
     // borrowing closures is not `Send` for the command).
     let items: Vec<(String, Option<String>)> = p
@@ -127,7 +134,7 @@ pub async fn check(
                 Some(e) => Err(e),
                 None => cache.report(&image, "", refresh).await,
             };
-            match answer {
+            let result = match answer {
                 Ok(report) => TagCheckResult {
                     image,
                     error: String::new(),
@@ -138,7 +145,9 @@ pub async fn check(
                     error,
                     report: TagReport::default(),
                 },
-            }
+            };
+            on_answer(done.fetch_add(1, Ordering::Relaxed) + 1, total, &result);
+            result
         })
         .buffered(CONCURRENCY)
         .collect()
@@ -148,6 +157,7 @@ pub async fn check(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
@@ -206,13 +216,22 @@ mod tests {
         // Neither host is allowed and the reference that does not parse
         // fails on its own: nothing here opens a connection.
         let cache = TagCache::default();
+        let seen = Mutex::new(Vec::new());
         let out = check(
             &cache,
             &s(&["mongo:7.0.1", "ghcr.io/org/app:2", "Not An Image!"]),
             false,
             |_| false,
+            |done, total, r| seen.lock().unwrap().push((done, total, r.image.clone())),
         )
         .await;
+        // Every image is counted as it is answered, failed ones too.
+        let mut seen = seen.into_inner().unwrap();
+        seen.sort();
+        assert_eq!(
+            seen.iter().map(|(d, t, _)| (*d, *t)).collect::<Vec<_>>(),
+            [(1, 3), (2, 3), (3, 3)]
+        );
         assert_eq!(out.len(), 3);
         assert_eq!(out[0].error, "Not asked: Docker Hub was not allowed.");
         assert_eq!(out[1].error, "Not asked: ghcr.io was not allowed.");

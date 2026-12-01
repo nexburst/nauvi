@@ -23,7 +23,9 @@
 // the discard prompt it brings up drops that edit (#656); "Check for updates" on
 // the Pods list names every host before asking any, asks each distinct
 // image once and badges the rows by step, a failed registry a quiet "?"
-// (#648); the Workloads overview's line after it; light and dark theme.
+// (#648); the Workloads overview's line after it; light and dark theme;
+// "Check again" against a slow registry counts the images answered in the
+// button, with a bar along its edge, also in the narrow toolbar (#686).
 // Needs openssl (for the test certificates); skipped without it.
 
 import assert from "node:assert/strict";
@@ -76,6 +78,12 @@ function makeCerts() {
 }
 
 function handle(req, res) {
+  // A slow registry (#686), so a check is seen in progress.
+  if (served.delayMs) return void setTimeout(() => answerRequest(req, res), served.delayMs);
+  answerRequest(req, res);
+}
+
+function answerRequest(req, res) {
   const url = new URL(req.url, `https://${authority}`);
   served.requests.push({ method: req.method, path: url.pathname, query: url.search, auth: req.headers.authorization ?? "" });
   const json = (status, body, headers = {}) =>
@@ -573,5 +581,57 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     await clickTags(app, "old");
     await answer(app, "old");
     await showBox(app, "old");
+  });
+
+  it("a check in progress counts the images answered in the button (#686)", T, async () => {
+    const { app } = s;
+    await app.js(`document.querySelector('[data-testid="detail-panel"] button[aria-label="Close details"]')?.click()`);
+    await app.nav("Pods");
+    await app.filter(ns);
+    await app.waitFor(async () => Object.values(await badges(app)).filter(Boolean).length >= 3, { message: "the badges" });
+    served.delayMs = 1500;
+    try {
+      // Check again skips the cache: every registry is asked, slowly.
+      await (await app.find(By.css('[data-testid="check-updates"] button[aria-label="Check again"]'))).click();
+      const state = () =>
+        app.js(`const b = document.querySelector('[data-testid="check-progress"]');
+          const btn = document.querySelector('[data-testid="check-updates"] button');
+          const label = btn?.querySelector('.label');
+          return b ? { now: Number(b.getAttribute('aria-valuenow')), max: Number(b.getAttribute('aria-valuemax')),
+            role: b.getAttribute('role'), fill: b.querySelector('.fill').getBoundingClientRect().width,
+            width: b.getBoundingClientRect().width, height: b.getBoundingClientRect().height,
+            label: label?.textContent ?? '', labelShown: !!label && getComputedStyle(label).display !== 'none',
+            title: btn?.title ?? '', busy: btn?.getAttribute('aria-busy') } : null`);
+      const mid = await app.waitFor(async () => {
+        const st = await state();
+        return st && st.now >= 1 && st.now < st.max ? st : null;
+      }, { timeout: 60_000, message: "a check part way" });
+      console.log(`progress (dark, 1280): ${JSON.stringify(mid)}`);
+      assert.equal(mid.role, "progressbar");
+      assert.equal(mid.busy, "true");
+      assert.equal(mid.max, 5);
+      assert.match(mid.label, /^Checking \d\/5…$/);
+      assert.ok(mid.fill > 0 && mid.fill < mid.width, "the bar is part full");
+      await app.shot("check in progress dark");
+      await setTheme(app, "light");
+      await app.shot("check in progress light");
+      // The narrow toolbar: the icon and the bar.
+      await resizeWindow(app, 700, 800);
+      const narrow = await state();
+      console.log(`progress (light, 700): ${JSON.stringify(narrow)}`);
+      if (narrow) {
+        assert.equal(narrow.labelShown, false, "icon only under 720 px");
+        assert.ok(narrow.width > 10, "the bar still shows");
+      }
+      await app.shot("check in progress narrow");
+      await resizeWindow(app, 1280, 800);
+      await app.waitFor(async () => !(await state()), { timeout: 120_000, message: "the check to end" });
+      const note = await app.js(`return document.querySelector('[data-testid="check-note"]')?.textContent ?? ""`);
+      console.log(`note: ${note}`);
+      // The failed registry counted too: all 5 answered.
+      assert.match(note, /Checked 5 images, 1 could not be checked/);
+    } finally {
+      served.delayMs = 0;
+    }
   });
 });

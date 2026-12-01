@@ -3,6 +3,7 @@
   import { currentContextName } from "../stores/app.svelte";
   import { tableExport } from "../stores/tableExport.svelte";
   import { canCheck, checkRows, tagChecks } from "../stores/tagCheck.svelte";
+  import { progressLabel, progressTitle } from "../tagBadges";
   import TagConsent from "./TagConsent.svelte";
 
   /** "Check for updates" on the Pods and workload lists (#648): asks the
@@ -16,6 +17,8 @@
   const ready = $derived(tableExport()?.kind.id === kind.id);
   const busy = $derived(tagChecks.busy === kind.id);
   const note = $derived(tagChecks.notes.get(kind.id));
+  /** How far this list's check is, once the registries are being asked. */
+  const progress = $derived(busy ? tagChecks.progress : null);
   /** After a check of this list, the button asks again past the cache
    *  (the issue's Refresh). */
   const again = $derived(!!note && !busy);
@@ -40,17 +43,35 @@
     <button
       type="button"
       class="btn"
-      title={again
-        ? `${note?.text}. Ask the registries again, past the ten-minute cache`
-        : "Ask the registries which newer tags the images shown have"}
+      title={busy
+        ? progressTitle(progress)
+        : again
+          ? `${note?.text}. Ask the registries again, past the ten-minute cache`
+          : "Ask the registries which newer tags the images shown have"}
       aria-label={again ? "Check again" : "Check for updates"}
       disabled={!ready || !!tagChecks.busy}
       aria-busy={busy}
       onclick={() => run(again)}
       ><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4" /></svg><span class="label"
-        >{busy ? "Checking…" : again ? "Check again" : "Check for updates"}</span
+        >{busy ? progressLabel(progress) : again ? "Check again" : "Check for updates"}</span
       ></button
     >
+    {#if progress}
+      <!-- Along the button's bottom edge, growing as images are answered;
+           it stays when the label is hidden in the narrow toolbar. Beside
+           the button, not in it: a button's content is not read as roles. -->
+      <span
+        class="bar"
+        role="progressbar"
+        aria-label="Images checked"
+        aria-valuemin={0}
+        aria-valuemax={progress.total}
+        aria-valuenow={progress.done}
+        aria-valuetext={`${progress.done} of ${progress.total} images`}
+        data-testid="check-progress"
+        ><span class="fill" style:width={`${progress.total ? (100 * progress.done) / progress.total : 0}%`}></span></span
+      >
+    {/if}
     <!-- What the last check found, for a screen reader; the badges and
          the button's tooltip show it. -->
     <span class="sr-only" aria-live="polite" data-testid="check-note">{note && !busy ? note.text : ""}</span>
@@ -84,6 +105,28 @@
     align-items: center;
     gap: 5px;
     white-space: nowrap;
+  }
+  .bar {
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    bottom: 1px;
+    height: 3px;
+    border-radius: 0 0 6px 6px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    pointer-events: none;
+  }
+  .fill {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.2s ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fill {
+      transition: none;
+    }
   }
   .icon {
     width: 12px;

@@ -236,3 +236,62 @@ test("only a table that shows badges keeps its Image column from shrinking (#656
   await expect(row(page, "coredns-1").getByTestId("tag-badge")).toHaveCount(0);
   expect(await settled()).toBeCloseTo(before, 0);
 });
+
+// Progress (#686): the button counts the images answered and a bar along
+// its bottom edge grows with them; a failed image counts too, and each
+// row's badge shows as soon as its image is answered.
+for (const [width, theme] of [
+  [1280, "light"],
+  [1280, "dark"],
+  [700, "dark"],
+] as const) {
+  test(`a check shows its progress in the button at ${width} px (${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ colorScheme: theme });
+    const fake = await openApp(page, (cluster) => {
+      setReports(cluster);
+      cluster.settings = { ...cluster.settings, registry_tags: true };
+      cluster.registryTagsStepMs = 700;
+    });
+    await openKind(page, "Pods");
+    await expect(row(page, "web-1")).toBeVisible();
+    await checkButton(page).click();
+
+    const bar = page.getByTestId("check-progress");
+    const button = page.getByTestId("check-updates").getByRole("button");
+    await expect(page.getByRole("progressbar", { name: "Images checked" })).toBeVisible();
+    await expect(bar).toHaveAttribute("aria-valuenow", "1");
+    const total = Number(await bar.getAttribute("aria-valuemax"));
+    expect(total).toBeGreaterThan(2);
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    await expect(button).toHaveAttribute("title", new RegExp(`^Checked 1 of ${total} images, waiting for `));
+    // The bar matches the count: a fraction of the button.
+    const part = async () => {
+      const [b, f] = await Promise.all([button.boundingBox(), bar.locator(".fill").boundingBox()]);
+      return f!.width / b!.width;
+    };
+    await expect.poll(part).toBeGreaterThan(0.5 / total);
+    expect(await part()).toBeLessThan(2.5 / total);
+    if (width >= 720) {
+      await expect(button).toHaveText(`Checking 1/${total}…`);
+    } else {
+      // The narrow toolbar keeps the icon only, and the bar.
+      await expect(button.locator(".label")).toBeHidden();
+      expect((await bar.boundingBox())!.width).toBeGreaterThan(10);
+    }
+    // Answered images get their badge before the check ends.
+    await expect(page.getByTestId("tag-badge").first()).toBeVisible();
+    await page
+      .getByTestId("check-updates")
+      .screenshot({ path: test.info().outputPath(`check-progress-${width}-${theme}.png`) });
+
+    await expect(bar).toHaveAttribute("aria-valuenow", "2");
+    if (width >= 720) await expect(button).toHaveText(`Checking 2/${total}…`);
+
+    // At the end the bar goes; every image counted, the failed one too.
+    await expect(bar).toHaveCount(0, { timeout: 700 * total + 5000 });
+    await expect(page.getByTestId("check-note")).toHaveText(`Checked ${total} images, 1 could not be checked`);
+    await expect(button).toHaveAttribute("aria-busy", "false");
+    expect(fake.errors).toEqual([]);
+  });
+}
