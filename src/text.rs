@@ -42,7 +42,9 @@ pub fn one_line(s: &str, max: usize) -> String {
 /// `s` without control characters (whitespace kept), bidi controls and
 /// zero-width characters.
 fn visible(s: &str) -> String {
-    s.chars().filter(|&c| c.is_whitespace() || !is_hidden(c)).collect()
+    s.chars()
+        .filter(|&c| c.is_whitespace() || !is_hidden(c))
+        .collect()
 }
 
 /// Whether `c` is never shown as written: a C0/C1 control character (an
@@ -121,9 +123,26 @@ mod tests {
     #[test]
     fn is_hidden_covers_controls_bidi_and_invisible_characters() {
         for c in [
-            '\u{0}', '\u{1b}', '\u{7f}', '\u{9b}', '\n', '\t', '\u{200E}', '\u{200F}',
-            '\u{061C}', '\u{202E}', '\u{2066}', '\u{200B}', '\u{FEFF}', '\u{AD}', '\u{34F}',
-            '\u{180E}', '\u{2064}', '\u{3164}', '\u{FFFB}', '\u{E0041}',
+            '\u{0}',
+            '\u{1b}',
+            '\u{7f}',
+            '\u{9b}',
+            '\n',
+            '\t',
+            '\u{200E}',
+            '\u{200F}',
+            '\u{061C}',
+            '\u{202E}',
+            '\u{2066}',
+            '\u{200B}',
+            '\u{FEFF}',
+            '\u{AD}',
+            '\u{34F}',
+            '\u{180E}',
+            '\u{2064}',
+            '\u{3164}',
+            '\u{FFFB}',
+            '\u{E0041}',
         ] {
             assert!(is_hidden(c), "{:x}", c as u32);
         }
