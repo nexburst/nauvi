@@ -262,6 +262,10 @@ jobs:
           pattern: qa-shard-*
           path: ${{ runner.temp }}/shards
       - name: Merge them and write the report
+        env:
+          # The shard of a run that has only one: the release one when no
+          # debug shard ran.
+          ONLY_SHARD: ${{ needs.qa.result == 'skipped' && 'release' || '1' }}
         run: |
           out="$RUNNER_TEMP/qa"
           mkdir -p "$out"
@@ -269,9 +273,9 @@ jobs:
           # into a directory of its own.
           if [ -e "$RUNNER_TEMP/shards/run.log" ] || [ -e "$RUNNER_TEMP/shards/results.jsonl" ]; then
             mkdir -p "$RUNNER_TEMP/one"
-            mv "$RUNNER_TEMP/shards" "$RUNNER_TEMP/one/qa-shard-1"
+            mv "$RUNNER_TEMP/shards" "$RUNNER_TEMP/one/qa-shard-$ONLY_SHARD"
             mkdir -p "$RUNNER_TEMP/shards"
-            mv "$RUNNER_TEMP/one/qa-shard-1" "$RUNNER_TEMP/shards/"
+            mv "$RUNNER_TEMP/one/qa-shard-$ONLY_SHARD" "$RUNNER_TEMP/shards/"
           fi
           for dir in "$RUNNER_TEMP"/shards/qa-shard-*; do
             [ -d "$dir" ] || continue

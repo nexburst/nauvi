@@ -287,7 +287,14 @@ set -e
 # many failures mean something is broken, and a retry would only take time.
 if [ "$RC" != 0 ] && [ "$RETRY" = 1 ]; then
   FAILED=()
-  mapfile -t FAILED < <(node "$E2E/lib/qa-report.mjs" --failed "$OUT")
+  set +e
+  FAILED_LIST="$(node "$E2E/lib/qa-report.mjs" --failed "$OUT")"
+  FAILED_RC=$?
+  set -e
+  [ -n "$FAILED_LIST" ] && mapfile -t FAILED <<< "$FAILED_LIST"
+  # A failure with no file (exit 3) is not re-run, so the retry alone must
+  # not decide the result.
+  FIRST_RC="$RC"
   if [ ${#FAILED[@]} -gt 0 ] && [ ${#FAILED[@]} -le "${QA_RETRY_MAX:-3}" ]; then
     log "retrying ${#FAILED[@]} failed file(s) once: $(for f in "${FAILED[@]}"; do basename "$f" .test.mjs; done | tr '\n' ' ')"
     RETRY_FILES=()
@@ -297,6 +304,10 @@ if [ "$RC" != 0 ] && [ "$RETRY" = 1 ]; then
     E2E_ARTIFACTS="$OUT/retry" QA_ATTEMPT=2 run_files "$OUT/retry/results.jsonl" "${RETRY_FILES[@]}"
     RC=$?
     set -e
+    if [ "$FAILED_RC" != 0 ]; then
+      log "a failure of the first attempt names no file, so the retry cannot clear it: exit code $FIRST_RC"
+      RC="$FIRST_RC"
+    fi
     cat "$OUT/retry/results.jsonl" >> "$OUT/results.jsonl" 2>/dev/null || true
     rm -f "$OUT/retry/results.jsonl"
   elif [ ${#FAILED[@]} -gt 0 ]; then
