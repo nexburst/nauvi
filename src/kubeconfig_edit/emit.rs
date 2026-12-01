@@ -20,9 +20,8 @@ const YAML_1_1_BOOLS: &[&str] = &[
 /// `doc` as YAML text that YAML 1.1 and 1.2 readers both read as `doc`.
 pub(super) fn to_yaml(doc: &Value) -> Result<String> {
     let mut want = doc.clone();
-    if want.apply_merge().is_err() {
-        want = doc.clone();
-    }
+    want.apply_merge()
+        .context("a merge key (<<) in the file is not valid")?;
     let plain = serde_yaml::to_string(&want).context("cannot write the kubeconfig")?;
     // A marker that is in no string of the file (it depends on all of it).
     let nonce = &sha256(&plain)[..16];
@@ -39,6 +38,29 @@ pub(super) fn to_yaml(doc: &Value) -> Result<String> {
     Ok(out)
 }
 
+/// A number YAML 1.1 reads with its underscores (`1_000`, `-1_0.5e3`);
+/// YAML 1.2 reads it as a string, so serde_yaml leaves it unquoted.
+fn underscore_number(s: &str) -> bool {
+    let body = s.strip_prefix(['-', '+']).unwrap_or(s);
+    let (mantissa, exp) = match body.find(['e', 'E']) {
+        Some(i) => (&body[..i], Some(&body[i + 1..])),
+        None => (body, None),
+    };
+    let (int, frac) = match mantissa.split_once('.') {
+        Some((i, f)) => (i, Some(f)),
+        None => (mantissa, None),
+    };
+    let digits = |p: &str| p.chars().all(|c| c.is_ascii_digit() || c == '_');
+    s.contains('_')
+        && int.starts_with(|c: char| c.is_ascii_digit())
+        && digits(int)
+        && frac.is_none_or(digits)
+        && exp.is_none_or(|e| {
+            let e = e.strip_prefix(['-', '+']).unwrap_or(e);
+            !e.is_empty() && e.chars().all(|c| c.is_ascii_digit())
+        })
+}
+
 fn marker(nonce: &str, i: usize) -> String {
     format!("nauvi-quote-{nonce}-{i}-")
 }
@@ -46,7 +68,7 @@ fn marker(nonce: &str, i: usize) -> String {
 /// Replace every YAML 1.1 boolean word in `v` (keys too) with a marker.
 fn mark(v: &mut Value, nonce: &str, words: &mut Vec<String>) {
     match v {
-        Value::String(s) if YAML_1_1_BOOLS.contains(&s.as_str()) => {
+        Value::String(s) if YAML_1_1_BOOLS.contains(&s.as_str()) || underscore_number(s) => {
             let word = std::mem::replace(s, marker(nonce, words.len()));
             words.push(word);
         }

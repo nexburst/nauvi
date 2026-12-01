@@ -382,3 +382,58 @@ fn the_owner_and_group_stay() {
     let after = fs::metadata(&file).unwrap();
     assert_eq!((after.uid(), after.gid()), (before.uid(), before.gid()));
 }
+
+#[test]
+fn a_context_named_through_a_merge_key_is_removed_whole() {
+    // The whole entry comes from an anchor: its `name` is not on its line.
+    let text = "apiVersion: v1\nkind: Config\nx-base: &n {name: dev, context: {cluster: one, user: alice}}\nclusters:\n- name: one\n  cluster: {server: 'https://x'}\n- name: two\n  cluster: {server: 'https://y'}\ncontexts:\n- <<: *n\n- name: other\n  context: {cluster: two, user: bob}\ncurrent-context: dev\nusers:\n- name: alice\n  user: {token: a}\n- name: bob\n  user: {token: b}\n";
+    let (plan, next) = edit(text, "dev", &none()).unwrap();
+    assert_eq!(
+        (plan.cluster.as_str(), plan.user.as_str()),
+        ("one", "alice")
+    );
+    assert!(plan.current);
+    let kc = parsed(&next);
+    assert_eq!(
+        kc.contexts
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect::<Vec<_>>(),
+        ["other"]
+    );
+    assert_eq!(
+        kc.clusters
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect::<Vec<_>>(),
+        ["two"]
+    );
+    assert_eq!(
+        kc.auth_infos
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect::<Vec<_>>(),
+        ["bob"]
+    );
+}
+
+#[test]
+fn two_contexts_of_one_name_are_refused() {
+    let text = KUBECONFIG.replace("  name: third\n", "  name: second\n");
+    let e = edit(&text, "second", &none()).unwrap_err();
+    assert!(e.to_string().contains("2 contexts named second"), "{e}");
+}
+
+#[test]
+fn the_yaml_rewrite_keeps_underscore_numbers_quoted() {
+    let text = "apiVersion: v1\nkind: Config\nclusters: [{name: c, cluster: {server: 'https://x'}}]\ncontexts: [{name: a, context: {cluster: c, user: u, namespace: '1_000'}}, {name: b, context: {cluster: c, user: u}}]\nusers: [{name: u, user: {token: '-1_0.5e3', username: '+2_0', password: 'a_1'}}]\n";
+    let (plan, next) = edit(text, "b", &none()).unwrap();
+    assert!(!plan.keeps_formatting);
+    for word in ["1_000", "-1_0.5e3", "+2_0"] {
+        assert!(
+            next.contains(&format!("'{word}'")),
+            "{word} is not quoted in:\n{next}"
+        );
+    }
+    assert!(next.contains("password: a_1"), "{next}");
+}

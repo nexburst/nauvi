@@ -208,6 +208,15 @@ const CLUSTERS: &str = "clusters";
 const USERS: &str = "users";
 const CURRENT: &str = "current-context";
 
+/// `text` parsed, with YAML merge keys (`<<:`) applied as kubectl applies
+/// them: every check and edit works on that.
+fn merged(text: &str) -> Result<Value> {
+    let mut doc: Value = serde_yaml::from_str(text)?;
+    doc.apply_merge()
+        .context("a merge key (<<) in the file is not valid")?;
+    Ok(doc)
+}
+
 /// Each context of a parsed kubeconfig: `(name, cluster, user)`, with YAML
 /// merge keys (`<<:`) applied as kubectl applies them.
 fn contexts_of(doc: &Value) -> Vec<(String, String, String)> {
@@ -239,8 +248,15 @@ fn contexts_of(doc: &Value) -> Vec<(String, String, String)> {
 
 /// The plan (without its file names and fingerprint) and the file's new text.
 fn edit(text: &str, context: &str, others: &OtherFiles) -> Result<(ContextRemoval, String)> {
-    let mut doc: Value = serde_yaml::from_str(text).context("the file is not valid YAML")?;
+    let mut doc = merged(text).context("the file is not valid YAML")?;
     let contexts = contexts_of(&doc);
+    let named = contexts.iter().filter(|(n, _, _)| n == context).count();
+    if named > 1 {
+        bail!(
+            "the file has {named} contexts named {context}; kubectl uses only the first. \
+             Remove the extra ones by hand: nauvi does not choose for you."
+        );
+    }
     let map = doc
         .as_mapping_mut()
         .ok_or_else(|| anyhow!("the file is not a kubeconfig"))?;
@@ -291,12 +307,29 @@ fn edit(text: &str, context: &str, others: &OtherFiles) -> Result<(ContextRemova
     }
 
     let edited = text::remove_entries(text, &removals, current)
-        .filter(|t| serde_yaml::from_str::<Value>(t).ok().as_ref() == Some(&doc));
+        .filter(|t| merged(t).ok().as_ref() == Some(&doc));
     let keeps_formatting = edited.is_some();
     let next = match edited {
         Some(t) => t,
         None => emit::to_yaml(&doc)?,
     };
+    // Whichever way it was written: the new text must read back without
+    // the context and the entries planned to go, and nothing else gone.
+    let after = merged(&next).context("cannot write the kubeconfig")?;
+    let left = contexts_of(&after);
+    let still = |key: &str, name: &str| {
+        !name.is_empty()
+            && after
+                .as_mapping()
+                .is_some_and(|m| entries(m, key).iter().any(|e| name_of(e) == Some(name)))
+    };
+    if after != doc
+        || left.iter().any(|(n, _, _)| n == context)
+        || still(CLUSTERS, &cluster)
+        || still(USERS, &user)
+    {
+        bail!("cannot remove it: the file would not read back as planned. Nothing was changed.");
+    }
     let plan = ContextRemoval {
         file: String::new(),
         written: String::new(),
