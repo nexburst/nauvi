@@ -2,8 +2,10 @@
 rules:
   cache-poisoning:
     ignore:
-      # The release jobs restore the Rust and npm caches on purpose (build
-      # time). A tag run only restores caches saved by main (a PR's caches
-      # are scoped to that PR), main is protected, and save-if keeps the tag
-      # runs from saving the Rust caches.
+      # The release jobs (and release-desktop.yml, which release.yml
+      # calls) restore the Rust and npm caches on purpose (build time). A
+      # tag run only restores caches saved by main (a PR's caches are scoped
+      # to that PR), main is protected, and save-if keeps the tag runs from
+      # saving the Rust caches.
       - release.yml
+      - release-desktop.yml
