@@ -34,7 +34,11 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # Only main saves the cache (GitHub keeps 10 GB per repo); PRs and tags reuse it.
+          # One Linux cache for check, bindings and desktop build (#663):
+          # GitHub keeps 10 GB per repo. Only this job saves it, on main
+          # (its `cargo test --workspace` builds the most); the others and
+          # PRs reuse it.
+          shared-key: linux-debug
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: No old project name (#337)
         run: scripts/dev/check-old-name.sh
@@ -70,14 +74,15 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo check --workspace --all-targets --locked
 
-  # The unit and CLI tests on the other desktop platforms (#118). The
-  # cluster tests stay #[ignore]d.
+  # The unit and CLI tests on Windows (#118). macOS runs them in
+  # `desktop build (macos-latest)`, so a PR waits for one macOS runner, not
+  # three (#663). The cluster tests stay #[ignore]d.
   test-other-os:
     name: test (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [windows-latest]
     permissions:
       contents: read
     runs-on: ${{ matrix.os }}
@@ -92,18 +97,13 @@ jobs:
         with:
           # Only main saves the cache (GitHub keeps 10 GB per repo); PRs and tags reuse it.
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The local-shell test runs kubectl in a PTY (Unix only); the macOS
-      # image has no kubectl.
-      - name: Install kubectl (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          version=$(curl -fsSL https://dl.k8s.io/release/stable.txt)
-          curl -fsSLo /usr/local/bin/kubectl "https://dl.k8s.io/release/$version/bin/darwin/arm64/kubectl" \
-            || sudo curl -fsSLo /usr/local/bin/kubectl "https://dl.k8s.io/release/$version/bin/darwin/arm64/kubectl"
-          sudo chmod +x /usr/local/bin/kubectl
-          kubectl version --client
       - run: cargo test --workspace --locked
 
+  # On macOS this job also runs the unit and CLI tests and install.sh's
+  # tests (#663): macOS runners are scarce, and each job waits for one. The
+  # repository variable MACOS_RUNNER replaces the macos-latest label (for
+  # example with macos-15-intel) without editing this file; the check keeps
+  # its name.
   desktop-build:
     name: desktop build (${{ matrix.os }})
     strategy:
@@ -112,7 +112,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     permissions:
       contents: read
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && (vars.MACOS_RUNNER || 'macos-latest') || matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,8 +127,10 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # Only main saves the cache (GitHub keeps 10 GB per repo); PRs and tags reuse it.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Linux reuses the `check` job's cache (#663), which only `check`
+          # saves. macOS and Windows keep their own; only main saves them.
+          shared-key: ${{ runner.os == 'Linux' && 'linux-debug' || '' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && runner.os != 'Linux' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: desktop/ui-src/.nvmrc
@@ -141,9 +143,33 @@ jobs:
         working-directory: desktop/ui-src
       - name: Build desktop crate
         run: cargo build -p nauvi-desktop --locked
+      # The one-line installer against fake releases (#430), as in the
+      # install-sh job.
+      - name: Test install.sh (macOS)
+        if: runner.os == 'macOS'
+        run: sh scripts/test-install/test.sh
+      # The local-shell test runs kubectl in a PTY (Unix only); the macOS
+      # image has no kubectl. MACOS_RUNNER may be an Intel runner.
+      - name: Install kubectl (macOS)
+        if: runner.os == 'macOS'
+        env:
+          KUBECTL_ARCH: ${{ runner.arch == 'X64' && 'amd64' || 'arm64' }}
+        run: |
+          version=$(curl -fsSL https://dl.k8s.io/release/stable.txt)
+          url="https://dl.k8s.io/release/$version/bin/darwin/$KUBECTL_ARCH/kubectl"
+          curl -fsSLo /usr/local/bin/kubectl "$url" || sudo curl -fsSLo /usr/local/bin/kubectl "$url"
+          sudo chmod +x /usr/local/bin/kubectl
+          kubectl version --client
+      - name: Unit and CLI tests (macOS)
+        if: runner.os == 'macOS'
+        run: cargo test --workspace --locked
 
-  frontend:
-    name: frontend (svelte-check, bindings)
+  # The frontend checks run in three parallel parts (#663): bindings and
+  # svelte-check here, Playwright in three shards (`playwright`), and
+  # `frontend`, which keeps the required check name and passes only when
+  # all of them did.
+  frontend-checks:
+    name: frontend checks (bindings, build, svelte-check, Vitest)
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -160,8 +186,9 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # Only main saves the cache (GitHub keeps 10 GB per repo); PRs and tags reuse it.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # The `check` job's cache (#663), which only that job saves.
+          shared-key: linux-debug
+          save-if: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: desktop/ui-src/.nvmrc
@@ -191,6 +218,27 @@ jobs:
       - name: Unit tests (Vitest)
         run: npm test
         working-directory: desktop/ui-src
+
+  playwright:
+    name: playwright (${{ matrix.shard }}/3)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: desktop/ui-src/.nvmrc
+          cache: npm
+          cache-dependency-path: desktop/ui-src/package-lock.json
+      - run: npm ci
+        working-directory: desktop/ui-src
       - name: Playwright version
         id: playwright
         run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
@@ -209,18 +257,40 @@ jobs:
         run: npx playwright install-deps chromium
         working-directory: desktop/ui-src
       - name: App tests (Playwright, fake backend)
-        run: npx playwright test
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npx playwright test --shard="$SHARD/3"
         working-directory: desktop/ui-src
       - name: Upload Playwright screenshots and traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.shard }}
           path: |
             desktop/ui-src/test-results/
             desktop/ui-src/playwright-report/
           retention-days: 7
           if-no-files-found: ignore
+
+  # The required check (branch protection names it). It fails unless the
+  # bindings, svelte-check, Vitest and every Playwright shard passed; it
+  # runs even when one of them failed or was cancelled, so the check never
+  # stays "expected".
+  frontend:
+    name: frontend (svelte-check, bindings)
+    needs: [frontend-checks, playwright]
+    if: ${{ always() }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - name: All frontend jobs passed
+        env:
+          CHECKS: ${{ needs.frontend-checks.result }}
+          PLAYWRIGHT: ${{ needs.playwright.result }}
+        run: |
+          echo "frontend checks: $CHECKS"
+          echo "playwright shards: $PLAYWRIGHT"
+          [ "$CHECKS" = success ] && [ "$PLAYWRIGHT" = success ]
 
   # The one-line installers (#430), against fake releases written by
   # scripts/test-install/fixtures.sh (the release's file names, tiny
@@ -253,25 +323,19 @@ jobs:
           echo "install-apt.sh: $have"
           [ -n "$want" ] && [ "$want" = "$have" ] || { echo "::error file=install-apt.sh::trusted_keys must list the fingerprints of scripts/release/apt-keys.txt"; exit 1; }
 
+  # macOS runs the same test in `desktop build (macos-latest)` (#663).
   install-sh:
-    name: install.sh (${{ matrix.image || matrix.os }})
+    name: install.sh (${{ matrix.image }})
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            image: ubuntu:22.04
-          - os: ubuntu-latest
-            image: ubuntu:24.04
-          - os: macos-latest
-            image: ""
+        image: ["ubuntu:22.04", "ubuntu:24.04"]
     permissions:
       contents: read
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     container: ${{ matrix.image }}
     steps:
       - name: Install curl (container)
-        if: matrix.image != ''
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl ca-certificates python3
@@ -280,13 +344,9 @@ jobs:
           persist-credentials: false
       # As an ordinary user, the way people run it.
       - name: Test install.sh (container, as a non-root user)
-        if: matrix.image != ''
         run: |
           useradd -m tester
           su tester -c "sh '$GITHUB_WORKSPACE/scripts/test-install/test.sh'"
-      - name: Test install.sh
-        if: matrix.image == ''
-        run: sh scripts/test-install/test.sh
 
   install-ps1:
     name: install.ps1 (windows-latest, ${{ matrix.shell }})
