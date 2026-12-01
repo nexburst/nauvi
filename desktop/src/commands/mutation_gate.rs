@@ -45,6 +45,7 @@ const READ_ONLY: &[(&str, &str)] = &[
     ("cmdClusterDisconnect", "closes a session"),
     ("cmdClusterHealth", "asks /readyz"),
     ("cmdClusterReconnect", "restarts the session"),
+    ("cmdClusterRetryNow", "restarts a connect attempt"),
     ("cmdDefaultNamespace", "reads"),
     ("cmdDescribeResource", "reads"),
     ("cmdDetailWatch", "watches"),
