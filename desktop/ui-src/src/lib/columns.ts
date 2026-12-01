@@ -188,20 +188,6 @@ function baseFit(def: ColumnDef): Fit {
   return { min: 120, max: 360, grow: 0, give: 1 };
 }
 
-/** The px drawn before a status cell's text: its icon and the gap. */
-export const STATUS_ICON_PX = 20;
-
-/** An Image column with badges (#648): as wide as its widest name and
- *  badge, up to `max`, and never narrower than they are. */
-export const IMAGE_BADGE_FIT: Fit = { min: 120, max: 360, grow: 0, give: 0 };
-
-/** A badge's padding and border, and its gap after the image, less the
- *  space its text is measured with (ImageTagCell.svelte). */
-export const BADGE_PX = 16;
-
-/** Whether an Image cell's text ends with a badge (`… ↑1.38`, `… ?`). */
-function hasBadge(text: string): boolean {
-  return / (↑\S+|\?)$/.test(text);
 /** How `col` is fitted: its `badgeFit` when `badged` (a row it shows has
  *  a badge), else its `fit`. */
 export function fitOf(col: Pick<Column, "fit" | "badgeFit">, badged: boolean): Fit {
@@ -216,6 +202,20 @@ export function badgedKeys(cols: readonly Column[], rows: readonly Row[]): Set<s
   return out;
 }
 
+/** The px drawn before a status cell's text: its icon and the gap. */
+export const STATUS_ICON_PX = 20;
+
+/** An Image column with badges (#648): as wide as its widest name and
+ *  badge, up to `max`, and never narrower than they are. */
+export const IMAGE_BADGE_FIT: Fit = { min: 120, max: 360, grow: 0, give: 0 };
+
+/** A badge's padding and border, and its gap after the image, less the
+ *  space its text is measured with (ImageTagCell.svelte). */
+export const BADGE_PX = 16;
+
+/** Whether an Image cell's text ends with a badge (`… ↑1.38`, `… ?`). */
+function hasBadge(text: string): boolean {
+  return / (↑\S+|\?)$/.test(text);
 }
 
 /** The px a cell of `col` showing `text` takes, padding included: what is

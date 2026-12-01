@@ -168,6 +168,7 @@ test("only a table that shows badges keeps its Image column from shrinking (#656
       shown: ["image"],
       widths: {},
       order: [],
+      custom: [],
     };
     // A long image no check asks about, so its cell is cut in a narrow window.
     const coredns = cluster.rows["v1/pods"].find((r) => r.name === "coredns-1")!;

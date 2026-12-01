@@ -188,6 +188,10 @@ export class TableFit {
         : keys.map((k) => next.get(k)!);
       this.#naturals = new Map(keys.map((k, i) => [k, kept[i]]));
       this.#heads = heads;
+      // Only a table that shows badges fits its column to them (#656):
+      // the check's results are shared by every table.
+      const badged = badgedKeys(this.src.columns(), entries.map((e) => e.row));
+      if (!sameKeys(badged, this.#badged)) this.#badged = badged;
     });
   }
 
@@ -199,10 +203,6 @@ export class TableFit {
     if (this.columns[i]?.fit.middle) {
       const shown = this.#middle(text, room);
       return { text: shown, cut: shown !== text };
-      // Only a table that shows badges fits its column to them (#656):
-      // the check's results are shared by every table.
-      const badged = badgedKeys(this.src.columns(), entries.map((e) => e.row));
-      if (!sameKeys(badged, this.#badged)) this.#badged = badged;
     }
     return { text, cut: cell(text) > room };
   }
