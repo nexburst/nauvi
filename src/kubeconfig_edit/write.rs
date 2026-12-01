@@ -6,7 +6,8 @@
 //!   folder, a device or a pipe.
 //! - **Atomically.** The new text goes to a temporary file next to the
 //!   real one (created readable by the user only), is synced to disk, gets
-//!   the old file's permissions and then replaces it with one rename. A
+//!   the old file's owner, group and permissions (refused if the owner or
+//!   group cannot be kept) and then replaces it with one rename. A
 //!   reader (kubectl, another nauvi window) sees the old file or the new
 //!   one, never half of it; a crash leaves the old one. A hard link to the
 //!   old file keeps the old text.
@@ -18,7 +19,7 @@
 //!   once more right before the rename: an edit made meanwhile by a tool
 //!   that does not lock is not overwritten.
 
-use super::{changed, fingerprint_of};
+use super::{changed, sha256};
 use anyhow::{bail, Context as _, Result};
 use std::fs;
 use std::io::Write as _;
@@ -70,9 +71,9 @@ impl Drop for Lock {
     }
 }
 
-/// Replace `real`'s text with `text`, if it still has the text
-/// `fingerprint` names. `shown` is the file as listed, for errors.
-pub(super) fn replace(real: &Path, shown: &Path, fingerprint: &str, text: &str) -> Result<()> {
+/// Replace `real`'s text with `text`, if its text still has the SHA-256
+/// `was`. `shown` is the file as listed, for errors.
+pub(super) fn replace(real: &Path, shown: &Path, was: &str, text: &str) -> Result<()> {
     let meta = fs::metadata(real).with_context(|| format!("cannot read {}", shown.display()))?;
     // A file the user may not write is not replaced through its folder.
     fs::OpenOptions::new()
@@ -90,9 +91,10 @@ pub(super) fn replace(real: &Path, shown: &Path, fingerprint: &str, text: &str) 
             .with_context(|| format!("cannot write a file next to {}", shown.display()))?;
         out.write_all(text.as_bytes())?;
         out.sync_all()?;
+        same_owner(&out, &meta, shown)?;
         drop(out);
         fs::set_permissions(&tmp, meta.permissions())?;
-        if fingerprint_of(&read(real, shown)?) != fingerprint {
+        if sha256(&read(real, shown)?) != was {
             bail!(changed(shown));
         }
         fs::rename(&tmp, real).with_context(|| format!("cannot replace {}", shown.display()))?;
@@ -103,6 +105,33 @@ pub(super) fn replace(real: &Path, shown: &Path, fingerprint: &str, text: &str) 
         let _ = fs::remove_file(&tmp);
     }
     result
+}
+
+/// Give the new file the old one's owner and group (Unix), so the rename
+/// changes neither. Where that is not allowed (a file of another user the
+/// user may write, or a group the user is not in) the change is refused:
+/// replacing it would hand the file to the user, and the old owner (or
+/// group) could no longer read it.
+#[cfg(unix)]
+fn same_owner(file: &fs::File, old: &fs::Metadata, shown: &Path) -> Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    let new = file.metadata()?;
+    if (new.uid(), new.gid()) == (old.uid(), old.gid()) {
+        return Ok(());
+    }
+    std::os::unix::fs::fchown(file, Some(old.uid()), Some(old.gid())).map_err(|e| {
+        anyhow::anyhow!(
+            "{} belongs to another user or group (uid {}, gid {}), which nauvi cannot keep when it writes the file ({e}). Nothing was removed; edit the file as its owner.",
+            shown.display(),
+            old.uid(),
+            old.gid()
+        )
+    })
+}
+
+#[cfg(not(unix))]
+fn same_owner(_: &fs::File, _: &fs::Metadata, _: &Path) -> Result<()> {
+    Ok(())
 }
 
 /// A new file only the user can read (a kubeconfig holds credentials). One

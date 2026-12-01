@@ -9,6 +9,10 @@
 //   cluster and user from a temporary kubeconfig in the app's own HOME
 //   (never ~/.kube/config): the other contexts, the comments and the
 //   file's permissions stay
+// - with KUBECONFIG=main:extra, where extra defines a context of the same
+//   name that uses main's cluster and user (shadowed: the catalog lists
+//   main's), the dialog says so, and removing it from main keeps that
+//   cluster and user; extra is not changed and the tree still has it
 // - the backend refuses removing the cluster the window shows
 // Light and dark theme at 1280x800. The extra contexts are the admin
 // context under other names.
@@ -30,10 +34,12 @@ import { resizeWindow } from "../lib/window.mjs";
 const T = { timeout: 180_000 };
 const SECOND = `${CONTEXT}-qa-menu`;
 const THIRD = `${CONTEXT}-qa-gone`;
+const FOURTH = `${CONTEXT}-qa-shadowed`;
 const COMMENT = "# QA: this comment stays after the removal";
 
 const profile = createProfile();
 const kubeconfig = join(profile.home, ".kube", "config");
+const extra = join(profile.home, ".kube", "extra");
 
 /** A kubeconfig with the admin context (current) and two aliases of it,
  *  each with its own cluster and user entries, and a comment. */
@@ -45,13 +51,19 @@ function threeContexts() {
       env: { ...process.env, ...env },
     });
   const admin = view(["--minify", "--context", CONTEXT]);
-  const parts = [CONTEXT, SECOND, THIRD].map((name, i) => {
+  const parts = [CONTEXT, SECOND, THIRD, FOURTH].map((name, i) => {
     const p = join(profile.home, `part-${i}`);
     writeFileSync(p, admin.replaceAll(CONTEXT, name), { mode: 0o600 });
     return p;
   });
   const merged = view([], { KUBECONFIG: parts.join(":") }).replace(/current-context: .*/, `current-context: ${CONTEXT}`);
   writeFileSync(kubeconfig, `${COMMENT}\n${merged}`, { mode: 0o600 });
+  // Defines FOURTH too, with main's entries: kubectl lists main's.
+  writeFileSync(
+    extra,
+    `apiVersion: v1\nkind: Config\ncontexts:\n- name: ${FOURTH}\n  context:\n    cluster: ${FOURTH}\n    user: ${FOURTH}\n`,
+    { mode: 0o600 },
+  );
 }
 threeContexts();
 
@@ -128,7 +140,7 @@ function ipc(app, cmd, args) {
 
 describe("cluster menu", { timeout: 12 * 60_000 }, () => {
   after(() => profile.remove());
-  const s = appSession("cluster-menu", { kubeconfig, profile });
+  const s = appSession("cluster-menu", { kubeconfig: `${kubeconfig}:${extra}`, profile });
 
   it("a right-click opens the cluster's menu with every item", T, async () => {
     const { app } = s;
@@ -239,11 +251,38 @@ describe("cluster menu", { timeout: 12 * 60_000 }, () => {
     assert.ok(!after.includes(THIRD), "the context, its cluster and user are gone");
     assert.ok(after.startsWith(`${COMMENT}\n`), "the comment stays");
     assert.ok(after.includes(`name: ${SECOND}`) && after.includes(`current-context: ${CONTEXT}`));
+    assert.ok(after.includes(`name: ${FOURTH}`));
     assert.equal(statSync(kubeconfig).mode & 0o777, 0o600, "the permissions stay");
     // The other lines are as they were.
     const kept = before.split("\n").filter((l) => !l.includes(THIRD));
     assert.ok(after.split("\n").every((l) => kept.includes(l)), "no other line changed");
     await shots(app, "removed");
+  });
+
+  it("a context another default file also defines: its entries stay, the dialog says so", T, async () => {
+    const { app } = s;
+    const extraBefore = readFileSync(extra, "utf8");
+    await rightClick(app, FOURTH);
+    await pick(app, "Remove from kubeconfig…");
+    await app.waitFor(async () => (await text(app, '[data-testid="remove-context-shadowed"]')).includes(extra), {
+      message: "the dialog names the other file",
+    });
+    const dialog = await text(app, '[data-testid="remove-context-dialog"]');
+    assert.ok(!dialog.includes("its cluster") && !dialog.includes("its user"), dialog);
+    assert.ok(dialog.includes("Only this file's definition goes."), dialog);
+    assert.ok(!dialog.includes("no longer see it"), dialog);
+    await shots(app, "remove-shadowed");
+    await app.js(`document.querySelector('[data-testid="remove-context-confirm"]').click()`);
+    await app.waitFor(async () => (await text(app, '[data-testid="remove-context-dialog"]')) === "", {
+      message: "the dialog closed",
+    });
+    const after = readFileSync(kubeconfig, "utf8");
+    // Only the context entry went: its cluster and user stay for extra's.
+    assert.equal((after.match(new RegExp(`name: ${FOURTH}`, "g")) ?? []).length, 2, after);
+    assert.equal(readFileSync(extra, "utf8"), extraBefore, "extra is not changed");
+    // extra's FOURTH is the one listed now.
+    await app.waitFor(async () => (await nodeState(app, FOURTH)) === "idle", { message: "extra's context in the tree" });
+    await shots(app, "removed-shadowed");
   });
 
   it("the backend refuses removing the cluster the window shows", T, async () => {

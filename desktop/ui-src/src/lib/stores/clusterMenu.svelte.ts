@@ -2,6 +2,7 @@
 // Remove from kubeconfig confirmation, and the actions behind them.
 
 import { commands } from "../bindings";
+import { shownName } from "../shownName";
 import type { ContextRemoval } from "../bindings";
 import { setNotice } from "./actions.svelte";
 import { app, currentContextName } from "./app.svelte";
@@ -40,7 +41,7 @@ export async function copyContextName(id: string) {
   const name = app.contexts.find((c) => c.name === id)?.context ?? id;
   try {
     await navigator.clipboard.writeText(name);
-    setNotice(true, `Copied ${name}.`);
+    setNotice(true, `Copied ${shownName(name)}.`);
   } catch {
     setNotice(false, "Could not copy to the clipboard.");
   }
@@ -88,7 +89,7 @@ export async function confirmRemove() {
       plan.fingerprint,
     );
     removeDialog.id = "";
-    setNotice(true, `Removed ${label} from ${done.file}.`);
+    setNotice(true, `Removed ${label} from ${shownName(done.file)}.`);
   } catch (e) {
     removeDialog.error = String(e);
   } finally {

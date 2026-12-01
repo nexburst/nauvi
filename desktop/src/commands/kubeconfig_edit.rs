@@ -5,9 +5,11 @@
 
 use crate::catalog::announce;
 use crate::state::AppState;
-use nauvi::catalog::Catalog;
-use nauvi::kubeconfig_edit::{plan_context_removal, remove_context, ContextRemoval, InUse};
-use std::path::PathBuf;
+use nauvi::catalog::{default_kubeconfig_paths, Catalog};
+use nauvi::kubeconfig_edit::{
+    other_files, plan_context_removal, remove_context, ContextRemoval, OtherFiles,
+};
+use std::path::{Path, PathBuf};
 use tauri::{Manager, State, Webview};
 
 /// What removing context `name` (its id) from its kubeconfig file would
@@ -21,8 +23,9 @@ pub(crate) fn cmd_plan_context_removal(
     name: String,
 ) -> Result<ContextRemoval, String> {
     refusal(&state, webview.label(), &name)?;
-    let (file, context, in_use) = target(&state.sources.catalog(), &name)?;
-    plan_context_removal(&file, &context, &in_use).map_err(|e| format!("{e:#}"))
+    let (file, context, others) =
+        target(&state.sources.catalog(), &default_kubeconfig_paths(), &name)?;
+    plan_context_removal(&file, &context, &others).map_err(|e| format!("{e:#}"))
 }
 
 /// Remove context `name` (its id) from its kubeconfig file, if the file is
@@ -37,9 +40,10 @@ pub(crate) fn cmd_remove_context_from_kubeconfig(
     fingerprint: String,
 ) -> Result<ContextRemoval, String> {
     refusal(&state, webview.label(), &name)?;
-    let (file, context, in_use) = target(&state.sources.catalog(), &name)?;
+    let (file, context, others) =
+        target(&state.sources.catalog(), &default_kubeconfig_paths(), &name)?;
     let done =
-        remove_context(&file, &context, &in_use, &fingerprint).map_err(|e| format!("{e:#}"))?;
+        remove_context(&file, &context, &others, &fingerprint).map_err(|e| format!("{e:#}"))?;
     tracing::info!(context = %name, file = %done.file, "removed a context from its kubeconfig");
     announce(webview.app_handle());
     Ok(done)
@@ -77,25 +81,37 @@ fn why_not(label: &str, id: &str, windows: &[(String, bool)]) -> Option<String> 
     })
 }
 
-/// The file context `id` comes from, its name there, and the cluster and
-/// user names the other files' contexts use: the default kubeconfig's
-/// files are merged, so one file's context may use another's entries.
-fn target(catalog: &Catalog, id: &str) -> Result<(PathBuf, String, InUse), String> {
+/// The file context `id` comes from, its name there, and what the other
+/// files of the default kubeconfig (`defaults`) say about it: kubectl
+/// merges them, so a context of one may use another's entries, or have
+/// the same name. They are read whole, not through the catalog, which
+/// shows only the first context of each name. An added file stands on
+/// its own.
+fn target(
+    catalog: &Catalog,
+    defaults: &[PathBuf],
+    id: &str,
+) -> Result<(PathBuf, String, OtherFiles), String> {
     let ctx = catalog
         .find(id)
         .ok_or_else(|| format!("{id} is no longer in any kubeconfig file."))?;
-    let mut in_use = InUse::default();
-    if ctx.source.is_empty() {
-        for c in catalog
-            .contexts
+    let file = PathBuf::from(&ctx.file);
+    let others = if ctx.source.is_empty() {
+        let rest: Vec<PathBuf> = defaults
             .iter()
-            .filter(|c| c.source.is_empty() && c.file != ctx.file)
-        {
-            in_use.clusters.insert(c.cluster.clone());
-            in_use.users.insert(c.user.clone());
-        }
-    }
-    Ok((PathBuf::from(&ctx.file), ctx.context.clone(), in_use))
+            .filter(|p| !same_file(p, &file))
+            .cloned()
+            .collect();
+        other_files(&rest, &ctx.context).map_err(|e| format!("{e:#}"))?
+    } else {
+        OtherFiles::default()
+    };
+    Ok((file, ctx.context.clone(), others))
+}
+
+fn same_file(a: &Path, b: &Path) -> bool {
+    let canonical = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    canonical(a) == canonical(b)
 }
 
 #[cfg(test)]
@@ -134,20 +150,32 @@ mod tests {
         };
         let a = file("a", "ctx-a", "c1", "u1");
         let b = file("b", "ctx-b", "c2", "u2");
+        // Shadowed by a's ctx-a, so the catalog does not list it: it still
+        // uses c9 and u9, and defines ctx-a too.
+        std::fs::write(
+            &b,
+            "apiVersion: v1\nkind: Config\ncontexts:\n- name: ctx-b\n  context:\n    cluster: c2\n    user: u2\n- name: ctx-a\n  context:\n    cluster: c9\n    user: u9\n",
+        )
+        .unwrap();
         let extra = file("extra", "ctx-x", "c3", "u3");
+        let defaults = vec![a.clone(), b.clone()];
         let catalog = load_catalog(&CatalogInput {
-            default_paths: vec![a.clone(), b],
+            default_paths: defaults.clone(),
             extra: vec![extra.clone()],
             pasted_dir: None,
         });
-        let (path, context, in_use) = target(&catalog, "ctx-a").unwrap();
+        let (path, context, in_use) = target(&catalog, &defaults, "ctx-a").unwrap();
         assert_eq!((path, context.as_str()), (a, "ctx-a"));
         assert!(in_use.clusters.contains("c2") && in_use.users.contains("u2"));
+        assert!(in_use.clusters.contains("c9") && in_use.users.contains("u9"));
+        assert_eq!(in_use.also_defined_in, vec![b.display().to_string()]);
         // An added file stands on its own.
         assert!(!in_use.clusters.contains("c3"));
-        let (_, _, alone) = target(&catalog, "ctx-x").unwrap();
+        let (_, _, alone) = target(&catalog, &defaults, "ctx-x").unwrap();
         assert!(alone.clusters.is_empty() && alone.users.is_empty());
-        assert!(target(&catalog, "gone").unwrap_err().contains("no longer"));
+        assert!(target(&catalog, &defaults, "gone")
+            .unwrap_err()
+            .contains("no longer"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

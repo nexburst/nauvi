@@ -1474,11 +1474,25 @@ export type ContextRemoval = {
 	/**  It is the file's `current-context`, which is cleared. */
 	current: boolean,
 	/**
+	 *  Other files of the default kubeconfig that define a context of the
+	 *  same name: kubectl still has one after the removal (theirs).
+	 */
+	also_defined_in: string[],
+	/**
+	 *  Other files of the default kubeconfig whose `current-context` names
+	 *  it. They are not changed: kubectl's current context then names a
+	 *  context that is gone, unless `also_defined_in` has one.
+	 */
+	current_in: string[],
+	/**
 	 *  The rest of the file stays as it is, comments included. `false`:
 	 *  the file is written again from its parsed YAML, without comments.
 	 */
 	keeps_formatting: boolean,
-	/**  The SHA-256 of the file the plan was made from. */
+	/**
+	 *  The SHA-256 of the file's text and of everything above: the
+	 *  removal is made only while it is the same.
+	 */
 	fingerprint: string,
 };
 

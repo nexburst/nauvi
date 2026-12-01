@@ -28,14 +28,24 @@ export function kubeconfigEditHandlers(s: FakeState) {
       cluster: others.some((o) => o.cluster === c.cluster) ? "" : c.cluster,
       user: others.some((o) => o.user === c.user) ? "" : c.user,
       current: false,
+      also_defined_in: cluster.catalog.removal?.[name]?.also_defined_in ?? [],
+      current_in: cluster.catalog.removal?.[name]?.current_in ?? [],
       keeps_formatting: true,
-      fingerprint: `sha-${cluster.contexts.length}`,
+      fingerprint: "",
+    };
+  };
+  /** Like the backend: the plan's fingerprint covers all of it. */
+  const planned = (name: string): ContextRemoval => {
+    const p = plan(name);
+    return {
+      ...p,
+      fingerprint: `sha-${cluster.contexts.length}-${JSON.stringify(p)}`,
     };
   };
   return {
-    cmdPlanContextRemoval: (name) => plan(name),
+    cmdPlanContextRemoval: (name) => planned(name),
     cmdRemoveContextFromKubeconfig: (name, fingerprint) => {
-      const done = plan(name);
+      const done = planned(name);
       if (done.fingerprint !== fingerprint)
         throw `${done.file} changed since you were asked about it.`;
       cluster.contexts = cluster.contexts.filter((c) => c.name !== name);

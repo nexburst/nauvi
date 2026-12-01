@@ -246,3 +246,57 @@ test("Remove from kubeconfig says why it is refused, and a failed write", async 
   );
   await expect(node(page, "prod")).toBeVisible();
 });
+
+test("Remove from kubeconfig warns about other files and is bound to its plan", async ({
+  page,
+}) => {
+  const fake = await openApp(page, (cluster, f) => {
+    void f;
+    // A context name with a bidi override and a line break (#676).
+    cluster.contexts.push({
+      name: "staging",
+      current: false,
+      namespace: null,
+      file: "/home/user/.kube/a‮\nb",
+    });
+    cluster.catalog.removal = {
+      staging: {
+        also_defined_in: ["/home/user/.kube/other"],
+        current_in: ["/home/user/.kube/third"],
+      },
+    };
+  });
+  await rightClick(page, "staging");
+  await item(page, "Remove from kubeconfig…").click();
+  await expect(page.getByTestId("remove-context-file")).toHaveText(
+    "/home/user/.kube/a b",
+  );
+  await expect(page.getByTestId("remove-context-shadowed")).toContainText(
+    "Another file of your kubeconfig also defines",
+  );
+  await expect(page.getByTestId("remove-context-shadowed")).toContainText(
+    "/home/user/.kube/other",
+  );
+  await expect(
+    page.getByTestId("remove-context-current-elsewhere"),
+  ).toContainText(
+    "/home/user/.kube/third names it as kubectl's current context and is not changed.",
+  );
+  await expect(page.getByTestId("remove-context-dialog")).toContainText(
+    "Only this file's definition goes.",
+  );
+  await expect(page.getByTestId("remove-context-dialog")).not.toContainText(
+    "no longer see it",
+  );
+
+  // What it would change is different now: the removal is refused.
+  await page.evaluate(() => {
+    window.__fake.cluster.catalog.removal = {};
+  });
+  await page.getByTestId("remove-context-confirm").click();
+  await expect(page.getByTestId("remove-context-error")).toContainText(
+    "changed since you were asked",
+  );
+  await expect(node(page, "staging")).toBeVisible();
+  expect(await fake.calls("cmdRemoveContextFromKubeconfig")).toHaveLength(1);
+});

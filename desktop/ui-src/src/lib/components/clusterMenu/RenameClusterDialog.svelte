@@ -1,5 +1,6 @@
 <script lang="ts">
   import { contextLabel } from "../../stores/catalog.svelte";
+  import { shownName } from "../../shownName";
   import { closeRename, rename, renameDialog } from "../../stores/clusterMenu.svelte";
   import { contextSettings } from "../../stores/settings.svelte";
 
@@ -35,9 +36,9 @@
     <h2>Rename {contextLabel(id)}</h2>
     <label>
       <span>Name shown in nauvi</span>
-      <input class="input" aria-label="Display name" placeholder={id} spellcheck="false" bind:value={name} use:select />
+      <input class="input" aria-label="Display name" placeholder={shownName(id)} spellcheck="false" bind:value={name} use:select />
     </label>
-    <p class="muted">Leave it empty to show the context name, {id}. Your kubeconfig is not changed.</p>
+    <p class="muted">Leave it empty to show the context name, {shownName(id)}. Your kubeconfig is not changed.</p>
     <div class="buttons">
       <button type="button" class="btn" onclick={closeRename}>Cancel</button>
       <button type="submit" class="btn primary">Rename</button>
