@@ -251,11 +251,21 @@ impl ClusterSession {
         if let Some(e) = self.connect.failed_since(mark) {
             return Err(e);
         }
-        let server = self.sources.server(self.context.as_deref());
+        // One just failed: the calls right after it (the views starting
+        // together) share it instead of each making an attempt (#680).
+        if let Some(e) = self.connect.recent_failure() {
+            return Err(e);
+        }
+        let catalog = self.sources.catalog();
+        let id = self.context.as_deref().unwrap_or(&catalog.current_context);
+        let (server, plugin) = catalog
+            .find(id)
+            .map(|c| (c.server.clone(), c.login_plugin))
+            .unwrap_or_default();
         let context = self.context.as_deref().unwrap_or(&self.id);
         let c = self
             .connect
-            .attempt(&self.id, context, &server, || self.build_client())
+            .attempt(&self.id, context, &server, plugin, || self.build_client())
             .await?;
         let c = (c.clone(), Prober::for_server(c, &server));
         *slot = Some(c.clone());

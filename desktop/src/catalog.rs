@@ -78,17 +78,6 @@ impl KubeconfigSources {
         load_catalog(&self.input())
     }
 
-    /// The API server URL of context `id` (`None`: the default kubeconfig's
-    /// current-context), `""` if it is not known (in-cluster config).
-    pub(crate) fn server(&self, id: Option<&str>) -> String {
-        let catalog = self.catalog();
-        let id = id.unwrap_or(&catalog.current_context);
-        catalog
-            .find(id)
-            .map(|c| c.server.clone())
-            .unwrap_or_default()
-    }
-
     /// The config directory: the pasted files' folder is
     /// `<config>/kubeconfigs`.
     fn config_dir(&self) -> Option<PathBuf> {

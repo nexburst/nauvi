@@ -3,6 +3,8 @@
 // and which attempt comes next. The backend counts the failed attempts and
 // sends `ClusterConnectProblem` (`desktop/src/state/connect.rs`).
 
+import { shownName } from "./shownName";
+
 /** `host:port` of `server`, with the scheme's port when it names none
  *  (`https://h` gives `h:443`), or `server` itself if it is not a URL. */
 export function hostPort(server: string): string {
@@ -18,48 +20,35 @@ export function hostPort(server: string): string {
   }
 }
 
-/** The server named in the backend's message: "(https://…)" after the context. */
-function serverIn(message: string): string {
-  const url = /\((https?:\/\/[^\s)]+)\)/.exec(message);
-  return url ? url[1] : "";
-}
-
-/** "timed out after 30 s" from the backend's message (`src/connect_timeout.rs`). */
-function timeoutIn(message: string): string {
-  return /timed out after ([\d.]+ s)/.exec(message)?.[1] ?? "";
+/** "30 s" from the backend's "(timed out after 30 s)" at the end (`src/connect_timeout.rs`). */
+function timeoutIn(chain: string): string {
+  return /\(timed out after ([\d.]+ s)\)$/.exec(chain)?.[1] ?? "";
 }
 
 /**
  * The reason, short: `Cannot reach 10.0.0.1:443: timed out after 30 s.`
- * `server` is the context's API server, used when the message names none.
- * A failed login or a certificate problem says itself what is wrong: its
- * message is the reason.
+ * `server` is the context's API server from the catalog: never read from
+ * the message, where the context's name (anyone's choice) comes first. Only
+ * the error chain after `(server): ` is read for the cause. A failed login
+ * or a certificate problem says itself what is wrong: its message, on one
+ * line, is the reason.
  */
 export function connectReason(error: string, server = ""): string {
   const message = error.trim();
-  if (!message.startsWith("Cannot reach the cluster")) return message;
-  const address = hostPort(serverIn(message) || server);
-  const where = address
-    ? `Cannot reach ${address}`
-    : "Cannot reach the cluster";
-  const m = message.toLowerCase();
-  const after = timeoutIn(message);
+  if (!message.startsWith("Cannot reach the cluster")) return shownName(message);
+  const address = hostPort(server);
+  const where = address ? `Cannot reach ${shownName(address)}` : "Cannot reach the cluster";
+  const after = server ? message.indexOf(`(${server}): `) : -1;
+  const chain = after >= 0 ? message.slice(after + server.length + 4) : message;
+  const m = chain.toLowerCase();
+  const waited = timeoutIn(chain);
   let cause: string;
-  if (after) cause = `timed out after ${after}`;
+  if (waited) cause = `timed out after ${waited}`;
   else if (m.includes("connection refused")) cause = "connection refused";
-  else if (
-    m.includes("dns error") ||
-    m.includes("failed to lookup address") ||
-    m.includes("name or service not known")
-  )
+  else if (m.includes("dns error") || m.includes("failed to lookup address") || m.includes("name or service not known"))
     cause = "the name does not resolve";
-  else if (
-    m.includes("no route to host") ||
-    m.includes("network is unreachable")
-  )
-    cause = "no route to the host";
-  else if (m.includes("timed out") || m.includes("deadline has elapsed"))
-    cause = "timed out";
+  else if (m.includes("no route to host") || m.includes("network is unreachable")) cause = "no route to the host";
+  else if (m.includes("timed out") || m.includes("deadline has elapsed")) cause = "timed out";
   else cause = "no answer";
   return `${where}: ${cause}.`;
 }

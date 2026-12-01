@@ -4,6 +4,7 @@
   // and Retry now. Without a failed attempt it says "Connecting…" (a
   // background node) or nothing (the node shown: its sidebar follows).
   import { connectReason, retryingText } from "../connectProblem";
+  import { shownLines } from "../shownName";
   import { app } from "../stores/app.svelte";
   import { connectProblemOf, retryConnectNow } from "../stores/connectProblems.svelte";
   import { RETRY_STOPPED } from "../retry";
@@ -24,7 +25,7 @@
 
 {#if problem}
   <div class="connect-note" data-testid="connect-note" role="status">
-    <p class="reason" title={problem.error}>{connectReason(problem.error, server)}</p>
+    <p class="reason" title={shownLines(problem.error)}>{connectReason(problem.error, server)}</p>
     <p class="retrying" data-testid="connect-retrying">{stopped ? RETRY_STOPPED : retryingText(problem.failed)}</p>
     <button type="button" class="btn retry" data-testid="connect-retry-now" onclick={() => void retryConnectNow(id)}
       >Retry now</button

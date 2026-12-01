@@ -4,6 +4,7 @@
   import { outOfReach } from "../stores/outOfReach.svelte";
   import CodeText from "./CodeText.svelte";
   import { connectReason, retryingText } from "../connectProblem";
+  import { shownLines } from "../shownName";
   import { connectProblemOf, retryConnectNow } from "../stores/connectProblems.svelte";
   import { RETRY_STOPPED } from "../retry";
 
@@ -24,7 +25,7 @@
 
 {#if connecting && problem && outOfReach.shown === 0}
   <div class="banner" data-testid="connect-banner">
-    <span class="message" role="alert" title={problem.error}
+    <span class="message" role="alert" title={shownLines(problem.error)}
       >{connectReason(problem.error, server)} {retryingText(problem.failed)}</span
     >
     <button type="button" class="retry" data-testid="banner-retry-now" onclick={() => void retryConnectNow(cluster)}

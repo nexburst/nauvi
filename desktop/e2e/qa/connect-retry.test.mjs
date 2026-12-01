@@ -109,6 +109,10 @@ async function shots(app, label) {
 const bannerText = (app) =>
   app.js(`return (document.querySelector('[data-testid="connect-banner"]') ?? document.querySelector('[data-testid="out-of-reach"]'))?.innerText ?? ""`);
 
+/** Scroll node `id` into the middle of the sidebar, for the screenshots. */
+const scrollTo = (app, id) =>
+  app.js(`document.querySelector(arguments[0])?.scrollIntoView({ block: "center" })`, treeNode(id));
+
 /** Click node `id`'s Retry now. */
 const retryNow = (app, id) =>
   app.js(`document.querySelector(arguments[0] + ' [data-testid="connect-retry-now"]')?.click()`, treeNode(id));
@@ -137,6 +141,11 @@ describe("connect errors while retrying", { timeout: 10 * 60_000 }, () => {
     const text = await nodeText(app, SHOWN);
     console.log(`node: ${JSON.stringify(text)}`);
     assert.match(text, /Retrying \(attempt \d+\)…/);
+    // The views start together, but a failure stands for the calls right
+    // after it: one attempt per round, not one per view (#680). The first
+    // round, and maybe the first retry 5 s later.
+    const first = await attemptOf(app, SHOWN);
+    assert.ok(first >= 2 && first <= 3, `attempt ${first} shortly after start`);
     await app.waitFor(async () => /Retrying \(attempt \d+\)…|refused/i.test(await bannerText(app)), {
       message: "the banner or the out-of-reach state",
     });
@@ -147,6 +156,9 @@ describe("connect errors while retrying", { timeout: 10 * 60_000 }, () => {
     const before = await attemptOf(app, SHOWN);
     await retryNow(app, SHOWN);
     await app.waitFor(async () => (await attemptOf(app, SHOWN)) > before, { message: "the next attempt" });
+    await app.settle();
+    const now = await attemptOf(app, SHOWN);
+    assert.ok(now <= before + 2, `Retry now made one attempt (attempt ${before} -> ${now})`);
   });
 
   it("once the cluster answers, Retry now connects it and the error goes", T, async () => {
@@ -170,12 +182,14 @@ describe("connect errors while retrying", { timeout: 10 * 60_000 }, () => {
     await app.waitFor(async () => (await nodeText(app, BG)).includes(where), { message: "the background node's reason" });
     assert.equal(await nodeState(app, BG), "connecting");
     assert.match(await nodeText(app, BG), /Retrying \(attempt 2\)…/);
+    await scrollTo(app, BG);
     await shots(app, "background-retrying");
 
     relays[BG] = await relay(ports[BG]);
     await retryNow(app, BG);
     await waitNodeState(app, BG, "connected");
     assert.ok(!(await nodeText(app, BG)).includes("Cannot reach"), "the reason is gone");
+    await scrollTo(app, BG);
     await shots(app, "background-connected");
   });
 
