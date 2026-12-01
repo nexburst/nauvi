@@ -183,21 +183,21 @@ describe("cluster menu", { timeout: 12 * 60_000 }, () => {
     await rightClick(app, SECOND);
     await pick(app, "Rename…");
     const input = await app.find({ css: '[data-testid="rename-dialog"] input' });
-    await input.sendKeys("QA staging", Key.ENTER);
-    await app.waitFor(async () => (await text(app, nameSel(SECOND))).includes("QA staging"), {
+    await input.sendKeys("qa staging", Key.ENTER);
+    await app.waitFor(async () => (await text(app, nameSel(SECOND))).includes("qa staging"), {
       message: "the new name in the tree",
     });
     const header = await app.js(
       `return Array.from(document.querySelectorAll('select[aria-label="Cluster context"] option'), (o) => o.textContent.trim())`,
     );
-    assert.ok(header.includes("QA staging"), JSON.stringify(header));
-    await app.waitFor(async () => profile.settings()?.contexts?.[SECOND]?.display_name === "QA staging", {
+    assert.ok(header.includes("qa staging"), JSON.stringify(header));
+    await app.waitFor(async () => profile.settings()?.contexts?.[SECOND]?.display_name === "qa staging", {
       message: "display_name saved",
     });
 
     await rightClick(app, SECOND);
     await pick(app, "Appearance ›");
-    await app.waitFor(async () => (await openMenu(app))?.title === "Appearance: QA staging", {
+    await app.waitFor(async () => (await openMenu(app))?.title === "Appearance: qa staging", {
       message: "the Appearance menu",
     });
     await shots(app, "appearance");
