@@ -43,8 +43,17 @@ pub fn one_line(s: &str, max: usize) -> String {
 /// zero-width characters.
 fn visible(s: &str) -> String {
     s.chars()
-        .filter(|&c| c.is_whitespace() || !(c.is_control() || is_invisible_format(c)))
+        .filter(|&c| c.is_whitespace() || !is_hidden(c))
         .collect()
+}
+
+/// Whether `c` is never shown as written: a C0/C1 control character (an
+/// escape sequence the terminal would act on, a NUL, also a tab or a line
+/// break) or one of the invisible format characters [`single_line`] and
+/// [`multi_line`] drop (bidi controls, zero-width characters and the
+/// like), which can make text read other than it is.
+pub fn is_hidden(c: char) -> bool {
+    c.is_control() || is_invisible_format(c)
 }
 
 /// Unicode bidi marks, embeddings, overrides and isolates; the
@@ -109,6 +118,37 @@ mod tests {
                       \u{FFF9}\u{FFFA}\u{FFFB}\u{E0000}\u{E0041}\u{E007F}";
         assert_eq!(multi_line(&format!("a{hidden}b")), "ab");
         assert_eq!(single_line(&format!("a{hidden}b")), "ab");
+    }
+
+    #[test]
+    fn is_hidden_covers_controls_bidi_and_invisible_characters() {
+        for c in [
+            '\u{0}',
+            '\u{1b}',
+            '\u{7f}',
+            '\u{9b}',
+            '\n',
+            '\t',
+            '\u{200E}',
+            '\u{200F}',
+            '\u{061C}',
+            '\u{202E}',
+            '\u{2066}',
+            '\u{200B}',
+            '\u{FEFF}',
+            '\u{AD}',
+            '\u{34F}',
+            '\u{180E}',
+            '\u{2064}',
+            '\u{3164}',
+            '\u{FFFB}',
+            '\u{E0041}',
+        ] {
+            assert!(is_hidden(c), "{:x}", c as u32);
+        }
+        for c in ['a', 'é', 'ж', '中', ' ', '-', '\u{2010}'] {
+            assert!(!is_hidden(c), "{c}");
+        }
     }
 
     #[test]

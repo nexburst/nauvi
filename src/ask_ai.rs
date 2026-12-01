@@ -196,16 +196,12 @@ pub fn split_command(text: &str) -> Result<Vec<String>, String> {
 }
 
 /// Whether `c` is never shown as written: a control character (an escape
-/// sequence the terminal would act on, a NUL), a zero-width character
-/// (U+200B to U+200D, U+2060, U+FEFF) or a bidi control (U+202A to U+202E,
-/// U+2066 to U+2069), which can make text read other than it is. The same
-/// set as the UI's `oneLine` drops.
+/// sequence the terminal would act on, a NUL), a bidi control or mark, a
+/// zero-width or other invisible character. The set of
+/// [`crate::text::is_hidden`], which the CLI's and the MCP server's
+/// cluster text uses too (#659).
 pub fn is_hidden_char(c: char) -> bool {
-    c.is_control()
-        || matches!(
-            c as u32,
-            0x200B..=0x200D | 0x2060 | 0xFEFF | 0x202A..=0x202E | 0x2066..=0x2069
-        )
+    crate::text::is_hidden(c)
 }
 
 /// The prompt as it is passed on: [`is_hidden_char`]s dropped (but line
@@ -401,6 +397,10 @@ mod tests {
         let hidden = [
             0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066,
             0x2067, 0x2068, 0x2069,
+            // Bidi marks, the Arabic letter mark and the other invisible
+            // characters of `text::is_hidden` (#659).
+            0x200E, 0x200F, 0x061C, 0x00AD, 0x034F, 0x180E, 0x2061, 0x2064, 0x3164, 0xFFF9, 0xFFFB,
+            0xE0000, 0xE0041, 0xE007F,
         ];
         let text: String = hidden
             .iter()

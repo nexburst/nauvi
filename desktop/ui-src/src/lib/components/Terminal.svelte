@@ -95,7 +95,7 @@
         return {
           id: s.session,
           intro:
-            `\x1b[90mLocal shell: kubectl uses context ${terminalText(s.context)}, namespace ${terminalText(s.namespace)}.\r\n` +
+            `\x1b[90mLocal shell: kubectl uses context ${terminalLine(s.context)}, namespace ${terminalLine(s.namespace)}.\r\n` +
             "Changing the app's namespace or context does not change this shell.\x1b[0m\r\n" +
             kubectlIntro(s.kubectl),
           kubectl: s.kubectl,
@@ -124,7 +124,7 @@
   import { openAppLink } from "../stores/links.svelte";
   import { INTERRUPT, TermWriter, termChannel } from "../termOutput";
   import { closesTab } from "../terminalExit";
-  import { terminalText } from "../terminalText";
+  import { terminalLine, terminalText } from "../terminalText";
 
   /** Bytes written before they are acknowledged in one call (#115). */
   const ACK_EVERY = 256 * 1024;
