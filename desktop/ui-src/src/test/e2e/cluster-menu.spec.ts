@@ -158,7 +158,7 @@ test("Appearance sets the colour; settings, copy and hide work from the menu", a
 
   await rightClick(page, "prod");
   await item(page, "Cluster settings…").click();
-  await expect(page.getByRole("dialog", { name: /prod/ })).toBeVisible();
+  await expect(page.getByTestId("cluster-settings")).toContainText("prod");
   await page.keyboard.press("Escape");
 
   await rightClick(page, "staging");
