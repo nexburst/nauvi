@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shownName } from "../../shownName";
   import type { ExecCommand } from "../../bindings";
   import { app } from "../../stores/app.svelte";
   import { answerPrompt } from "../../stores/catalog.svelte";
@@ -39,9 +40,9 @@
     {#each commands as c (c.command)}
       <li>
         <code data-testid="exec-command">{c.command}</code>
-        <span class="muted used">Used by {c.contexts.join(", ")}</span>
+        <span class="muted used">Used by {c.contexts.map(shownName).join(", ")}</span>
         {#if filesOf(c).length}
-          <span class="used files" data-testid="exec-local-files">Also sends local files: {filesOf(c).join(", ")}</span>
+          <span class="used files" data-testid="exec-local-files">Also sends local files: {filesOf(c).map(shownName).join(", ")}</span>
         {/if}
       </li>
     {/each}

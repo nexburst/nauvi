@@ -12,6 +12,8 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     resolve: { conditions: ["browser"] },
+    // The hidden-character list shared with the Rust side (#676).
+    server: { fs: { allow: [".", "../../src"] } },
     test: {
       include: ["src/**/*.test.ts"],
       environment: "./vitest.client-env.mjs",

@@ -1,11 +1,16 @@
 <script lang="ts">
   import { protect } from "../stores/contextMode.svelte";
   import { dialogKeydown } from "../dialogFocus";
+  import { shownName } from "../shownName";
 
   /** The typed confirmation of a change to a protected context (#338). */
   const pending = $derived(protect.queue[0] ?? null);
   let typed = $state("");
-  const matches = $derived(!!pending && typed === pending.name);
+  // The name as shown (#676): without bidi or zero-width characters, which
+  // nobody can type. What the user types is compared to that; the call then
+  // carries the context's real name, which the backend compares exactly.
+  const shown = $derived(pending ? shownName(pending.name) : "");
+  const matches = $derived(!!pending && (shown ? shownName(typed) === shown : typed === pending.name));
 
   function close(value: string | null) {
     const p = pending;
@@ -14,7 +19,7 @@
   }
 
   function confirm() {
-    if (matches) close(typed);
+    if (matches && pending) close(pending.name);
   }
 
   function onkeydown(e: KeyboardEvent & { currentTarget: HTMLElement }) {
@@ -43,11 +48,11 @@
         aria-label="Confirm a change to a protected cluster"
         data-testid="protected-confirm"
       >
-        <h2><span class="badge">Protected</span> {pending.name}</h2>
+        <h2><span class="badge">Protected</span> {shown}</h2>
         <p class="lead">{pending.what}</p>
         <p class="muted">This cluster is protected. Type its context name to go ahead.</p>
         <label class="field">
-          <span>Type <span class="mono">{pending.name}</span> to confirm</span>
+          <span>Type <span class="mono">{shown}</span> to confirm</span>
           <input
             class="input mono"
             aria-label="Context name"

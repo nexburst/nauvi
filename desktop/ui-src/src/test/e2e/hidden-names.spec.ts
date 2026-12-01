@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { openApp } from "./helpers";
+import { openApp, openKind, row } from "./helpers";
 
 // Names from the kubeconfig can hold bidi overrides and line breaks (#676):
 // wherever the app shows one, they are dropped, so the name cannot reorder
@@ -54,8 +54,51 @@ test("a context name with bidi controls shows plain in the tree, status bar, hea
   expect(await tab.first().getAttribute("title")).not.toMatch(HIDDEN_CHARS);
   await expect.poll(() => fake.calls("cmdLocalShellStart")).toHaveLength(1);
 
+  // The catalog: the name once, not again as a differing id line.
+  await page.getByRole("button", { name: "Cluster catalog" }).click();
+  const catalogRow = page.locator('[data-testid="catalog-row"]').filter({ hasText: "qa-ctx" });
+  await expect(catalogRow).toContainText(SHOWN);
+  await expect(catalogRow.locator(".id")).toHaveCount(0);
+
   // Nothing on the page holds the hidden characters around the name.
   const text = await page.locator("body").innerText();
   expect(text).not.toMatch(/[‮‏]/);
   expect(fake.errors).toEqual([]);
+});
+
+test("a protected context with bidi controls in its name is typed as shown, and confirms with the real name", async ({
+  page,
+}) => {
+  const fake = await openApp(page, (cluster) => {
+    const ctx = cluster.contexts.find((c) => c.name === "kind-dev")!;
+    ctx.context = `prod${String.fromCodePoint(0x202e)}\nveD`;
+    cluster.settings.contexts["kind-dev"] = {
+      view: "",
+      namespaces: [],
+      typed_namespaces: [],
+      prometheus: "",
+      display_name: "",
+      color: "",
+      default_namespace: "",
+      shell_cwd: "",
+      last_used: 0,
+      hide_metrics: false,
+      mode: "protected",
+      mode_source: { file: "", given: "", context: "" },
+    };
+  });
+  await openKind(page, "Deployments");
+  await row(page, "web").click({ button: "right" });
+  await page.getByRole("menu").getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByTestId("action-dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.getByTestId("protected-confirm");
+  await expect(dialog.getByRole("heading")).toHaveText("Protected prod veD");
+  await expect(dialog).toContainText("Type prod veD to confirm");
+  expect(await dialog.innerText()).not.toMatch(/‮/);
+  // What is shown is what the user can type.
+  await dialog.getByTestId("protected-confirm-input").fill("prod veD");
+  await dialog.getByTestId("protected-confirm-button").click();
+  await expect(dialog).toHaveCount(0);
+  // The fake gate, like the backend, wants the real name: the call went ahead.
+  expect(await fake.lastCall("cmdRunAction")).toMatchObject({ name: "web", action: "delete" });
 });

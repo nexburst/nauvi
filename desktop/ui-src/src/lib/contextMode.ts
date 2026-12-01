@@ -7,6 +7,7 @@
 
 import type { ContextMode } from "./bindings";
 import type { MutatingCommand } from "./cluster";
+import { shownName } from "./shownName";
 
 export const CONTEXT_MODES: {
   mode: ContextMode;
@@ -74,11 +75,17 @@ function at(ns: unknown, name: unknown): string {
   return ns ? `${ns}/${name}` : String(name);
 }
 
-/** One line saying what a call is about to change, for the confirmation. */
+/** One line saying what a call is about to change, for the confirmation.
+ *  The names in it come from the cluster: shown without bidi or zero-width
+ *  characters (#676). */
 export function describeMutation(
   command: MutatingCommand,
   args: unknown[],
 ): string {
+  return shownName(describe(command, args));
+}
+
+function describe(command: MutatingCommand, args: unknown[]): string {
   const kind = (args[0] as { kind?: string } | undefined)?.kind ?? "object";
   switch (command) {
     case "cmdRunAction":

@@ -4,7 +4,8 @@ import { localShellTitle, makeTab } from "./dock";
 import { dockContext } from "./dockContext";
 import { namespacesLabel } from "./namespaces";
 import { deckKicker } from "./overview";
-import { shownLines, shownName } from "./shownName";
+import hiddenList from "../../../../src/text_hidden.txt?raw";
+import { INVISIBLE, shownLines, shownName } from "./shownName";
 
 const ch = (cp: number) => String.fromCodePoint(cp);
 const RLO = ch(0x202e);
@@ -19,6 +20,28 @@ describe("shownName (#676)", () => {
       0xfeff, 0xfffb, 0xe0041,
     ];
     for (const cp of hidden) expect(shownName(`a${ch(cp)}b`), cp.toString(16)).toBe("ab");
+  });
+
+  it("drops exactly the characters of the list the Rust side uses too", () => {
+    const want = new Set<number>();
+    for (const line of hiddenList.split("\n").map((l) => l.trim())) {
+      if (!line || line.startsWith("#")) continue;
+      const [a, b = a] = line.split("-").map((h) => parseInt(h, 16));
+      for (let c = a; c <= b; c++) want.add(c);
+    }
+    const one = new RegExp(INVISIBLE.source, "u");
+    const got: number[] = [];
+    for (let c = 0; c <= 0x10ffff; c++) {
+      if (c >= 0xd800 && c <= 0xdfff) continue;
+      if (one.test(ch(c))) got.push(c);
+    }
+    expect(got).toEqual([...want].sort((x, y) => x - y));
+  });
+
+  it("drops what the review of #677 found the explicit list missed", () => {
+    for (const cp of [0x206a, 0x206f, 0x1d173, 0x13430, 0x600, 0x6dd, 0x70f, 0x890, 0x8e2, 0x110bd, 0x1bca0, 0x115f, 0xffa0]) {
+      expect(shownName(`a${ch(cp)}b`), cp.toString(16)).toBe("ab");
+    }
   });
 
   it("puts the name on one line and keeps visible text", () => {

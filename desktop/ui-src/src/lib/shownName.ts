@@ -8,13 +8,14 @@
 /** C0/C1 control characters (line breaks, tabs, escapes). */
 export const CONTROL = /\p{Cc}/gu;
 
-/** Bidi marks, embeddings, overrides and isolates; zero-width space,
- *  joiners, word joiner, invisible operators, byte order mark; soft hyphen,
- *  combining grapheme joiner, Mongolian vowel separator, Hangul filler,
- *  interlinear annotation marks and tag characters. The same set as
- *  `is_invisible_format` in `src/text.rs`. */
-export const INVISIBLE =
-  /[\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u3164\uFEFF\uFFF9-\uFFFB\u{E0000}-\u{E007F}]/gu;
+/** What shows nothing as written: every format character (general
+ *  category Cf: bidi marks, embeddings, overrides and isolates, zero-width
+ *  space and joiners, word joiner, invisible operators, byte order mark,
+ *  soft hyphen, prepended concatenation marks...), plus the combining
+ *  grapheme joiner, the Hangul fillers and the whole tag block. The same
+ *  set as `is_invisible_format` in `src/text.rs`; both are checked against
+ *  `src/text_hidden.txt`. */
+export const INVISIBLE = /[\p{Cf}\u034F\u115F\u1160\u3164\uFFA0\u{E0000}-\u{E007F}]/gu;
 
 /** `s` on one line as the UI shows it: every control character (line
  *  breaks included) becomes a space, every bidi and zero-width character
