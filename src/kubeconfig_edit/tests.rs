@@ -274,7 +274,7 @@ fn the_other_default_files_are_read_whole() {
     let (plan, _) = edit(KUBECONFIG, "second", &others).unwrap();
     assert_eq!((plan.cluster.as_str(), plan.user.as_str()), ("", ""));
 
-    let x = other_files(&[b.clone()], "x").unwrap();
+    let x = other_files(std::slice::from_ref(&b), "x").unwrap();
     assert_eq!(x.also_defined_in, vec![b.display().to_string()]);
     assert_eq!(x.current_in, vec![b.display().to_string()]);
 
