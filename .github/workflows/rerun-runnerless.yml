@@ -67,6 +67,14 @@ jobs:
           case "$RUN_ID$RUN_ATTEMPT$WORKFLOW_ID" in
             *[!0-9]*) echo "::error::Unexpected run id, attempt or workflow id"; exit 1 ;;
           esac
+          # Job names come from the run's workflow file, which a pull request
+          # may change. From here on the runner reads no workflow commands
+          # from this step's output (neither ::cmd:: nor the legacy ##[cmd],
+          # which matches anywhere in a line); the token is never printed
+          # again, so nothing can turn them back on. show also prefixes each
+          # name and breaks up any "::" or "##[" in it.
+          echo "::stop-commands::$(openssl rand -hex 16)"
+          show() { sed -e 's/##\[/# #[/g' -e 's/::/: :/g' -e 's/^/  - /'; }
           # The gate job that fails when a job it needs was cancelled (ci.yml).
           gate="frontend (svelte-check, bindings)"
           attempt=$RUN_ATTEMPT
@@ -84,11 +92,8 @@ jobs:
             fi
             jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs?per_page=100" \
               --jq '.jobs[] | [.conclusion // "", .runner_name // "", .name] | @tsv')
-            # Job names come from the run's workflow file, which a pull
-            # request may change: always print them after a prefix, so a
-            # name can never start a line as a workflow command (::error::).
             echo "Jobs of attempt $attempt (conclusion, runner, name):"
-            printf '%s\n' "$jobs" | sed 's/^/  - /'
+            printf '%s\n' "$jobs" | show
             runnerless=$(printf '%s\n' "$jobs" | awk -F'\t' '$1 == "cancelled" && $2 == ""')
             if [ -z "$runnerless" ]; then
               echo "No job was cancelled before getting a runner; nothing to re-run."
@@ -97,10 +102,10 @@ jobs:
             failed=$(printf '%s\n' "$jobs" | awk -F'\t' -v gate="$gate" \
               '($1 == "failure" || $1 == "timed_out") && $3 != gate')
             echo "Cancelled before getting a runner:"
-            printf '%s\n' "$runnerless" | cut -f3 | sed 's/^/  - /'
+            printf '%s\n' "$runnerless" | cut -f3 | show
             if [ -n "$failed" ]; then
               echo "Some jobs really failed too; leaving the run for a person:"
-              printf '%s\n' "$failed" | cut -f3 | sed 's/^/  - /'
+              printf '%s\n' "$failed" | cut -f3 | show
               exit 0
             fi
             newest=$(gh api -X GET "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs" \
@@ -117,10 +122,20 @@ jobs:
             next=$((attempt + 1))
             echo "Re-running the failed jobs of run $RUN_ID (attempt $next); waiting for it."
             # No workflow_run event comes for it (see the top), so wait here.
+            # A completed status only counts once the new attempt was seen
+            # unfinished (a read right after the rerun can still show the
+            # old attempt's state), or after 5 completed reads in a row, in
+            # case it finished between two polls. A failed poll (a 5xx) is
+            # retried on the next minute.
+            seen_running=0
+            completed_reads=0
             while :; do
               sleep 60
               state=$(gh api "repos/$REPO/actions/runs/$RUN_ID" \
-                --jq '[.run_attempt, .status, .conclusion // ""] | @tsv')
+                --jq '[.run_attempt, .status, .conclusion // ""] | @tsv') || {
+                echo "Could not read run $RUN_ID; trying again in a minute."
+                continue
+              }
               IFS=$'\t' read -r now status conclusion <<<"$state"
               # The API may show the old attempt for a moment after the rerun.
               [ "$now" = "$attempt" ] && continue
@@ -128,7 +143,15 @@ jobs:
                 echo "Run $RUN_ID is on attempt $now, not $next; leaving it."
                 exit 0
               fi
-              [ "$status" = completed ] && break
+              if [ "$status" != completed ]; then
+                seen_running=1
+                completed_reads=0
+                continue
+              fi
+              completed_reads=$((completed_reads + 1))
+              if [ "$seen_running" = 1 ] || [ "$completed_reads" -ge 5 ]; then
+                break
+              fi
             done
             echo "Attempt $next: $conclusion."
             if [ "$conclusion" != failure ]; then
