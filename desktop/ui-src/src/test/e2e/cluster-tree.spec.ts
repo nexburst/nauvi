@@ -296,18 +296,20 @@ test("the tree marks when it first shows its contexts, once (start-up budget)", 
   expect(marks).toBe(1);
 });
 
-test("a cluster that is not shown and does not answer: its node says why, names as code, no backticks (#618)", async ({ page }) => {
+// An unreachable one stays "connecting" and retries (#680,
+// connect-retry.spec.ts); an error that a retry does not help fails at once.
+test("a cluster that is not shown and cannot connect: its node says why, names as code, no backticks (#618)", async ({ page }) => {
   await openApp(page, (_cluster, f) =>
     f.failNext(
       "cmdClusterConnect",
-      "Cannot reach the cluster for `prod` (https://prod.example:6443): tcp connect error: Connection refused",
+      "Certificate problem connecting to `prod` (https://prod.example:6443): invalid peer certificate: UnknownIssuer",
     ),
   );
   await expand(page, "prod").click();
   await expect(node(page, "prod")).toHaveAttribute("data-state", "failed");
   const error = node(page, "prod").getByTestId("cluster-node-error");
   await expect(error).toHaveText(
-    "Cannot reach the cluster for prod (https://prod.example:6443): tcp connect error: Connection refused",
+    "Certificate problem connecting to prod (https://prod.example:6443): invalid peer certificate: UnknownIssuer",
   );
   await expect(error.locator("code")).toHaveText("prod");
   expect(await page.locator("nav").first().innerText()).not.toContain("`");

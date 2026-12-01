@@ -33,6 +33,7 @@ pub mod auth;
 pub mod bounded_list;
 pub mod catalog;
 pub mod cli_links;
+pub mod connect_timeout;
 pub mod context_mode;
 pub mod debug;
 pub mod errors;

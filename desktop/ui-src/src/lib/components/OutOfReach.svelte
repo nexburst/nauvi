@@ -6,11 +6,14 @@
   import { onDestroy } from "svelte";
   import { displayName } from "../catalog";
   import { describeOutage } from "../outage";
-  import { app, refresh } from "../stores/app.svelte";
+  import { app, currentContextName } from "../stores/app.svelte";
   import { openClusterSettings } from "../stores/catalog.svelte";
   import { outOfReach } from "../stores/outOfReach.svelte";
   import { contextSettings } from "../stores/settings.svelte";
   import CodeText from "./CodeText.svelte";
+  import { retryingText } from "../connectProblem";
+  import { connectProblemOf, retryConnectNow } from "../stores/connectProblems.svelte";
+  import { RETRY_STOPPED } from "../retry";
 
   interface Props {
     /** The header status text ("Cluster unreachable", "Reconnecting…"). */
@@ -27,6 +30,10 @@
       context?.server ?? "",
     ),
   );
+
+  // Its connect attempts fail and nauvi retries (#680): say which comes next.
+  const problem = $derived(connectProblemOf(currentContextName()));
+  const retrying = $derived(problem && !app.error.includes(RETRY_STOPPED) ? retryingText(problem.failed) : "");
 
   outOfReach.shown += 1;
   onDestroy(() => (outOfReach.shown -= 1));
@@ -49,12 +56,16 @@
     <p class="cause" data-testid="out-of-reach-cause">
       <CodeText text={outage.cause} />{#if outage.hint}{" "}{outage.hint}{/if}
     </p>
+    {#if retrying}
+      <p class="detail" data-testid="out-of-reach-retrying">{retrying}</p>
+    {/if}
     {#if outage.detail}
       <p class="detail" data-testid="out-of-reach-detail">{outage.detail}</p>
     {/if}
   </div>
   <div class="actions">
-    <button type="button" class="fill" data-testid="retry-now" onclick={refresh}>Retry now</button>
+    <button type="button" class="fill" data-testid="retry-now" onclick={() => void retryConnectNow(currentContextName())}>Retry now</button
+    >
     {#if context}
       <button type="button" class="ghost" data-testid="out-of-reach-settings" onclick={() => openClusterSettings(context.name)}
         >Cluster settings</button

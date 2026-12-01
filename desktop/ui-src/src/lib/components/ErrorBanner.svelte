@@ -1,17 +1,37 @@
 <script lang="ts">
-  import { app, refresh } from "../stores/app.svelte";
+  import { app, currentContextName, refresh } from "../stores/app.svelte";
   import { offersRetry } from "../retry";
   import { outOfReach } from "../stores/outOfReach.svelte";
   import CodeText from "./CodeText.svelte";
+  import { connectReason, retryingText } from "../connectProblem";
+  import { connectProblemOf, retryConnectNow } from "../stores/connectProblems.svelte";
+  import { RETRY_STOPPED } from "../retry";
 
   // A connection error, or one whose retries stopped, offers Retry: the same
   // as Refresh (#526). It sits outside the alert, so the alert is the
   // message. While a view shows its out-of-reach state, that state says
   // what failed and offers Retry now: the banner steps aside (#618).
   const retry = $derived(offersRetry(app.error, app.status.ok));
+
+  // The cluster shown cannot connect yet and nauvi retries (#680): why, and
+  // which attempt comes next, with Retry now. Once the views stop retrying
+  // their own message says so.
+  const cluster = $derived(currentContextName());
+  const problem = $derived(connectProblemOf(cluster));
+  const server = $derived(app.contexts.find((c) => c.current)?.server ?? "");
+  const connecting = $derived(!!problem && !app.error.includes(RETRY_STOPPED));
 </script>
 
-{#if app.error && outOfReach.shown === 0}
+{#if connecting && problem && outOfReach.shown === 0}
+  <div class="banner" data-testid="connect-banner">
+    <span class="message" role="alert" title={problem.error}
+      >{connectReason(problem.error, server)} {retryingText(problem.failed)}</span
+    >
+    <button type="button" class="retry" data-testid="banner-retry-now" onclick={() => void retryConnectNow(cluster)}
+      >Retry now</button
+    >
+  </div>
+{:else if app.error && outOfReach.shown === 0}
   <div class="banner">
     <span class="message" role="alert"><CodeText text={app.error} /></span>
     {#if retry}

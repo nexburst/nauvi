@@ -119,6 +119,9 @@ export interface FakeCluster {
   backgroundForwards: ClusterForward[];
   /** `cmd_cluster_health` fails with this (`""`: the API server answers). */
   healthError: string;
+  /** `cmd_cluster_connect` of a cluster fails with these, one per attempt,
+   *  and reports each like the backend (`ClusterConnectProblem`, #680). */
+  connectFailures: Record<string, string[]>;
   /** `cmd_service_ports`, by `namespace/name`. */
   servicePorts: Record<string, ServicePortInfo[]>;
   /** `cmd_debug_start` fails with this after its first progress line. */
@@ -574,6 +577,7 @@ export function defaultCluster(): FakeCluster {
     forwardsElsewhere: [],
     backgroundForwards: [],
     healthError: "",
+    connectFailures: {},
     debugError: "",
     attachError: "",
     nodeShellError: "",

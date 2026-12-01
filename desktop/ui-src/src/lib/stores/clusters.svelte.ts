@@ -14,6 +14,8 @@ import { app, currentContextName, setView, showError, switchContext } from "./ap
 import { closeDockTabsOf } from "./dock.svelte";
 import { live } from "./live.svelte";
 import { confirmDiscard } from "./unsaved.svelte";
+import { forgetConnectProblem } from "./connectProblems.svelte";
+import { retryDelay, stoppedMessage } from "../retry";
 
 export interface ClusterNode {
   state: NodeState;
@@ -91,10 +93,10 @@ export async function toggleNode(id: string) {
  * command of an added kubeconfig runs only once allowed: until then the
  * node asks, and nothing runs.
  */
-export async function connectNode(id: string): Promise<boolean> {
+export async function connectNode(id: string, again = false): Promise<boolean> {
   const node = nodeOf(id);
   if (node.state === "connected" && node.kinds) return true;
-  if (node.state === "connecting" || node.state === "consent") return false;
+  if ((node.state === "connecting" && !again) || node.state === "consent") return false;
   const ctx = app.contexts.find((c) => c.name === id);
   if (ctx?.source && ctx.login_command) {
     let ask: ExecCommand[];
@@ -109,17 +111,76 @@ export async function connectNode(id: string): Promise<boolean> {
       return false;
     }
   }
-  setNode(id, { state: "connecting", error: "", prompt: null });
+  // A retry keeps the reason on screen until it is answered (#680).
+  setNode(id, { state: "connecting", error: again ? node.error : "", prompt: null });
   try {
     await api(id).cmdClusterConnect();
     const kinds = await api(id).cmdDiscover();
     // Disconnected (or shown) meanwhile: its node says so already.
     if (nodeOf(id).state !== "connecting") return false;
-    setNode(id, { state: "connected", kinds });
+    retries.delete(id);
+    setNode(id, { state: "connected", kinds, error: "" });
     return true;
   } catch (e) {
-    if (nodeOf(id).state === "connecting") setNode(id, { state: "failed", error: String(e) });
+    if (nodeOf(id).state === "connecting") failedToConnect(id, String(e));
     return false;
+  }
+}
+
+/** The retries of clusters that cannot be reached yet (#680): how many
+ *  were made, and the timer of the next one. */
+const retries = new Map<string, { attempts: number; timer: ReturnType<typeof setTimeout> | null }>();
+
+/**
+ * An attempt to connect `id` failed. An unreachable cluster stays
+ * "connecting, with errors" and is tried again with a growing wait, as the
+ * views do (`lib/retry.ts`); once that stops, or for any other error (a
+ * failed login, a certificate problem), the node says it failed.
+ */
+function failedToConnect(id: string, error: string) {
+  const r = retries.get(id) ?? { attempts: 0, timer: null };
+  const wait = error.startsWith("Cannot reach the cluster") ? retryDelay(++r.attempts) : null;
+  if (wait === null) {
+    stopRetrying(id);
+    const gaveUp = r.attempts > 0;
+    setNode(id, { state: "failed", error: gaveUp ? stoppedMessage(error) : error });
+    return;
+  }
+  r.timer = setTimeout(() => {
+    r.timer = null;
+    void retryNode(id);
+  }, wait);
+  retries.set(id, r);
+  setNode(id, { error });
+}
+
+function stopRetrying(id: string) {
+  const r = retries.get(id);
+  if (r?.timer) clearTimeout(r.timer);
+  retries.delete(id);
+}
+
+/** The next attempt for `id`; shown once connected if it was selected. */
+async function retryNode(id: string) {
+  if (nodeOf(id).state !== "connecting") return;
+  const show = nodeOf(id).thenShow;
+  if (await connectNode(id, true)) {
+    if (show !== null) {
+      setNode(id, { thenShow: null });
+      await showNode(id, show || undefined);
+    }
+  }
+}
+
+/** Retry now for a background cluster waiting for its next attempt. */
+export async function retryNodeNow(id: string) {
+  const r = retries.get(id);
+  if (r?.timer) {
+    clearTimeout(r.timer);
+    r.timer = null;
+    await retryNode(id);
+  } else if (nodeOf(id).state === "failed") {
+    await connectNode(id);
   }
 }
 
@@ -164,8 +225,8 @@ export async function showNode(id: string, view?: string) {
   if (node.state !== "connected") {
     setExpanded(id, true);
     if (!(await connectNode(id))) {
-      // Asked inside the node: show it once allowed.
-      if (nodeOf(id).state === "consent") setNode(id, { thenShow: view ?? "" });
+      // Asked inside the node, or retried: show it once allowed or connected.
+      if (nodeOf(id).state === "consent" || nodeOf(id).state === "connecting") setNode(id, { thenShow: view ?? "" });
       return;
     }
   }
@@ -191,6 +252,8 @@ export async function disconnectNode(id: string): Promise<boolean> {
     return false;
   }
   closeDockTabsOf(id);
+  stopRetrying(id);
+  forgetConnectProblem(id);
   const next = new Map(tree.nodes);
   next.delete(id);
   tree.nodes = next;

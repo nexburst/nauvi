@@ -67,7 +67,7 @@ import { events } from "../lib/bindings";
 import { isClusterCommand, isMutatingCommand } from "../lib/cluster";
 import { gateRefusal } from "./fake/gate";
 import type { DetailState, LinkRequest, LogMessage, Overview_Serialize, ResourceRow, TaggedLine, WatchState } from "../lib/bindings";
-import type { ClusterStateChanged } from "../lib/bindings";
+import type { ClusterConnectProblem, ClusterStateChanged } from "../lib/bindings";
 import { defaultCluster } from "./fixtures/cluster";
 import type { FakeCluster } from "./fixtures/cluster";
 import { available } from "./fixtures/updates";
@@ -162,6 +162,8 @@ export interface FakeApi {
   emitKubeconfigsChanged(): Promise<void>;
   /** The idle reaper's report about a background cluster (#333). */
   emitClusterState(change: ClusterStateChanged): Promise<void>;
+  /** A connect attempt of a cluster failed (`failed` > 0) or worked again (#680). */
+  emitConnectProblem(change: ClusterConnectProblem): Promise<void>;
   /** Send `unsaved-close-requested`, as the backend does when closing (or, `quit`, quitting) meets unsaved edits. */
   emitUnsavedCloseRequested(quit?: boolean): Promise<void>;
   /** `data` printed by the shell of `session` (`exec-1` is the first), on its
@@ -314,6 +316,7 @@ export function installFakeBackend(cluster: FakeCluster = defaultCluster()): Fak
     restarted: () => st.restarted,
     emitKubeconfigsChanged: () => events.kubeconfigsChanged.emit({ generation: 1 }),
     emitClusterState: (change) => events.clusterStateChanged.emit(change),
+    emitConnectProblem: (change) => events.clusterConnectProblem.emit(change),
     emitLogEnd: async (error, done = true, id) => {
       if (error) sendLog(id, { type: "error", message: error });
       if (done) sendLog(id, { type: "done" });

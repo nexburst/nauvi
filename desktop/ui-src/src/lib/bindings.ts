@@ -185,6 +185,12 @@ export const commands = {
 	 */
 	cmdClusterReconnect: (cluster: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cmd_cluster_reconnect", { cluster }, options),
 	/**
+	 *  Retry now (#680): abandon `cluster`'s connect attempt in progress, so
+	 *  the call waiting for it starts a new one at once. `true` if one was in
+	 *  progress; otherwise the UI starts the next attempt itself.
+	 */
+	cmdClusterRetryNow: (cluster: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("cmd_cluster_retry_now", { cluster }, options),
+	/**
 	 *  Add an ephemeral debug container to a pod, targeting `target` (empty: the
 	 *  first container), and attach to it, as terminal session `session` (an id
 	 *  the UI picks, `ui-…`, so it can show the progress written into the
@@ -736,6 +742,7 @@ export const commands = {
 
 /** Events */
 export const events = {
+	clusterConnectProblem: makeEvent<ClusterConnectProblem, ClusterConnectProblem>("cluster-connect-problem"),
 	clusterStateChanged: makeEvent<ClusterStateChanged, ClusterStateChanged>("cluster-state-changed"),
 	drainFinished: makeEvent<DrainFinished, DrainFinished>("drain-finished"),
 	drainProgress: makeEvent<DrainProgress, DrainProgress>("drain-progress"),
@@ -1092,6 +1099,18 @@ export type Category = "workloads" | "network" | "config" | "storage" | "cluster
 "custom" | 
 /**  Anything else the server serves (apiservices, flowschemas, ...). */
 "other";
+
+/**
+ *  A cluster's connect attempts went wrong, or work again. Sent to the
+ *  window that connects it.
+ */
+export type ClusterConnectProblem = {
+	cluster: string,
+	/**  How many attempts failed in a row (`0`: the last one worked). */
+	failed: number,
+	/**  Why the last one failed (`""` when it worked). */
+	error: string,
+};
 
 /**  A running forward and the cluster it runs on (ADR 0007). */
 export type ClusterForward = {

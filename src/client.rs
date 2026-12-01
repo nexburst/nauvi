@@ -2,6 +2,7 @@
 
 use crate::auth::{describe_client_error, prepare_exec, AuthTarget, NO_KUBECONFIG};
 use crate::catalog::ContextTarget;
+use crate::connect_timeout::with_connect_timeout;
 use crate::errors::{chain_text, kubeconfig_error_text};
 use crate::proxy::{apply_proxy, redact_credentials, ClusterProxy, ProxyRoute};
 use crate::proxy_tls::ProxyTrust;
@@ -174,6 +175,7 @@ async fn connect(
     setting: Option<&ClusterProxy>,
 ) -> Result<Client> {
     keep_kube2_defaults(&mut config);
+    let connect_timeout = config.connect_timeout;
     // A failure names the proxy it went through, without its credentials
     // (nor any other URL's: a kubeconfig's proxy-url may have them too).
     let explain = |msg: String| {
@@ -232,7 +234,8 @@ async fn connect(
                 crate::exec_credentials::forget(exec);
             }
         }
-        return Err(explain(describe_client_error(&e, &target)));
+        let msg = describe_client_error(&e, &target);
+        return Err(explain(with_connect_timeout(msg, &e, connect_timeout)));
     }
     Ok(client)
 }
