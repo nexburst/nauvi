@@ -130,8 +130,7 @@ fn items(lines: &[&str], from: usize, to: usize) -> Option<Vec<(usize, usize)>> 
         return None;
     }
     let mut starts = Vec::new();
-    for i in first..to {
-        let l = lines[i];
+    for (i, &l) in lines.iter().enumerate().take(to).skip(first) {
         if is_filler(l) {
             continue;
         }

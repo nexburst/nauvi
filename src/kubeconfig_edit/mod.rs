@@ -155,18 +155,23 @@ fn edit(text: &str, context: &str, in_use: &InUse) -> Result<(ContextRemoval, St
     };
     let defined =
         |key: &str, name: &str| entries(map, key).iter().any(|e| name_of(e) == Some(name));
-    let cluster = (!cluster.is_empty()
-        && defined(CLUSTERS, &cluster)
-        && !used_by_others("cluster", &cluster)
-        && !in_use.clusters.contains(&cluster))
-    .then_some(cluster)
-    .unwrap_or_default();
-    let user = (!user.is_empty()
-        && defined(USERS, &user)
-        && !used_by_others("user", &user)
-        && !in_use.users.contains(&user))
-    .then_some(user)
-    .unwrap_or_default();
+    // Removed too only if this file defines it and nothing else uses it.
+    let goes = |key: &str, field: &str, name: &str, others: &HashSet<String>| {
+        !name.is_empty()
+            && defined(key, name)
+            && !used_by_others(field, name)
+            && !others.contains(name)
+    };
+    let cluster = if goes(CLUSTERS, "cluster", &cluster, &in_use.clusters) {
+        cluster
+    } else {
+        String::new()
+    };
+    let user = if goes(USERS, "user", &user, &in_use.users) {
+        user
+    } else {
+        String::new()
+    };
     let current = map.get(CURRENT).and_then(Value::as_str) == Some(context);
 
     let mut removals = vec![(CONTEXTS, context)];
