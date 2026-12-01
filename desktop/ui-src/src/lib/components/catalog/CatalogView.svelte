@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shownName } from "../../shownName";
   import { onMount } from "svelte";
   import type { ContextInfo, SourceInfo } from "../../bindings";
   import {
@@ -230,7 +231,7 @@
                   <ModeBadge mode={cs.mode} name={c.context} />
                 </div>
               {/if}
-              {#if name !== c.name}<div class="muted id">{c.name}</div>{/if}
+              {#if name !== c.name}<div class="muted id">{shownName(c.name)}</div>{/if}
             </td>
             <td class="status" data-testid="catalog-status">
               {#if check === "checking"}

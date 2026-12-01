@@ -1,5 +1,7 @@
 // The namespace selection: an empty list means all namespaces.
 
+import { shownName } from "./shownName";
+
 /** One watch per selected namespace; above this, All namespaces is cheaper. */
 export const MAX_NAMESPACES = 10;
 
@@ -27,7 +29,7 @@ export function sameNamespaces(a: readonly string[], b: readonly string[]): bool
 /** The text of the namespace control's button. */
 export function namespacesLabel(selected: readonly string[]): string {
   if (selected.length === 0) return "All namespaces";
-  if (selected.length === 1) return selected[0];
+  if (selected.length === 1) return shownName(selected[0]);
   return `${selected.length} namespaces`;
 }
 

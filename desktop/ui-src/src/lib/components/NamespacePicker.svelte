@@ -2,6 +2,7 @@
   import { tick, untrack } from "svelte";
   import { app, reloadNamespaces, setNamespaces } from "../stores/app.svelte";
   import { keyboard } from "../stores/keyboard.svelte";
+  import { shownName } from "../shownName";
   import { filterNamespaces, MAX_NAMESPACES, namespacesLabel, toggleNamespace } from "../namespaces";
 
   // The namespace control: a button that opens a searchable checkbox list,
@@ -138,7 +139,7 @@
           {@const on = selected.includes(ns)}
           <label class="option" class:off={!on && full}>
             <input type="checkbox" checked={on} disabled={!on && full} onchange={() => toggle(ns)} />
-            {ns}
+            {shownName(ns)}
           </label>
         {:else}
           {#if !addable}<p class="muted empty">No matching namespace.</p>{/if}
@@ -156,7 +157,7 @@
     <ul class="chips" aria-label="Selected namespaces">
       {#each selected as ns (ns)}
         <li class="chip">
-          {ns}<button type="button" aria-label="Remove {ns}" title="Stop showing {ns}" onclick={() => toggle(ns)}
+          {shownName(ns)}<button type="button" aria-label="Remove {ns}" title="Stop showing {ns}" onclick={() => toggle(ns)}
             >×</button
           >
         </li>

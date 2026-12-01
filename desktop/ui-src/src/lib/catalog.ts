@@ -4,6 +4,7 @@
 
 import type { ContextInfo, ContextState, SourceKind } from "./bindings";
 import type { ContextSettings } from "./settings";
+import { shownName } from "./shownName";
 
 /** The catalog's view id (not a cluster kind). */
 export const CATALOG_VIEW = "catalog";
@@ -11,9 +12,10 @@ export const CATALOG_VIEW = "catalog";
 /** Colours offered for marking a cluster ("" = none). */
 export const CLUSTER_COLORS = ["", "#3b82f6", "#22c55e", "#eab308", "#f97316", "#ef4444", "#a855f7", "#14b8a6"];
 
-/** What the selector, palette and catalog show for a context. */
+/** What the selector, palette and catalog show for a context: without
+ *  line breaks, bidi or zero-width characters (#676). */
 export function displayName(ctx: Pick<ContextInfo, "name">, settings: Pick<ContextSettings, "display_name"> | undefined) {
-  return settings?.display_name.trim() || ctx.name;
+  return shownName(settings?.display_name.trim() || ctx.name);
 }
 
 /** The pinned contexts in pin order, then the others in catalog order. */

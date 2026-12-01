@@ -4,6 +4,7 @@
 import type { LogContainer, ResourceRef } from "./bindings";
 import { WORKLOAD_KINDS } from "./logs";
 import type { WorkloadRef } from "./logs";
+import { shownName } from "./shownName";
 
 export interface PodTabRef {
   /** The Pod kind, to look up its containers. */
@@ -89,7 +90,12 @@ export function tabNamespace(spec: DockTabSpec): string {
   return "";
 }
 
+/** The tab's title, its names without bidi or zero-width characters (#676). */
 export function tabTitle(spec: DockTabSpec): string {
+  return shownName(rawTitle(spec));
+}
+
+function rawTitle(spec: DockTabSpec): string {
   switch (spec.type) {
     case "podLogs":
       return `Logs: ${spec.pod.name}`;
