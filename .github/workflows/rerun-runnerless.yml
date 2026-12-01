@@ -7,7 +7,23 @@ name: Re-run jobs that got no runner
 #   - only if no job really failed (a real failure stays for a person),
 #   - only while the run is on its first or second attempt,
 #   - only if it is still the newest run of that workflow on its branch, so
-#     a re-run never takes the concurrency group from a newer run.
+#     a re-run never takes the concurrency group from a newer run (for a
+#     tag-triggered Release run, head_branch is the tag, and the runs API's
+#     branch filter matches it: checked against v0.4.4, #668),
+#   - only if nobody re-ran it already (its latest attempt is this one).
+# CI's `frontend (svelte-check, bindings)` gate fails whenever one of the
+# jobs it needs was cancelled, so its failure does not count as a real one
+# when some job got no runner; --failed re-runs it with the jobs it needs.
+#
+# A re-run started with GITHUB_TOKEN does not send a new workflow_run event
+# when it completes: events caused by GITHUB_TOKEN create no workflow runs
+# (except workflow_dispatch, repository_dispatch and some pull_request
+# types; docs "Triggering a workflow from a workflow"). So this job waits
+# for the re-run itself and checks it the same way, up to attempt 3. It
+# holds an ubuntu runner meanwhile (free on this public repository); no
+# PAT or app token is needed. Should GitHub send the event after all, the
+# "latest attempt" check makes the second job leave the run alone, and the
+# concurrency group keeps two jobs from deciding about one run at once.
 #
 # The job runs no code from this repository: no checkout, only gh against
 # the Actions API. It uses only numbers from the event (run id, attempt,
@@ -31,7 +47,11 @@ jobs:
     if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3 }}
     permissions:
       actions: write
+    concurrency:
+      group: rerun-runnerless-${{ github.event.workflow_run.id }}
     runs-on: ubuntu-latest
+    # Long enough to wait for a re-run of the slowest workflow (Release).
+    timeout-minutes: 240
     steps:
       - name: Re-run failed jobs if a job never got a runner
         env:
@@ -47,35 +67,72 @@ jobs:
           case "$RUN_ID$RUN_ATTEMPT$WORKFLOW_ID" in
             *[!0-9]*) echo "::error::Unexpected run id, attempt or workflow id"; exit 1 ;;
           esac
-          if [ "$RUN_ATTEMPT" -ge 3 ]; then
-            echo "Attempt $RUN_ATTEMPT: already re-run twice, leaving it."
-            exit 0
-          fi
-          jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
-            --jq '.jobs[] | [.conclusion // "", .runner_name // "", .name] | @tsv')
-          printf '%s\n' "$jobs"
-          runnerless=$(printf '%s\n' "$jobs" | awk -F'\t' '$1 == "cancelled" && $2 == ""')
-          failed=$(printf '%s\n' "$jobs" | awk -F'\t' '$1 == "failure" || $1 == "timed_out"')
-          if [ -z "$runnerless" ]; then
-            echo "No job was cancelled before getting a runner; nothing to re-run."
-            exit 0
-          fi
-          echo "Cancelled before getting a runner:"
-          printf '%s\n' "$runnerless" | cut -f3
-          if [ -n "$failed" ]; then
-            echo "Some jobs really failed too; leaving the run for a person:"
-            printf '%s\n' "$failed" | cut -f3
-            exit 0
-          fi
-          newest=$(gh api -X GET "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs" \
-            -f branch="$BRANCH" -F per_page=1 --jq '.workflow_runs[0].id')
-          if [ "$newest" != "$RUN_ID" ]; then
-            echo "Run $newest is newer on this branch; not re-running $RUN_ID."
-            exit 0
-          fi
-          if [ "$DRY_RUN" = 1 ]; then
-            echo "DRY RUN: would run gh run rerun $RUN_ID --failed"
-          else
+          # The gate job that fails when a job it needs was cancelled (ci.yml).
+          gate="frontend (svelte-check, bindings)"
+          attempt=$RUN_ATTEMPT
+          while :; do
+            if [ "$attempt" -ge 3 ]; then
+              echo "Attempt $attempt: already re-run twice, leaving it."
+              exit 0
+            fi
+            if [ "$DRY_RUN" != 1 ]; then
+              latest=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '.run_attempt')
+              if [ "$latest" != "$attempt" ]; then
+                echo "Run $RUN_ID is already on attempt $latest; leaving it."
+                exit 0
+              fi
+            fi
+            jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs?per_page=100" \
+              --jq '.jobs[] | [.conclusion // "", .runner_name // "", .name] | @tsv')
+            # Job names come from the run's workflow file, which a pull
+            # request may change: always print them after a prefix, so a
+            # name can never start a line as a workflow command (::error::).
+            echo "Jobs of attempt $attempt (conclusion, runner, name):"
+            printf '%s\n' "$jobs" | sed 's/^/  - /'
+            runnerless=$(printf '%s\n' "$jobs" | awk -F'\t' '$1 == "cancelled" && $2 == ""')
+            if [ -z "$runnerless" ]; then
+              echo "No job was cancelled before getting a runner; nothing to re-run."
+              exit 0
+            fi
+            failed=$(printf '%s\n' "$jobs" | awk -F'\t' -v gate="$gate" \
+              '($1 == "failure" || $1 == "timed_out") && $3 != gate')
+            echo "Cancelled before getting a runner:"
+            printf '%s\n' "$runnerless" | cut -f3 | sed 's/^/  - /'
+            if [ -n "$failed" ]; then
+              echo "Some jobs really failed too; leaving the run for a person:"
+              printf '%s\n' "$failed" | cut -f3 | sed 's/^/  - /'
+              exit 0
+            fi
+            newest=$(gh api -X GET "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs" \
+              -f branch="$BRANCH" -F per_page=1 --jq '.workflow_runs[0].id')
+            if [ "$newest" != "$RUN_ID" ]; then
+              echo "Run $newest is newer on this branch; not re-running $RUN_ID."
+              exit 0
+            fi
+            if [ "$DRY_RUN" = 1 ]; then
+              echo "DRY RUN: would run gh run rerun $RUN_ID --failed"
+              exit 0
+            fi
             gh run rerun "$RUN_ID" --failed --repo "$REPO"
-            echo "Re-running the failed jobs of run $RUN_ID (attempt $((RUN_ATTEMPT + 1)))."
-          fi
+            next=$((attempt + 1))
+            echo "Re-running the failed jobs of run $RUN_ID (attempt $next); waiting for it."
+            # No workflow_run event comes for it (see the top), so wait here.
+            while :; do
+              sleep 60
+              state=$(gh api "repos/$REPO/actions/runs/$RUN_ID" \
+                --jq '[.run_attempt, .status, .conclusion // ""] | @tsv')
+              IFS=$'\t' read -r now status conclusion <<<"$state"
+              # The API may show the old attempt for a moment after the rerun.
+              [ "$now" = "$attempt" ] && continue
+              if [ "$now" != "$next" ]; then
+                echo "Run $RUN_ID is on attempt $now, not $next; leaving it."
+                exit 0
+              fi
+              [ "$status" = completed ] && break
+            done
+            echo "Attempt $next: $conclusion."
+            if [ "$conclusion" != failure ]; then
+              exit 0
+            fi
+            attempt=$next
+          done
