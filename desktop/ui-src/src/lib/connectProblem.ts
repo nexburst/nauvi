@@ -39,16 +39,27 @@ export function connectReason(error: string, server = ""): string {
   const message = error.trim();
   if (!message.startsWith("Cannot reach the cluster")) return message;
   const address = hostPort(serverIn(message) || server);
-  const where = address ? `Cannot reach ${address}` : "Cannot reach the cluster";
+  const where = address
+    ? `Cannot reach ${address}`
+    : "Cannot reach the cluster";
   const m = message.toLowerCase();
   const after = timeoutIn(message);
   let cause: string;
   if (after) cause = `timed out after ${after}`;
   else if (m.includes("connection refused")) cause = "connection refused";
-  else if (m.includes("dns error") || m.includes("failed to lookup address") || m.includes("name or service not known"))
+  else if (
+    m.includes("dns error") ||
+    m.includes("failed to lookup address") ||
+    m.includes("name or service not known")
+  )
     cause = "the name does not resolve";
-  else if (m.includes("no route to host") || m.includes("network is unreachable")) cause = "no route to the host";
-  else if (m.includes("timed out") || m.includes("deadline has elapsed")) cause = "timed out";
+  else if (
+    m.includes("no route to host") ||
+    m.includes("network is unreachable")
+  )
+    cause = "no route to the host";
+  else if (m.includes("timed out") || m.includes("deadline has elapsed"))
+    cause = "timed out";
   else cause = "no answer";
   return `${where}: ${cause}.`;
 }

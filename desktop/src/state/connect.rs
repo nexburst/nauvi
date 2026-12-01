@@ -16,7 +16,7 @@ use super::WindowEmitter;
 use serde::Serialize;
 use specta::Type;
 use std::future::Future;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use tauri_specta::Event;
 use tokio::sync::Notify;
@@ -45,6 +45,8 @@ pub(crate) struct ConnectTries {
     retry: Notify,
     /// Set while an attempt is in progress.
     running: AtomicU32,
+    /// An attempt worked once: the window was told.
+    told_ok: AtomicBool,
     /// The window to tell; unset in tests.
     emitter: OnceLock<WindowEmitter>,
 }
@@ -130,6 +132,10 @@ impl ConnectTries {
         let before = self.failed.swap(0, Ordering::SeqCst);
         if before > 0 {
             tracing::info!(cluster, "connected after {before} failed attempt(s)");
+        }
+        // The first success of a session is told too: what the window still
+        // shows may come from an earlier session on the same cluster.
+        if before > 0 || !self.told_ok.swap(true, Ordering::SeqCst) {
             self.emit(cluster, 0, "");
         }
     }

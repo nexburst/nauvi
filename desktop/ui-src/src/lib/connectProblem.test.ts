@@ -6,20 +6,28 @@ const TIMEOUT =
 
 describe("connectReason", () => {
   it("names the address, the cause and how long it waited", () => {
-    expect(connectReason(TIMEOUT)).toBe("Cannot reach 10.0.0.1:443: timed out after 30 s.");
+    expect(connectReason(TIMEOUT)).toBe(
+      "Cannot reach 10.0.0.1:443: timed out after 30 s.",
+    );
   });
 
   it("says a refused connection or a name that does not resolve", () => {
     expect(
-      connectReason("Cannot reach the cluster for `kind` (https://127.0.0.1:6443): client error (Connect): tcp connect error: Connection refused (os error 111)"),
+      connectReason(
+        "Cannot reach the cluster for `kind` (https://127.0.0.1:6443): client error (Connect): tcp connect error: Connection refused (os error 111)",
+      ),
     ).toBe("Cannot reach 127.0.0.1:6443: connection refused.");
-    expect(connectReason("Cannot reach the cluster for `x` (https://api.example.test): dns error: failed to lookup address")).toBe(
-      "Cannot reach api.example.test:443: the name does not resolve.",
-    );
+    expect(
+      connectReason(
+        "Cannot reach the cluster for `x` (https://api.example.test): dns error: failed to lookup address",
+      ),
+    ).toBe("Cannot reach api.example.test:443: the name does not resolve.");
   });
 
   it("falls back to the context's server", () => {
-    expect(connectReason("Cannot reach the cluster: no answer", "https://h:443")).toBe("Cannot reach h:443: no answer.");
+    expect(
+      connectReason("Cannot reach the cluster: no answer", "https://h:443"),
+    ).toBe("Cannot reach h:443: no answer.");
   });
 
   it("keeps a login or certificate message as it is", () => {

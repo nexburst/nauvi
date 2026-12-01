@@ -42,7 +42,7 @@ fn is_connect_timeout(err: &(dyn StdError + 'static)) -> bool {
 /// `30 s`, `1.5 s`.
 fn secs(d: Duration) -> String {
     let ms = d.as_millis();
-    if ms % 1000 == 0 {
+    if ms.is_multiple_of(1000) {
         format!("{} s", ms / 1000)
     } else {
         format!("{:.1} s", d.as_secs_f64())

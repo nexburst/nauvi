@@ -32,7 +32,13 @@ export function connectProblemChanged(e: ClusterConnectProblem) {
   if (e.failed > 0) next.set(e.cluster, { failed: e.failed, error: e.error });
   connectProblems.byId = next;
   // Connected after all: the sidebar's discovery may have failed meanwhile.
-  if (had && e.failed === 0 && e.cluster === visibleCluster() && kinds.loaded && kinds.all.length === 0) {
+  if (
+    had &&
+    e.failed === 0 &&
+    e.cluster === visibleCluster() &&
+    kinds.loaded &&
+    kinds.all.length === 0
+  ) {
     void loadKinds();
   }
 }
@@ -66,5 +72,7 @@ export async function retryConnectNow(id: string) {
 }
 
 export function listenConnectProblems(): Promise<() => void> {
-  return events.clusterConnectProblem(thisWindow()).listen((e) => connectProblemChanged(e.payload));
+  return events
+    .clusterConnectProblem(thisWindow())
+    .listen((e) => connectProblemChanged(e.payload));
 }
