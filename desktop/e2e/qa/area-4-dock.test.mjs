@@ -61,10 +61,13 @@ let localTitle;
 let shellsBefore = 0;
 let shellsAtSwitch = 0;
 
-/** `/bin/sh` exec sessions running in the shell pod (its main process is httpd). */
+/** Interactive shells running in the shell pod (its main process is httpd).
+ *  A terminal runs `/bin/sh -c` a script that execs the best shell the
+ *  image has (#646): `ash` in this busybox pod. Counts `ash`, `bash`, `sh`
+ *  and `/bin/sh` alike, so the check holds whichever one it picks. */
 function execShells() {
   const out = kubectl(["-n", ns, "exec", "shell", "--", "ps", "-o", "pid,args"]);
-  return out.split("\n").filter((l) => /\s\/bin\/sh$/.test(l)).length;
+  return out.split("\n").filter((l) => /^\s*\d+\s+(\/bin\/)?(ba|a)?sh$/.test(l)).length;
 }
 
 /** `execShells()` once it is `want`, or what it still is after 15 s (closing
@@ -72,7 +75,7 @@ function execShells() {
 async function settledShells(app, want) {
   let now = execShells();
   await app
-    .waitFor(() => (now = execShells()) === want, { timeout: 15_000, interval: 1000, message: `${want} /bin/sh` })
+    .waitFor(() => (now = execShells()) === want, { timeout: 15_000, interval: 1000, message: `${want} exec shells` })
     .catch(() => {});
   return now;
 }
@@ -256,11 +259,11 @@ describe("area 4: dock with terminals and logs", { timeout: 30 * 60_000 }, () =>
     assert.equal(await pod.run("echo reopened"), "reopened");
   });
 
-  it("closing a terminal tab ends its /bin/sh in the pod", T, async () => {
+  it("closing a terminal tab ends its shell in the pod", T, async () => {
     // One shell per open tab: the closed tab's shell is gone (#114).
     const now = await settledShells(s.app, 1);
     console.log(`exec shells: ${shellsBefore} with one tab open, ${now} after close + reopen`);
-    assert.equal(now, 1, `${now} /bin/sh in the pod with one terminal tab open`);
+    assert.equal(now, 1, `${now} exec shells in the pod with one terminal tab open`);
   });
 
   it("switching views keeps the dock and its tabs", T, async () => {
@@ -391,7 +394,7 @@ describe("area 4: dock with terminals and logs", { timeout: 30 * 60_000 }, () =>
     assert.ok((await dockTabClusters(app)).every((l) => l === kc.alias));
   });
 
-  it("after the context switch no terminal's /bin/sh is left in the pod", T, async () => {
+  it("after the context switch no terminal's shell is left in the pod", T, async () => {
     assert.ok(shellsAtSwitch >= 1, "a terminal was open at the switch");
     const now = await settledShells(s.app, 0);
     console.log(`exec shells: ${shellsAtSwitch} before the switch, ${now} after`);

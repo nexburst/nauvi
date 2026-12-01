@@ -40,13 +40,29 @@ export async function hiddenForRoom(app) {
 }
 
 /**
+ * The headers the table shows and the ones it hides for lack of room, read
+ * in one script: read in two, a re-fit in between (columns just turned on or
+ * off, the window resized) paired the headers of one layout with the hidden
+ * list of the next.
+ */
+export function columnState(app) {
+  return app.js(`
+    const table = document.querySelector('[data-testid="resource-table"]');
+    const shown = Array.from(table?.querySelectorAll('.head [role="columnheader"]') ?? [], (h) =>
+      h.textContent.replace(/[▲▼]/g, "").trim()).filter(Boolean);
+    const label = table?.querySelector('.head .th.more')?.getAttribute("aria-label") ?? "";
+    const m = /Hidden for lack of room: (.*)$/.exec(label);
+    return { shown, hidden: m ? m[1].split(", ") : [] };
+  `);
+}
+
+/**
  * Check the table's column headers against `want` (labels, in order): the
  * ones it shows are `want` without those hidden for lack of room (#614),
  * and only labels in `mayHide` may be hidden. Returns the hidden ones.
  */
 export async function assertColumns(app, want, mayHide = ["Node"]) {
-  const shown = (await tableData(app)).headers.filter(Boolean);
-  const hidden = await hiddenForRoom(app);
+  const { shown, hidden } = await columnState(app);
   const notAllowed = hidden.filter((h) => !mayHide.includes(h));
   if (notAllowed.length) throw new Error(`hidden for room, but should show: ${notAllowed.join(", ")} (shown: ${shown.join(", ")})`);
   const expected = want.filter((h) => !hidden.includes(h));

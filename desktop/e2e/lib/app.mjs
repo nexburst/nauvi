@@ -534,11 +534,15 @@ export class App {
     );
   }
 
-  /** The table row whose Name cell is `name` (and Namespace cell `namespace`);
-   *  a cut cell (#482) by its whole value, its name. */
+  /** The table row whose Name cell is `name` (and namespace `namespace`);
+   *  a cut cell (#482) by its whole value, its name. The namespace is its
+   *  Namespace cell, or the row's key (`namespace/name`) when the Namespace
+   *  column gave way for room (#614): an Image column with tag badges
+   *  (#648) leaves no room for it at 1280 px. */
   row(name, namespace) {
-    const cell = (v) => `[*[@role='gridcell'][normalize-space()=${xq(v)} or @aria-label=${xq(v)}]]`;
-    return By.xpath(`//*[@data-testid='resource-row']${cell(name)}${namespace ? cell(namespace) : ""}`);
+    const has = (v) => `*[@role='gridcell'][normalize-space()=${xq(v)} or @aria-label=${xq(v)}]`;
+    const ns = namespace ? `[${has(namespace)} or @data-key=${xq(`${namespace}/${name}`)}]` : "";
+    return By.xpath(`//*[@data-testid='resource-row'][${has(name)}]${ns}`);
   }
 
   /**

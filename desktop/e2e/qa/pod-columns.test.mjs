@@ -190,8 +190,30 @@ describe("pods: off-by-default columns", { timeout: 15 * 60_000 }, () => {
     await (await app.find(chooserButton)).click();
     const reset = await app.find(defaultColumns);
     await app.js("arguments[0].scrollIntoView({ block: 'center' })", reset);
+    // Every layout the table passes through after the click, for the log:
+    // a column hidden for room may come back a frame later, once the table
+    // is re-fitted to the fewer columns.
+    await app.js(`
+      const t = document.querySelector('[data-testid="resource-table"]');
+      const seen = (window.__qaLayouts = []);
+      const snap = () => {
+        const shown = Array.from(t.querySelectorAll('.head [role="columnheader"]'), (h) => h.textContent.trim()).filter(Boolean).join(",");
+        const more = t.querySelector(".head .th.more")?.getAttribute("aria-label") ?? "";
+        const s = shown + " | " + more + " | page " + document.documentElement.clientWidth + "x" + document.scrollingElement.scrollHeight;
+        if (seen.at(-1) !== s) seen.push(s);
+      };
+      snap();
+      window.__qaLayoutsStop = new MutationObserver(snap);
+      window.__qaLayoutsStop.observe(t, { subtree: true, childList: true, attributes: true });
+    `);
     await reset.click();
     await app.waitFor(async () => !(await headers(app)).includes("QoS"), { message: "the extra columns gone" });
+    // The usual set, Node only hidden if there is no room for it (#614).
+    await app
+      .waitFor(() => assertColumns(app, DEFAULT).then(() => true), { timeout: 5000, message: "the usual columns" })
+      .catch(() => {});
+    const layouts = await app.js("window.__qaLayoutsStop.disconnect(); return window.__qaLayouts;");
+    console.log(`layouts after Reset to default:\n  ${layouts.join("\n  ")}`);
     await assertColumns(app, DEFAULT);
     await app.shot("default-columns");
     await (await app.find(chooserButton)).click();
