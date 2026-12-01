@@ -2,7 +2,8 @@
 // print the files of one of them, one per line (qa.sh --shard I/N).
 //
 // Usage: node lib/shard.mjs I/N file...
-//        node lib/shard.mjs --weights results.jsonl...   (print new weights)
+//        node lib/shard.mjs --weights results.jsonl...   (print new weights,
+//                                                         averaged over the runs)
 //
 // The weights are seconds per scenario file from earlier CI runs, in
 // qa-weights.json (a file not listed counts as DEFAULT). Files are dealt
@@ -33,18 +34,31 @@ export function shard(files, index, total, weights) {
   return files.filter((f) => picked[index - 1].includes(f));
 }
 
+// Seconds per file, averaged over the runs (one results.jsonl per run, or
+// the merged one of a sharded run) that have it. A retried file counts with
+// its first attempt only.
 function weightsFrom(paths) {
-  const out = {};
+  const sums = {};
+  const runs = {};
   for (const p of paths) {
+    const run = {};
     for (const line of readFileSync(p, "utf8").split("\n")) {
       if (!line) continue;
       const r = JSON.parse(line);
-      if (r.nesting !== 0 || !r.file) continue;
+      if (r.nesting !== 0 || !r.file || (r.attempt ?? 1) !== 1) continue;
       const k = nameOf(r.file);
-      out[k] = (out[k] ?? 0) + Math.round(r.ms / 1000);
+      run[k] = (run[k] ?? 0) + r.ms / 1000;
+    }
+    for (const [k, secs] of Object.entries(run)) {
+      sums[k] = (sums[k] ?? 0) + secs;
+      runs[k] = (runs[k] ?? 0) + 1;
     }
   }
-  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
+  return Object.fromEntries(
+    Object.keys(sums)
+      .sort((a, b) => a.localeCompare(b))
+      .map((k) => [k, Math.round(sums[k] / runs[k])]),
+  );
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

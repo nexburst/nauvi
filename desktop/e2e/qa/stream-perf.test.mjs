@@ -16,9 +16,8 @@
 // the watch updates, the log download and the YAML are report-only.
 // QA_PERF_BUDGET=off turns them off.
 //
-// qa.yml builds a release binary when idle-memory runs; with
-// QA_RELEASE_APP set this scenario measures it too (run it as
-// `-f scenario='stream-perf idle-memory'`), else the debug build.
+// qa.yml runs it on a release binary (RELEASE_SCENARIOS there); with
+// QA_RELEASE_APP set this scenario measures that, else the debug build.
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";

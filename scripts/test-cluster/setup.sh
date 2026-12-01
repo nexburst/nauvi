@@ -22,7 +22,6 @@
 set -euo pipefail
 
 KIND_VERSION="${KIND_VERSION:-v0.33.0}"
-METRICS_SERVER_VERSION="${METRICS_SERVER_VERSION:-v0.9.1}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 WITH_STAGING=0
@@ -110,8 +109,8 @@ KCTX=(--context kind-nauvi-test)
 
 # 4. metrics-server. kind's kubelets use self-signed serving certs, so
 # metrics-server needs --kubelet-insecure-tls (fine for a local test cluster).
-kubectl "${KCTX[@]}" apply -f \
-  "https://github.com/kubernetes-sigs/metrics-server/releases/download/${METRICS_SERVER_VERSION}/components.yaml"
+# Its manifest (v0.9.1) is kept here: downloads from GitHub fail now and then.
+kubectl "${KCTX[@]}" apply -f "$SCRIPT_DIR/metrics-server.yaml"
 if ! kubectl "${KCTX[@]}" -n kube-system get deploy metrics-server \
      -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q kubelet-insecure-tls; then
   kubectl "${KCTX[@]}" -n kube-system patch deploy metrics-server --type=json \

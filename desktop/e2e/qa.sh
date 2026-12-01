@@ -11,6 +11,12 @@
 #   --shard I/N   run only shard I of N: the files split into N parts of about
 #                 the same run time (lib/shard.mjs, weights in qa-weights.json)
 #   --tools-only  fetch the tools, print their paths and exit
+#   --no-retry    don't re-run failed files (see below)
+#
+# When 1 to QA_RETRY_MAX (default 3) files fail, qa.sh runs those files once
+# more, with their output in <out>/retry/. A file that passes then counts as
+# passed and report.md lists it under "Passed on retry (flaky)"; one that
+# fails again fails the run. More failures than that are not retried.
 #
 # Tools come from the system when it has them, otherwise they are fetched
 # once into ~/.cache/nauvi-qa (NAUVI_QA_CACHE):
@@ -35,6 +41,7 @@ HELM_VERSION="${HELM_VERSION:-v3.16.4}"
 OUT=""
 BUILD=1
 TOOLS_ONLY=0
+RETRY=1
 SHARD=""
 SCENARIOS=()
 while [ $# -gt 0 ]; do
@@ -45,7 +52,8 @@ while [ $# -gt 0 ]; do
     --shard) SHARD="$2"; shift ;;
     --shard=*) SHARD="${1#--shard=}" ;;
     --tools-only) TOOLS_ONLY=1 ;;
-    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --no-retry) RETRY=0 ;;
+    -h|--help) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "qa.sh: unknown option $1" >&2; exit 2 ;;
     *) SCENARIOS+=("$1") ;;
   esac
@@ -261,13 +269,41 @@ if [ -z "${E2E_DRIVER_PORT:-}" ]; then
 fi
 export E2E_DRIVER_PORT
 
+run_files() {
+  (cd "$E2E" && node --test --test-concurrency=1 \
+    --test-reporter=spec --test-reporter-destination=stdout \
+    --test-reporter=./lib/qa-reporter.mjs --test-reporter-destination="$1" \
+    "${@:2}") 2>&1 | tee -a "$OUT/run.log"
+  return "${PIPESTATUS[0]}"
+}
+
+: > "$OUT/run.log"
 set +e
-(cd "$E2E" && node --test --test-concurrency=1 \
-  --test-reporter=spec --test-reporter-destination=stdout \
-  --test-reporter=./lib/qa-reporter.mjs --test-reporter-destination="$OUT/results.jsonl" \
-  "${FILES[@]}") 2>&1 | tee "$OUT/run.log"
-RC=${PIPESTATUS[0]}
+QA_ATTEMPT=1 run_files "$OUT/results.jsonl" "${FILES[@]}"
+RC=$?
 set -e
+
+# Re-run the files that failed, once, when only a few did (a flaky test);
+# many failures mean something is broken, and a retry would only take time.
+if [ "$RC" != 0 ] && [ "$RETRY" = 1 ]; then
+  FAILED=()
+  mapfile -t FAILED < <(node "$E2E/lib/qa-report.mjs" --failed "$OUT")
+  if [ ${#FAILED[@]} -gt 0 ] && [ ${#FAILED[@]} -le "${QA_RETRY_MAX:-3}" ]; then
+    log "retrying ${#FAILED[@]} failed file(s) once: $(for f in "${FAILED[@]}"; do basename "$f" .test.mjs; done | tr '\n' ' ')"
+    RETRY_FILES=()
+    for f in "${FAILED[@]}"; do RETRY_FILES+=("$E2E/$f"); done
+    mkdir -p "$OUT/retry"
+    set +e
+    E2E_ARTIFACTS="$OUT/retry" QA_ATTEMPT=2 run_files "$OUT/retry/results.jsonl" "${RETRY_FILES[@]}"
+    RC=$?
+    set -e
+    cat "$OUT/retry/results.jsonl" >> "$OUT/results.jsonl" 2>/dev/null || true
+    rm -f "$OUT/retry/results.jsonl"
+  elif [ ${#FAILED[@]} -gt 0 ]; then
+    log "${#FAILED[@]} files failed, more than QA_RETRY_MAX=${QA_RETRY_MAX:-3}: no retry"
+  fi
+fi
+
 node "$E2E/lib/qa-report.mjs" "$OUT" > "$OUT/report.md" || true
 log "report: $OUT/report.md"
 exit "$RC"
