@@ -50,6 +50,25 @@ describe("unsaved guard", () => {
     expect(hasUnsaved()).toBe(true);
   });
 
+  it("runs onKeep instead when the user keeps editing (#656)", async () => {
+    markUnsaved("a", () => {});
+    const fn = vi.fn();
+    const kept = vi.fn();
+    whenDiscarded(fn, kept);
+    answerDiscard(false);
+    await Promise.resolve();
+    expect(fn).not.toHaveBeenCalled();
+    expect(kept).toHaveBeenCalledOnce();
+
+    // A discard runs fn, never onKeep.
+    const kept2 = vi.fn();
+    whenDiscarded(fn, kept2);
+    answerDiscard(true);
+    await Promise.resolve();
+    expect(fn).toHaveBeenCalledOnce();
+    expect(kept2).not.toHaveBeenCalled();
+  });
+
   it("forgets owners that saved", async () => {
     markUnsaved("a", () => {});
     markUnsaved("b", () => {});

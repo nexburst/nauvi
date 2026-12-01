@@ -157,3 +157,81 @@ test("the Check button is only on Pods and the workload lists", async ({ page })
   await openKind(page, "Nodes");
   await expect(page.getByTestId("check-updates")).toHaveCount(0);
 });
+
+test("only a table that shows badges keeps its Image column from shrinking (#656)", async ({ page }) => {
+  await openApp(page, (cluster) => {
+    cluster.settings = { ...cluster.settings, registry_tags: true };
+    cluster.settings.kinds["v1/pods"] = {
+      sort_key: "",
+      sort_desc: false,
+      hidden: [],
+      shown: ["image"],
+      widths: {},
+      order: [],
+    };
+    // A long image no check asks about, so its cell is cut in a narrow window.
+    const coredns = cluster.rows["v1/pods"].find((r) => r.name === "coredns-1")!;
+    const at = coredns.cells.findIndex((c) => c.startsWith("coredns:"));
+    coredns.cells[at] =
+      "registry.k8s.io/coredns/coredns-with-a-long-name:v1.11.3\nregistry.k8s.io/coredns/coredns-with-a-long-name:v1.11.3";
+    const none = { tags: [], more: 0 };
+    cluster.registryTags = {
+      "ghcr.io/shop/web:1.4.2": {
+        image: "ghcr.io/shop/web:1.4.2",
+        registry: "ghcr.io",
+        repository: "shop/web",
+        tag: "1.4.2",
+        version: "1.4.2",
+        variant: "",
+        patch: { tags: [{ tag: "1.4.5", updated: "" }], more: 0 },
+        minor: none,
+        major: none,
+        other: none,
+        tag_count: 4,
+        truncated: false,
+        state: "unknown",
+        registry_digest: "",
+        running_digest: "",
+        fetched_at: 0,
+      },
+    };
+  });
+  await page.setViewportSize({ width: 900, height: 800 });
+  const filter = page.getByRole("searchbox", { name: "Filter" });
+  const imageWidth = async () => (await page.getByRole("columnheader", { name: /^Image/ }).boundingBox())!.width;
+  // The widths follow the rows at most every 300 ms: read once they stay.
+  const settled = async () => {
+    let last = -1;
+    await expect
+      .poll(
+        async () => {
+          const w = await imageWidth();
+          const same = w === last;
+          last = w;
+          return same;
+        },
+        { intervals: [500] },
+      )
+      .toBe(true);
+    return last;
+  };
+  await openKind(page, "Pods");
+  await filter.fill("coredns");
+  await expect(row(page, "web-1")).toHaveCount(0);
+  await expect(row(page, "coredns-1")).toBeVisible();
+  const before = await settled();
+  expect(before).toBeLessThan(360);
+
+  // A check of the Deployments badges their table only.
+  await openKind(page, "Deployments");
+  await filter.fill("");
+  await checkButton(page).click();
+  await expect(badge(page, "web")).toHaveText("↑1.4.5");
+
+  // The pods without a badge: their Image column still gives way.
+  await openKind(page, "Pods");
+  await filter.fill("coredns");
+  await expect(row(page, "coredns-1")).toBeVisible();
+  await expect(row(page, "coredns-1").getByTestId("tag-badge")).toHaveCount(0);
+  expect(await settled()).toBeCloseTo(before, 0);
+});

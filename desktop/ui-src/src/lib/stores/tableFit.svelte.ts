@@ -6,7 +6,7 @@
 import { untrack } from "svelte";
 import { CELL_PAD, fitWidths, floorTotal, keepHidden, longest, middleCut, rowsSignature, sample, settle } from "../columnFit";
 import type { FitInput, Measure } from "../columnFit";
-import { cellWidth, STATUS_ICON_PX } from "../columns";
+import { badgedKeys, cellWidth, fitOf, STATUS_ICON_PX } from "../columns";
 import type { Column, Ctx, Row } from "../columns";
 import { cached, measurerFor } from "../textMeasure";
 
@@ -47,6 +47,8 @@ export class TableFit {
   /** What `#kept` hid last, and for which width, rows and columns. */
   #sticky: { at: string; hidden: Set<string> } | null = null;
   /** A cut generated name keeps its end (`logger-84…-x7k2p`). */
+  /** The keys of the columns with a badge in a measured row (#656). */
+  #badged = $state.raw(new Set<string>());
   #middle = cached((text, width) => (this.#cell ? middleCut(text, width, this.#cell) : text));
 
   private readonly src: Source;
@@ -67,7 +69,7 @@ export class TableFit {
     const user = this.src.userWidths();
     const sort = this.src.sortKey();
     return this.src.columns().map((c) => {
-      const fit = c.fitNow?.() ?? c.fit;
+      const fit = fitOf(c, this.#badged.has(c.key));
       return {
         col: c,
         input: {
@@ -197,7 +199,15 @@ export class TableFit {
     if (this.columns[i]?.fit.middle) {
       const shown = this.#middle(text, room);
       return { text: shown, cut: shown !== text };
+      // Only a table that shows badges fits its column to them (#656):
+      // the check's results are shared by every table.
+      const badged = badgedKeys(this.src.columns(), entries.map((e) => e.row));
+      if (!sameKeys(badged, this.#badged)) this.#badged = badged;
     }
     return { text, cut: cell(text) > room };
   }
+}
+
+function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  return a.size === b.size && [...a].every((k) => b.has(k));
 }
