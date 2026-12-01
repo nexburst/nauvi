@@ -6,6 +6,10 @@
 // Usage: node lib/qa-report.mjs <out-dir>
 //        node lib/qa-report.mjs --failed <out-dir>   (the files that failed,
 //                                                     one per line, for qa.sh)
+// --failed exits with 3 when a failure of the first attempt names no file
+// (node:test reports some, such as a file that does not load, without one):
+// a retry of the listed files cannot clear it, so qa.sh keeps the first
+// attempt's exit code.
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -32,7 +36,8 @@ if (failedOnly) {
   for (const r of results) last.set(r.file, Math.max(last.get(r.file) ?? 1, attemptOf(r)));
   const failed = new Set(results.filter((r) => r.file && r.status === "fail" && attemptOf(r) === last.get(r.file)).map((r) => r.file));
   for (const f of failed) console.log(f);
-  process.exit(0);
+  const unattributed = results.some((r) => !r.file && r.status === "fail" && attemptOf(r) === 1);
+  process.exit(unattributed ? 3 : 0);
 }
 
 // The tests of each scenario file, per attempt.

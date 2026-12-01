@@ -179,7 +179,7 @@ release ones in the release shard). A run on `main` is never cancelled by a
 later one; on a branch, a new dispatch of the same scenarios cancels the
 older one. A `report`
 job merges the shards: the report goes to the job summary, and the
-screenshots, page text and logs (`run-shard-N.log`) are the `qa-artifacts`
+screenshots, page text and logs (`run-shard-N.log`, `run-shard-release.log`) are the `qa-artifacts`
 artifact, as before.
 
 ### Performance budgets
