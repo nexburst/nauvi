@@ -115,6 +115,42 @@ test("a Use <tag> edit whose YAML failed to load is not applied to a later openi
   await expect(panel(page)).not.toContainText("Changed the image");
 });
 
+test("Keep editing at the discard prompt drops the Use <tag> edit (#656)", async ({ page }) => {
+  const fake = await openApp(page, (cluster) => {
+    cluster.settings = { ...cluster.settings, registry_tags: true };
+  });
+  await page.evaluate((y) => (window.__fake.cluster.yaml["apps/v1/deployments|demo/web"] = y), WEB_YAML);
+  await openWeb1(page);
+  // An unsaved edit of the pod's YAML.
+  await panel(page).getByRole("tab", { name: "YAML" }).click();
+  await expect(panel(page).locator(".code-editor")).toHaveAttribute("data-ready", "true");
+  await panel(page).getByRole("textbox", { name: "Pod YAML", exact: true }).click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.insertText("# mine\n");
+  await panel(page).getByRole("tab", { name: "Overview" }).click();
+
+  await tagsButton(page, "app").click();
+  await tagsBox(page, "app").getByRole("button", { name: "Use 1.29" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Discard changes?" });
+  await dialog.getByRole("button", { name: "Keep editing" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(panel(page).locator("h2 .title")).toHaveText("demo/web-1");
+
+  // Later, the edit discarded and the Deployment opened from its list: on
+  // its Overview, and its YAML as it is.
+  await openKind(page, "Deployments");
+  await dialog.getByRole("button", { name: "Discard changes" }).click();
+  await row(page, "web").click();
+  await expect(panel(page).locator("h2 .title")).toHaveText("demo/web");
+  await expect(panel(page).getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+  await panel(page).getByRole("tab", { name: "YAML" }).click();
+  const editor = panel(page).getByTestId("yaml-editor");
+  await expect(editor).toContainText("image: nginx:1.27");
+  await expect(editor).not.toContainText("nginx:1.29");
+  await expect(panel(page)).not.toContainText("Changed the image");
+  expect(await fake.calls("cmdApplyResourceYaml")).toHaveLength(0);
+});
+
 for (const why of [
   "Job migrate sets the images of pod web-1, and a Job's pod template cannot be changed. Run a new Job with the image you want.",
   "Pod web-1 is a static pod: node kind-control-plane runs it from a manifest file on the node, so its image can only be changed in that file.",

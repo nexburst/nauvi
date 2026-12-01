@@ -5,8 +5,9 @@
 //
 // The edit is for the one opening "Use <tag>" asked for (its panel's
 // `detail.nonce`): it is dropped once the panel shows something else or
-// closes, or when that editor fails to load or goes before it loaded, so a
-// later, unrelated opening of the same object's YAML never gets it.
+// closes, when that editor fails to load or goes before it loaded, or when
+// the user keeps their unsaved edits at the discard prompt it brings up, so
+// a later, unrelated opening of the same object's YAML never gets it.
 
 import type { ResourceKind } from "../bindings";
 import { setContainerImage } from "../imageEdit";
@@ -80,7 +81,7 @@ export function requestImageEdit(
   image: string,
 ) {
   // openObject bumps the nonce once, now or after a discard prompt.
-  pending = {
+  const edit: Pending = {
     group: kind.resource.group,
     kind: kind.resource.kind,
     namespace,
@@ -90,8 +91,16 @@ export function requestImageEdit(
     image,
     nonce: detail.nonce + 1,
   };
+  pending = edit;
+  const yaml = detail.yaml;
   detail.yaml = true;
-  openObject(kind, namespace, name);
+  // Keep editing at the discard prompt: nothing opens, so the edit is
+  // dropped (#656), or the next opening of that object would get it, and
+  // so is the request for the YAML tab.
+  openObject(kind, namespace, name, () => {
+    if (pending === edit) pending = null;
+    detail.yaml = yaml;
+  });
 }
 
 /**

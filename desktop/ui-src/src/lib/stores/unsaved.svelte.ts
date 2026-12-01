@@ -66,14 +66,16 @@ export function answerDiscard(discard: boolean) {
 
 /**
  * Run `fn` now if nothing is unsaved (synchronously, so callers behave as
- * before), or once the user agrees to discard. Never if they keep editing.
+ * before), or once the user agrees to discard. Never if they keep editing:
+ * then `onKeep`, if given, runs instead.
  */
-export function whenDiscarded(fn: () => void): void {
+export function whenDiscarded(fn: () => void, onKeep?: () => void): void {
   if (owners.size === 0) {
     fn();
     return;
   }
   void confirmDiscard().then((ok) => {
     if (ok) fn();
+    else onKeep?.();
   });
 }

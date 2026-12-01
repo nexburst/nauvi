@@ -13,9 +13,10 @@ import {
   imageCell,
   BADGE_PX,
   IMAGE_BADGE_FIT,
+  badgedKeys,
+  fitOf,
 } from "./columns";
-import { tagChecks } from "./stores/tagCheck.svelte";
-import type { Ctx, Metrics } from "./columns";
+import type { Column, Ctx, Metrics } from "./columns";
 
 function kindWith(kinds: [string, ColumnKind][], kind = "Pod", group = ""): ResourceKind {
   return {
@@ -325,16 +326,30 @@ describe("the Image column (#547)", () => {
     expect(cellWidth(image, "busybox:1.36 ↑1.38", m)).toBe(16 + 18 * 7 + BADGE_PX);
     expect(cellWidth(image, "redis:7 ?", m)).toBe(16 + 9 * 7 + BADGE_PX);
     expect(cellWidth(image, "busybox:1.36 +1", m)).toBe(16 + 15 * 7);
-    // Without results it gives way like other text; with them, never.
-    expect(image.fitNow?.()).toEqual(image.fit);
+    // Without badges it gives way like other text; with them, never.
+    expect(fitOf(image, false)).toEqual(image.fit);
     expect(image.fit.give).toBeGreaterThan(0);
-    const before = tagChecks.results;
-    tagChecks.results = new Map([["docker.io/library/busybox:1.36", { image: "busybox:1.36", error: "" } as never]]);
-    try {
-      expect(image.fitNow?.()).toEqual(IMAGE_BADGE_FIT);
-      expect(IMAGE_BADGE_FIT.give).toBe(0);
-    } finally {
-      tagChecks.results = before;
-    }
+    expect(fitOf(image, true)).toEqual(IMAGE_BADGE_FIT);
+    expect(IMAGE_BADGE_FIT.give).toBe(0);
+  });
+
+  it("is fitted to badges only in a table whose rows have one (#656)", () => {
+    const [image, name] = columnsFor(
+      kindWith([
+        ["image", "image"],
+        ["name", "text"],
+      ]),
+    );
+    const withBadge = row(["busybox:1.36", "a"]);
+    const without = row(["redis:7", "b"]);
+    const col = {
+      ...image,
+      badge: (r: ResourceRow) => (r === withBadge ? { text: "?", tone: "error", title: "" } : null),
+    } as Column;
+    // The check's results are shared by every table: a table of other
+    // images has no badge, so its Image column keeps its own fit.
+    expect(badgedKeys([col, name], [without])).toEqual(new Set());
+    expect(badgedKeys([col, name], [without, withBadge])).toEqual(new Set(["image"]));
+    expect(badgedKeys([col, name], [])).toEqual(new Set());
   });
 });

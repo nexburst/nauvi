@@ -62,10 +62,10 @@ export interface Column {
   draw?: "containers" | "rollout" | "image";
   /** The Image cell's newer-tag badge after a check (#648). */
   badge?(row: Row): TagBadge | null;
-  /** How the column is fitted now, when that changes (`fit` otherwise):
-   *  the Image column once it has badges (#648). A method, so it survives
-   *  `{ ...column }`. */
-  fitNow?(): Fit;
+  /** How the column is fitted while a row it shows has a `badge`
+   *  (`fit` otherwise): the Image column (#648). Only a table whose rows
+   *  have badges uses it (#656). */
+  badgeFit?: Fit;
   /** "end": a number, right-aligned with its header (#614). */
   align?: "end";
 }
@@ -186,6 +186,20 @@ function baseFit(def: ColumnDef): Fit {
   // Other text (QoS, IP, labels) gives way first, but a value up to about
   // 15 characters ("Burstable", "10.244.0.5") is never cut.
   return { min: 120, max: 360, grow: 0, give: 1 };
+}
+
+/** How `col` is fitted: its `badgeFit` when `badged` (a row it shows has
+ *  a badge), else its `fit`. */
+export function fitOf(col: Pick<Column, "fit" | "badgeFit">, badged: boolean): Fit {
+  return badged && col.badgeFit ? col.badgeFit : col.fit;
+}
+
+/** The keys of the `cols` with a `badgeFit` that have a badge in one of
+ *  `rows` (#656): only those are fitted to their badges. */
+export function badgedKeys(cols: readonly Column[], rows: readonly Row[]): Set<string> {
+  const out = new Set<string>();
+  for (const c of cols) if (c.badgeFit && c.badge && rows.some((r) => c.badge!(r))) out.add(c.key);
+  return out;
 }
 
 /** The px drawn before a status cell's text: its icon and the gap. */
@@ -394,7 +408,7 @@ function column(def: ColumnDef, index: number, kind: ResourceKind): Column {
         // With badges, the cell is never cut below its name and badge
         // (#648): `busybox:1.36 ↑1.38` stays whole, and other columns give
         // way first. The user turned the column on (or the check did).
-        fitNow: () => (tagChecks.results.size > 0 ? IMAGE_BADGE_FIT : base.fit),
+        badgeFit: IMAGE_BADGE_FIT,
       };
     }
     default:

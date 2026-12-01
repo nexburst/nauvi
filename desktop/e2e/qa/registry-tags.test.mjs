@@ -19,7 +19,8 @@
 // tag; the cache; the private registry's token asked with the docker
 // credentials, which go nowhere else; a plain error for a registry it
 // cannot reach; the workload panel; "Use <tag>" opens the Deployment's YAML
-// with the image changed and applies nothing (#648); "Check for updates" on
+// with the image changed and applies nothing (#648), and Keep editing at
+// the discard prompt it brings up drops that edit (#656); "Check for updates" on
 // the Pods list names every host before asking any, asks each distinct
 // image once and badges the rows by step, a failed registry a quiet "?"
 // (#648); the Workloads overview's line after it; light and dark theme.
@@ -39,7 +40,7 @@ import { panelText, panelTitle, setTheme } from "../lib/panels.mjs";
 import { createProfile } from "../lib/profile.mjs";
 import { resizeWindow } from "../lib/window.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
-import { answerDiscard, editor, editorValue } from "./area-2-helpers.mjs";
+import { answerDiscard, editor, editorValue, setEditorValue, waitDiscardDialog } from "./area-2-helpers.mjs";
 
 const T = { timeout: 180_000 };
 const SKIP = spawnSync("openssl", ["version"]).status === 0 ? false : "needs openssl for the test certificates";
@@ -433,6 +434,45 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     await answerDiscard(app, "Discard changes");
   });
 
+  it("Keep editing at the discard prompt of Use <tag> drops the edit (#656)", T, async () => {
+    const { app } = s;
+    const [pod] = podNames(ns, "app=qa-deploy");
+    const tab = (name) =>
+      app.js(
+        `Array.from(document.querySelectorAll('[data-testid="detail-panel"] [role="tab"]')).find((t) => t.textContent.trim() === arguments[0])?.click()`,
+        name,
+      );
+    const selectedTab = () =>
+      app.js(`return document.querySelector('[data-testid="detail-panel"] [role="tab"][aria-selected="true"]')?.textContent.trim() ?? ""`);
+    await app.openDetail("Pods", ns, pod);
+    // An unsaved edit of the pod's YAML, then Use <tag> from its Overview.
+    await tab("YAML");
+    const podEditor = await editor(app, "yaml-editor");
+    await setEditorValue(app, podEditor, `${await editorValue(app, podEditor)}# qa-656\n`);
+    await tab("Overview");
+    await clickTags(app, "web");
+    await answer(app, "web");
+    await (await app.find(By.xpath("//*[@aria-label='Available tags of web']//button[normalize-space()='Use 1.38']"))).click();
+    await waitDiscardDialog(app);
+    await app.shot("use tag asks to discard the pod edit");
+    await answerDiscard(app, "Keep editing");
+    assert.ok((await panelTitle(app)).includes(`${ns}/${pod}`), "the pod's panel stays");
+    // Later: the pod's edit discarded, and the Deployment opened from its
+    // list shows its Overview and its YAML as it is.
+    await app.js(`document.querySelector('[data-testid="detail-panel"] button[aria-label="Close details"]')?.click()`);
+    await answerDiscard(app, "Discard changes");
+    await app.openDetail("Deployments", ns, "qa-deploy");
+    assert.equal(await selectedTab(), "Overview");
+    await tab("YAML");
+    const el = await editor(app, "yaml-editor");
+    const yaml = await editorValue(app, el);
+    assert.match(yaml, /image: busybox:1\.36/);
+    assert.ok(!yaml.includes("busybox:1.38"), "the dropped edit is not applied");
+    assert.ok(!(await panelText(app)).includes("Changed the image"));
+    await app.shot("deployment yaml after keep editing");
+    await app.js(`document.querySelector('[data-testid="detail-panel"] button[aria-label="Close details"]')?.click()`);
+  });
+
   it("Check for updates on the Pods list names every host before asking any", T, async () => {
     const { app } = s;
     // Turn the setting off again, so the check asks first (Docker Hub and
@@ -495,6 +535,17 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     const { app } = s;
     await badgesAt(app, 1280, "list badges 1280");
     await badgesAt(app, 1024, "list badges 1024");
+    // Rows without badges (#656): their Image column is not held to the
+    // badge fit, so it gives way like other text.
+    await app.filter("kube-system");
+    await app.waitFor(async () => (await app.rows()).length > 0, { message: "the kube-system pods" });
+    assert.deepEqual(Object.values(await badges(app)).filter(Boolean), [], "no badge in kube-system");
+    const width = await app.js(
+      `return Math.round(Array.from(document.querySelectorAll('[data-testid="resource-table"] .col-head')).find((h) => h.querySelector(".label")?.textContent === "Image")?.getBoundingClientRect().width ?? 0)`,
+    );
+    console.log(`kube-system Image column at 1024 px: ${width} px`);
+    await app.shot("list without badges 1024");
+    await app.filter(ns);
     await resizeWindow(app, 1280, 800);
   });
 

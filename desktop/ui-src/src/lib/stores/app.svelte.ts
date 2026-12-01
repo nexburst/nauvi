@@ -205,15 +205,16 @@ export function canOpenDenied(kind: ResourceKind): boolean {
   return kind.resource.namespaced && kinds.deniedScope.length === 0;
 }
 
-/** Open an object in its own kind's view (owner links, related objects). */
-export function openObject(kind: ResourceKind, namespace: string, name: string) {
+/** Open an object in its own kind's view (owner links, related objects).
+ *  `onKeep` runs if the user keeps their unsaved edits instead. */
+export function openObject(kind: ResourceKind, namespace: string, name: string, onKeep?: () => void) {
   whenDiscarded(() => {
     // The filter is shared by every table: keep it only if the opened
     // object's row still matches it, so the row is there (and selected).
     if (!filterKeeps(name)) app.search = "";
     setView(kind.id);
     openDetail({ resource: kind.resource, namespace, name });
-  });
+  }, onKeep);
 }
 
 export function setStatus(ok: boolean | null, text: string) {
