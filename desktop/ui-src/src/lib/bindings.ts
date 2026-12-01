@@ -3406,6 +3406,7 @@ export type SettingsPatch_Deserialize = {
 	searches?: SearchHistory_Deserialize | null,
 	kubectl_match?: boolean | null,
 	registry_tags?: boolean | null,
+	tag_check_on_open?: boolean | null,
 	/**  The whole list of collapsed sidebar sections (#383). */
 	collapsed_sections?: string[] | null,
 	/**  The whole list of sidebar sections with "More" open (#481). */
@@ -3448,6 +3449,7 @@ export type SettingsPatch_Serialize = {
 	searches?: SearchHistory_Serialize | null,
 	kubectl_match?: boolean | null,
 	registry_tags?: boolean | null,
+	tag_check_on_open?: boolean | null,
 	/**  The whole list of collapsed sidebar sections (#383). */
 	collapsed_sections?: string[] | null,
 	/**  The whole list of sidebar sections with "More" open (#481). */
@@ -3545,6 +3547,14 @@ export type Settings_Deserialize = {
 	 *  click.
 	 */
 	registry_tags?: boolean,
+	/**
+	 *  "Check for updates when a list opens" (#685): opening a Pods,
+	 *  Deployments, StatefulSets or DaemonSets list, or changing its
+	 *  namespace or filter, checks the images shown, as the button does.
+	 *  Off by default; only used while `registry_tags` is on, never at
+	 *  start-up and never for a list that is not shown.
+	 */
+	tag_check_on_open?: boolean,
 	/**
 	 *  The sidebar sections the user collapsed (#383), by id (`workloads`,
 	 *  `network`, `helm`, `custom`...). Empty: every section open.
@@ -3676,6 +3686,14 @@ export type Settings_Serialize = {
 	 *  click.
 	 */
 	registry_tags: boolean,
+	/**
+	 *  "Check for updates when a list opens" (#685): opening a Pods,
+	 *  Deployments, StatefulSets or DaemonSets list, or changing its
+	 *  namespace or filter, checks the images shown, as the button does.
+	 *  Off by default; only used while `registry_tags` is on, never at
+	 *  start-up and never for a list that is not shown.
+	 */
+	tag_check_on_open: boolean,
 	/**
 	 *  The sidebar sections the user collapsed (#383), by id (`workloads`,
 	 *  `network`, `helm`, `custom`...). Empty: every section open.

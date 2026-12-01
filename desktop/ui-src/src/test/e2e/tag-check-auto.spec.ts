@@ -18,7 +18,9 @@ const filter = (page: Page) => page.locator("#table-filter");
 /** Runs in the page: both settings on, the Image column of Pods shown. */
 function autoOn(cluster: FakeCluster) {
   cluster.settings = { ...cluster.settings, registry_tags: true, tag_check_on_open: true };
-  cluster.settings.kinds["v1/pods"] = { sort_key: "", sort_desc: false, hidden: [], shown: ["image"], widths: {}, order: [], custom: [] };
+  const image = { sort_key: "", sort_desc: false, hidden: [], shown: ["image"], widths: {}, order: [], custom: [] };
+  cluster.settings.kinds["v1/pods"] = image;
+  cluster.settings.kinds["apps/v1/deployments"] = { ...image };
 }
 
 /** Every image the registries were asked about, in order. */
