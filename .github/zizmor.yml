@@ -2,8 +2,17 @@
 rules:
   cache-poisoning:
     ignore:
-      # The release jobs restore the Rust and npm caches on purpose (build
-      # time). A tag run only restores caches saved by main (a PR's caches
-      # are scoped to that PR), main is protected, and save-if keeps the tag
-      # runs from saving the Rust caches.
+      # The release jobs (and release-desktop.yml, which release.yml
+      # calls) restore the Rust and npm caches on purpose (build time).
+      # A run restores the caches of its own ref, then main's (protected);
+      # save-if lets only refs/heads/main save the Rust caches. A tag has a
+      # cache scope of its own, which anyone who can push a tag can fill
+      # (from another workflow run on that tag), so a run on a tag may build
+      # from poisoned caches. Such a build is never promoted: a tag run only
+      # promotes a dry run whose `source-ref` artifact, written by its
+      # `prepare` before any build job started, is exactly refs/heads/main
+      # (scripts/release/source-run.sh; head_branch would not do, it is the
+      # tag's name for a run on a tag). A tag run with nothing to promote
+      # builds from its own tag's scope, as before #664.
       - release.yml
+      - release-desktop.yml

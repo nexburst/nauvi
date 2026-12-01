@@ -1,0 +1,209 @@
+name: Release desktop build
+
+# The desktop build of release.yml (#664), called twice there: once for the
+# Linux leg alone (`desktop-linux`, so `apt-check` and the Linux scan need not
+# wait for macOS) and once for macOS and Windows (`desktop`). Each leg builds
+# and smoke-checks the installers and update bundles and uploads them as the
+# workflow artifact desktop-<name>. It runs build code (every crate's
+# build.rs, Vite, the npm dependencies), so it gets no secret and a read-only
+# token (#245); release.yml's `sign` signs what it uploads.
+on:
+  workflow_call:
+    inputs:
+      legs:
+        description: "JSON list of {os, name, args, targets}: the matrix legs to build."
+        type: string
+        required: true
+      version:
+        description: "The version being built (prepare's output)."
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.legs) }}
+    permissions:
+      contents: read
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev libssl-dev \
+            libxdo-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.targets }}
+
+      # zizmor's cache-poisoning audit is ignored for this file in
+      # .github/zizmor.yml, which says why.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Only main saves the cache (GitHub keeps 10 GB per repo); PRs and tags reuse it.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          key: release-desktop
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: desktop/ui-src/.nvmrc
+          cache: npm
+          cache-dependency-path: desktop/ui-src/package-lock.json
+
+      # `cargo tauri build` then builds the frontend itself through
+      # tauri.conf.json's beforeBuildCommand (`npm run build` in ui-src), the
+      # same way a local build does.
+      - name: Install the frontend dependencies
+        run: npm ci
+        working-directory: desktop/ui-src
+
+      # The Tauri CLI is the prebuilt @tauri-apps/cli from ui-src's
+      # package-lock.json (#439; compiling tauri-cli took 6-9 minutes per
+      # job). An exact version, checked by the lockfile's integrity hashes
+      # (#245): `sign` runs the same one next to the signing key, so it must
+      # not pick up a new release of the CLI on its own. Bump it on purpose,
+      # next to @tauri-apps/api and the `tauri` crate.
+      - name: Check the Tauri CLI
+        shell: bash
+        run: node desktop/ui-src/node_modules/@tauri-apps/cli/tauri.js --version
+
+      # build.rs writes desktop/icons/icon.png at build time, but the bundler
+      # also needs .ico/.icns/sized PNGs, so extract the embedded icon and
+      # expand it with `tauri icon` before bundling.
+      - name: Generate app icons
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import base64, re
+          src = open("desktop/build.rs").read()
+          b64 = re.search(r'ICON_PNG_BASE64: &str = "([^"]+)"', src).group(1)
+          open("desktop/icons/icon.png", "wb").write(base64.b64decode(b64))
+          PY
+          node desktop/ui-src/node_modules/@tauri-apps/cli/tauri.js icon desktop/icons/icon.png --output desktop/icons
+
+      # createUpdaterArtifacts in tauri.conf.json makes the build write the
+      # update bundles (the AppImage, .deb, .app.tar.gz, MSI and NSIS
+      # installer) and sign them, and it fails without a key. This job must
+      # not hold the real one (#245), so it signs with a key made here and
+      # thrown away; nothing trusts it, and its .sig files are not
+      # collected. `sign` signs the very same files with the real key.
+      - name: Make a build-only updater key
+        id: build_key
+        shell: bash
+        run: |
+          key="$RUNNER_TEMP/build-only.key"
+          node desktop/ui-src/node_modules/@tauri-apps/cli/tauri.js signer generate --ci -w "$key" >/dev/null
+          echo "key=$(cat "$key")" >> "$GITHUB_OUTPUT"
+          rm -f "$key" "$key.pub"
+
+      # Without a releaseId or tagName it only builds: the bundles reach the
+      # draft through `sign`.
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ steps.build_key.outputs.key }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          projectPath: desktop
+          # Run from projectPath (desktop/).
+          tauriScript: node ui-src/node_modules/@tauri-apps/cli/tauri.js
+          args: >-
+            ${{ matrix.args }}
+            --config '{"bundle":{"icon":["icons/32x32.png","icons/128x128.png","icons/128x128@2x.png","icons/icon.icns","icons/icon.ico"]}}'
+
+      - name: Collect the bundles
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir dist
+          # target/release/bundle, or target/<triple>/release/bundle. (No
+          # globstar: macOS ships bash 3.2.) Not the .sig files: they are
+          # signed with the build-only key.
+          find target -path '*/release/bundle/*' -type f \( \
+              -path '*/bundle/appimage/*.AppImage' -o \
+              -path '*/bundle/deb/*.deb' -o \
+              -path '*/bundle/dmg/*.dmg' -o \
+              -path '*/bundle/macos/*.app.tar.gz' -o \
+              -path '*/bundle/msi/*.msi' -o \
+              -path '*/bundle/nsis/*.exe' \) -exec cp {} dist/ \;
+          # The .app.tar.gz has no version or arch in its name; use the name
+          # tauri-action gave it in a release.
+          for f in dist/*.app.tar.gz; do
+            [ -e "$f" ] || continue
+            base=$(basename "$f"); name=${base%%.app.tar.gz}
+            mv "$f" "dist/${name}_${VERSION}_universal.app.tar.gz"
+          done
+          ls -l dist
+          case "$RUNNER_OS" in
+            Linux)   want=("*.AppImage" "*.deb") ;;
+            macOS)   want=("*_universal.dmg" "*_universal.app.tar.gz") ;;
+            Windows) want=("*.msi" "*-setup.exe") ;;
+          esac
+          for p in "${want[@]}"; do
+            compgen -G "dist/$p" >/dev/null || { echo "::error::no bundle matching $p"; exit 1; }
+          done
+
+      - name: Smoke-check the Linux bundles
+        if: runner.os == 'Linux'
+        run: |
+          dpkg -I dist/*.deb
+          dpkg -c dist/*.deb | grep -E 'usr/bin/[^/]+$'
+          appimage=$(ls dist/*.AppImage)
+          chmod +x "$appimage"
+          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract >/dev/null)
+          bin=$(find "$RUNNER_TEMP/squashfs-root/usr/bin" -maxdepth 1 -type f -perm -u+x | head -n1)
+          [ -n "$bin" ] || { echo "::error::no executable in the AppImage's usr/bin"; exit 1; }
+          file "$bin"
+          file "$bin" | grep -q 'ELF 64-bit'
+
+      - name: Smoke-check the macOS bundle
+        if: runner.os == 'macOS'
+        run: |
+          dmg=$(ls dist/*.dmg)
+          mnt=$(mktemp -d)
+          # bundle.licenseFile gives the DMG a licence agreement (#210/#274):
+          # check it is there, then accept it non-interactively to attach.
+          hdiutil imageinfo "$dmg" | grep -q 'Software License Agreement: true' || { echo "::error::the DMG has no licence agreement"; exit 1; }
+          { yes || true; } | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
+          # install.sh copies exactly nauvi.app (#430): a renamed bundle
+          # must fail here, not on users' Macs.
+          app="$mnt/nauvi.app"
+          [ -d "$app" ] || { echo "::error::the DMG has no nauvi.app: $(ls "$mnt")"; hdiutil detach "$mnt"; exit 1; }
+          bin="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
+          lipo -archs "$bin"
+          archs=$(lipo -archs "$bin")
+          hdiutil detach "$mnt"
+          [[ "$archs" == *x86_64* && "$archs" == *arm64* ]] || { echo "::error::not a universal binary: $archs"; exit 1; }
+
+      - name: Smoke-check the Windows bundles
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          for f in dist/*.msi dist/*.exe; do
+            size=$(stat -c %s "$f")
+            echo "$f: $size bytes"
+            [ "$size" -gt 1000000 ] || { echo "::error::$f is suspiciously small"; exit 1; }
+          done
+
+      # `sign` uploads them into the draft; `scan`, `install-check`,
+      # `apt-check` and `apt` read them from here.
+      - name: Upload the bundles as workflow artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7

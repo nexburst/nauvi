@@ -1,34 +1,72 @@
 name: Release
 
-# Pushing a tag like v0.1.0 builds the desktop installers and CLI binaries for
-# Linux, macOS and Windows and releases them:
-#   1. `prepare` checks the versions and creates a *draft* release.
-#   2. `desktop` builds and smoke-checks the installers and update bundles,
-#      without the signing key and with a read-only token, and uploads them
-#      as workflow artifacts; `sign` signs the update bundles and uploads
-#      them, their .sig files and the other installers into the draft.
-#      `cli` builds, smoke-checks and uploads the CLI archives.
-#   3. `sbom` writes CycloneDX SBOMs of the Rust crates (cargo-cyclonedx)
-#      and the frontend's npm dependencies (npm sbom); `scan` runs Grype on
-#      them and on the unpacked Linux bundles and CLI, and fails on a High
-#      or Critical finding that has a fix (#341). Neither sees a secret.
+# Pushing a tag like v0.1.0 releases the desktop installers and CLI binaries
+# for Linux, macOS and Windows:
+#   1. `prepare` checks the versions and creates a *draft* release. It also
+#      looks for a build to promote (#664): a successful dry run of this
+#      workflow on main at the tag's commit (scripts/release/source-run.sh).
+#      If there is one, it records the ids and SHA-256 digests of that
+#      run's artifacts, the build jobs are skipped and every later job
+#      downloads exactly those and checks their digests; if not, the tag run
+#      builds.
+#   2. The build (skipped when promoting): `desktop-linux` and `desktop`
+#      (macOS universal, Windows) run release-desktop.yml, which builds and
+#      smoke-checks the installers and update bundles without the signing
+#      key and with a read-only token, and uploads them as workflow
+#      artifacts. `cli` builds, smoke-checks and uploads the CLI archives
+#      (one job per OS; macOS builds both targets).
+#   3. The checks, which always run at the tag: `sbom` writes CycloneDX
+#      SBOMs of the Rust crates (cargo-cyclonedx) and the frontend's npm
+#      dependencies (npm sbom); `scan` runs Grype on them and on the
+#      unpacked Linux bundles and CLI, and fails on a High or Critical
+#      finding that has a fix (#341). Neither sees a secret.
 #      `install-check` runs install.sh and install.ps1 -Cli against the
 #      built files (#430), with a read-only token. `apt-check` builds a
 #      test apt repository from the .deb with a throwaway key and installs
-#      and upgrades nauvi from it in Ubuntu containers (#427).
-#   4. `publish` checks every expected asset is there, verifies the update
+#      and upgrades nauvi from it in Ubuntu containers (#427). `apt-check`
+#      and `scan` need only the Linux build, so they don't wait for macOS.
+#   4. After the checks, `sign`, `apt` and `homebrew` wait for the `release`
+#      environment together: one approval lets all three run (#664).
+#      `sign` signs the update bundles and uploads them, their .sig files,
+#      the other installers and the CLI archives into the draft.
+#   5. `publish` checks every expected asset is there, verifies the update
 #      signatures, writes latest.json (the in-app updater's endpoint, #30)
 #      and SHA256SUMS, uploads them with the SBOMs and only then publishes
-#      the draft. A failed build or scan leaves just the draft. It also
+#      the draft. A failed build or check leaves just the draft. It also
 #      writes the installer sizes to the job summary.
-#   5. `homebrew` pushes the cask and formula that `publish` rendered to
+#   6. `homebrew` waits until `publish` has published the release, then
+#      pushes the cask and formula `publish` rendered to
 #      nexburst/homebrew-tap (#168), if the HOMEBREW_TAP_TOKEN secret is set.
-#   6. `apt` adds the .deb to the apt repository and signs it, if the
-#      APT_GPG_PRIVATE_KEY secret is set; `apt-pages` pushes it to the
-#      gh-pages branch, which GitHub Pages serves (#427).
-#   7. `docs-pages` publishes the tag's docs to docs/<tag>/ on gh-pages and
+#   7. `apt` adds the .deb to the apt repository and signs it, if the
+#      APT_GPG_PRIVATE_KEY secret is set; once the release is published,
+#      `apt-pages` pushes it to the gh-pages branch, which GitHub Pages
+#      serves (#427).
+#   8. `docs-pages` publishes the tag's docs to docs/<tag>/ on gh-pages and
 #      moves docs/latest/ to the newest release, through pages.yml (#468).
 #      It and `apt-pages` each change only their own paths of gh-pages.
+#
+# Releasing (#664): bump the version with scripts/bump-version.sh in a PR;
+# once it is merged, run a dry run on main at that commit (`gh workflow run
+# release.yml --ref main -f dry_run=true`), next to QA and the security
+# pass. When it has succeeded, tag that same commit: the tag run promotes
+# the dry run's build (its summary says which run) and takes 10-15 minutes
+# instead of 40, with one approval. A tag on a commit without such a dry run
+# (or whose artifacts expired after 7 days) builds as before. If the dry
+# run's artifacts expire while the tag run waits for approval, use "Re-run
+# all jobs", not "Re-run failed jobs": only `prepare` looks for a dry run.
+#
+# A promoted build is the same commit, the same release.yml and the same
+# build jobs as a tag build, with the same read-only token and no secret;
+# only the signing, the checks and the publishing happen at the tag.
+# source-run.sh accepts only a run of .github/workflows/release.yml in this
+# repository, with head_sha equal to the tag's commit, head_branch main, a
+# workflow_dispatch or schedule event, a successful conclusion, exactly one
+# unexpired artifact of each expected name, and a `source-ref` artifact that
+# its `prepare` wrote before any other job started, holding exactly
+# refs/heads/main (head_branch alone would let a run on a tag named `main`
+# through). `prepare` picks the run and records its artifacts' ids and
+# digests; `sign` and `apt` check the run again next to their secrets, and
+# that its artifacts are still the recorded ones.
 #
 # The update bundles are signed with the TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)
 # secrets of the `release` environment (reviewers, v* tags only); the public
@@ -39,10 +77,10 @@ name: Release
 # checks the signatures against it instead.
 #
 # Only `sign` sees the key (#245). The build runs every crate's build.rs,
-# Vite and the npm dependencies, so `desktop` gets neither the key nor a
-# write token; `sign` runs no build code: it takes the bundles `desktop`
-# uploaded and runs only `tauri signer sign` (the prebuilt Tauri CLI from
-# ui-src's package-lock.json, installed without install scripts) on them.
+# Vite and the npm dependencies, so it gets neither the key nor a write
+# token; `sign` runs no build code: it takes the bundles the build uploaded
+# and runs only `tauri signer sign` (the prebuilt Tauri CLI from ui-src's
+# package-lock.json, installed without install scripts) on them.
 #
 # Running it by hand (Actions > Release > Run workflow) is a dry run by
 # default: it builds everything and uploads it as workflow artifacts, without
@@ -53,8 +91,8 @@ name: Release
 # dry run from a branch starts warm instead of compiling everything, and it
 # shows a broken release pipeline before a tag does.
 #
-# Bump versions with scripts/bump-version.sh. Pre-releases must be numeric
-# (v0.2.0-1, not v0.2.0-rc.1) because the MSI bundler (WiX) rejects others.
+# Pre-releases must be numeric (v0.2.0-1, not v0.2.0-rc.1) because the MSI
+# bundler (WiX) rejects others.
 on:
   push:
     tags: ["v*"]
@@ -81,12 +119,21 @@ jobs:
   prepare:
     permissions:
       contents: write
+      # To find the dry run to promote (#664).
+      actions: read
     runs-on: ubuntu-22.04
     outputs:
       dry_run: ${{ steps.meta.outputs.dry_run }}
       tag: ${{ steps.meta.outputs.tag }}
       version: ${{ steps.meta.outputs.version }}
       release_id: ${{ steps.release.outputs.id }}
+      # 'true': build here. 'false': promote the build of source_run, a dry
+      # run of this commit that scripts/release/source-run.sh checked.
+      build: ${{ steps.source.outputs.build }}
+      source_run: ${{ steps.source.outputs.source_run }}
+      # The ids and SHA-256 digests of source_run's artifacts, recorded once
+      # (JSON, see source-run.sh): every later job takes exactly these.
+      source_artifacts: ${{ steps.source.outputs.source_artifacts }}
       # Dry runs only: a throwaway updater key, made in this run (#442).
       # Not a secret; nothing trusts it.
       dry_run_key: ${{ steps.dry_key.outputs.key }}
@@ -146,6 +193,23 @@ jobs:
             echo "version=$version"
           } >> "$GITHUB_OUTPUT"
 
+      # The ref of this run, for a later tag run that promotes it (#664):
+      # source-run.sh only promotes a run whose `source-ref` is exactly
+      # refs/heads/main. (head_branch can't tell: for a run on a tag it is
+      # the tag's name, and a tag can be called `main`.) Uploaded before any
+      # build job starts; source-run.sh checks that too.
+      - name: Record the ref of this run
+        run: |
+          mkdir -p "$RUNNER_TEMP/source-ref"
+          printf '%s' "$GITHUB_REF" > "$RUNNER_TEMP/source-ref/ref"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-ref
+          path: ${{ runner.temp }}/source-ref/ref
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
       - name: Create a draft release with generated notes
         id: release
         if: steps.meta.outputs.dry_run == 'false'
@@ -191,6 +255,40 @@ jobs:
           [ -n "$id" ] || { echo "::error::could not find the draft release id"; exit 1; }
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
+      # A real release promotes the build of a successful dry run of this
+      # same commit on main (#664) instead of building again; with none, or
+      # if the lookup fails, it builds as a dry run does. Dry runs always build.
+      - name: Look for a dry run of this commit to promote
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ steps.meta.outputs.dry_run }}
+        run: |
+          found=""
+          if [ "$DRY_RUN" = "false" ]; then
+            found=$(scripts/release/source-run.sh find) || {
+              echo "::warning::could not look for a dry run to promote; building instead"
+              found=""
+            }
+          fi
+          run="" artifacts=""
+          [ -z "$found" ] || read -r run artifacts <<<"$found"
+          if [ -n "$run" ] && [ -n "$artifacts" ]; then
+            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+            echo "::notice title=Promoting a dry run::the build of $url, at $GITHUB_SHA"
+            {
+              echo "Promoting the build of [dry run $run]($url) (no build in this run). Its artifacts:"
+              echo
+              echo '```'
+              jq -r 'to_entries[] | "\(.key) \(.value.id) \(.value.digest)"' <<<"$artifacts"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            { echo "build=false"; echo "source_run=$run"; echo "source_artifacts=$artifacts"; } >> "$GITHUB_OUTPUT"
+          else
+            [ "$DRY_RUN" = "true" ] || echo "No dry run of $GITHUB_SHA on main to promote: building." >> "$GITHUB_STEP_SUMMARY"
+            { echo "build=true"; echo "source_run="; echo "source_artifacts="; } >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.meta.outputs.dry_run == 'true'
         with:
@@ -209,229 +307,77 @@ jobs:
           echo "pubkey=$(cat "$RUNNER_TEMP/dry-run.key.pub")" >> "$GITHUB_OUTPUT"
           rm -f "$RUNNER_TEMP/dry-run.key" "$RUNNER_TEMP/dry-run.key.pub"
 
-  # No signing key and a read-only token: this job runs build code (#245).
-  desktop:
+  # The desktop build (release-desktop.yml), skipped when `prepare` found a
+  # dry run of this commit to promote. No signing key and a read-only token:
+  # it runs build code (#245). The Linux leg is a job of its own, so
+  # `apt-check` and `scan` start without waiting for macOS (#664).
+  desktop-linux:
     needs: prepare
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-22.04 # older glibc on purpose: runs on more distros
-            name: linux
-            args: ""
-            targets: ""
-          - os: macos-latest
-            name: macos-universal
-            args: "--target universal-apple-darwin"
-            targets: "aarch64-apple-darwin,x86_64-apple-darwin"
-          - os: windows-latest
-            name: windows
-            args: ""
-            targets: ""
+    if: needs.prepare.outputs.build == 'true'
     permissions:
       contents: read
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+    uses: $/.github/workflows/release-desktop.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      # Ubuntu 22.04: an older glibc on purpose, so it runs on more distros.
+      legs: '[{"os": "ubuntu-22.04", "name": "linux", "args": "", "targets": ""}]'
 
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
-            libayatana-appindicator3-dev librsvg2-dev libssl-dev \
-            libxdo-dev patchelf
+  desktop:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    permissions:
+      contents: read
+    uses: $/.github/workflows/release-desktop.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      legs: >-
+        [{"os": "macos-latest", "name": "macos-universal", "args": "--target universal-apple-darwin", "targets": "aarch64-apple-darwin,x86_64-apple-darwin"},
+         {"os": "windows-latest", "name": "windows", "args": "", "targets": ""}]
 
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          toolchain: stable
-          targets: ${{ matrix.targets }}
-
-      # zizmor's cache-poisoning audit is ignored for this file in
-      # .github/zizmor.yml, which says why.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          # Only main saves the cache (GitHub keeps 10 GB per repo); PRs and tags reuse it.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-          key: release-desktop
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: desktop/ui-src/.nvmrc
-          cache: npm
-          cache-dependency-path: desktop/ui-src/package-lock.json
-
-      # `cargo tauri build` then builds the frontend itself through
-      # tauri.conf.json's beforeBuildCommand (`npm run build` in ui-src), the
-      # same way a local build does.
-      - name: Install the frontend dependencies
-        run: npm ci
-        working-directory: desktop/ui-src
-
-      # The Tauri CLI is the prebuilt @tauri-apps/cli from ui-src's
-      # package-lock.json (#439; compiling tauri-cli took 6-9 minutes per
-      # job). An exact version, checked by the lockfile's integrity hashes
-      # (#245): `sign` runs the same one next to the signing key, so it must
-      # not pick up a new release of the CLI on its own. Bump it on purpose,
-      # next to @tauri-apps/api and the `tauri` crate.
-      - name: Check the Tauri CLI
-        shell: bash
-        run: node desktop/ui-src/node_modules/@tauri-apps/cli/tauri.js --version
-
-      # build.rs writes desktop/icons/icon.png at build time, but the bundler
-      # also needs .ico/.icns/sized PNGs, so extract the embedded icon and
-      # expand it with `tauri icon` before bundling.
-      - name: Generate app icons
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import base64, re
-          src = open("desktop/build.rs").read()
-          b64 = re.search(r'ICON_PNG_BASE64: &str = "([^"]+)"', src).group(1)
-          open("desktop/icons/icon.png", "wb").write(base64.b64decode(b64))
-          PY
-          node desktop/ui-src/node_modules/@tauri-apps/cli/tauri.js icon desktop/icons/icon.png --output desktop/icons
-
-      # createUpdaterArtifacts in tauri.conf.json makes the build write the
-      # update bundles (the AppImage, .deb, .app.tar.gz, MSI and NSIS
-      # installer) and sign them, and it fails without a key. This job must
-      # not hold the real one (#245), so it signs with a key made here and
-      # thrown away; nothing trusts it, and its .sig files are not
-      # collected. `sign` signs the very same files with the real key.
-      - name: Make a build-only updater key
-        id: build_key
-        shell: bash
-        run: |
-          key="$RUNNER_TEMP/build-only.key"
-          node desktop/ui-src/node_modules/@tauri-apps/cli/tauri.js signer generate --ci -w "$key" >/dev/null
-          echo "key=$(cat "$key")" >> "$GITHUB_OUTPUT"
-          rm -f "$key" "$key.pub"
-
-      # Without a releaseId or tagName it only builds: the bundles reach the
-      # draft through `sign`.
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ steps.build_key.outputs.key }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
-        with:
-          projectPath: desktop
-          # Run from projectPath (desktop/).
-          tauriScript: node ui-src/node_modules/@tauri-apps/cli/tauri.js
-          args: >-
-            ${{ matrix.args }}
-            --config '{"bundle":{"icon":["icons/32x32.png","icons/128x128.png","icons/128x128@2x.png","icons/icon.icns","icons/icon.ico"]}}'
-
-      - name: Collect the bundles
-        shell: bash
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          mkdir dist
-          # target/release/bundle, or target/<triple>/release/bundle. (No
-          # globstar: macOS ships bash 3.2.) Not the .sig files: they are
-          # signed with the build-only key.
-          find target -path '*/release/bundle/*' -type f \( \
-              -path '*/bundle/appimage/*.AppImage' -o \
-              -path '*/bundle/deb/*.deb' -o \
-              -path '*/bundle/dmg/*.dmg' -o \
-              -path '*/bundle/macos/*.app.tar.gz' -o \
-              -path '*/bundle/msi/*.msi' -o \
-              -path '*/bundle/nsis/*.exe' \) -exec cp {} dist/ \;
-          # The .app.tar.gz has no version or arch in its name; use the name
-          # tauri-action gave it in a release.
-          for f in dist/*.app.tar.gz; do
-            [ -e "$f" ] || continue
-            base=$(basename "$f"); name=${base%%.app.tar.gz}
-            mv "$f" "dist/${name}_${VERSION}_universal.app.tar.gz"
-          done
-          ls -l dist
-          case "$RUNNER_OS" in
-            Linux)   want=("*.AppImage" "*.deb") ;;
-            macOS)   want=("*_universal.dmg" "*_universal.app.tar.gz") ;;
-            Windows) want=("*.msi" "*-setup.exe") ;;
-          esac
-          for p in "${want[@]}"; do
-            compgen -G "dist/$p" >/dev/null || { echo "::error::no bundle matching $p"; exit 1; }
-          done
-
-      - name: Smoke-check the Linux bundles
-        if: runner.os == 'Linux'
-        run: |
-          dpkg -I dist/*.deb
-          dpkg -c dist/*.deb | grep -E 'usr/bin/[^/]+$'
-          appimage=$(ls dist/*.AppImage)
-          chmod +x "$appimage"
-          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract >/dev/null)
-          bin=$(find "$RUNNER_TEMP/squashfs-root/usr/bin" -maxdepth 1 -type f -perm -u+x | head -n1)
-          [ -n "$bin" ] || { echo "::error::no executable in the AppImage's usr/bin"; exit 1; }
-          file "$bin"
-          file "$bin" | grep -q 'ELF 64-bit'
-
-      - name: Smoke-check the macOS bundle
-        if: runner.os == 'macOS'
-        run: |
-          dmg=$(ls dist/*.dmg)
-          mnt=$(mktemp -d)
-          # bundle.licenseFile gives the DMG a licence agreement (#210/#274):
-          # check it is there, then accept it non-interactively to attach.
-          hdiutil imageinfo "$dmg" | grep -q 'Software License Agreement: true' || { echo "::error::the DMG has no licence agreement"; exit 1; }
-          { yes || true; } | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
-          # install.sh copies exactly nauvi.app (#430): a renamed bundle
-          # must fail here, not on users' Macs.
-          app="$mnt/nauvi.app"
-          [ -d "$app" ] || { echo "::error::the DMG has no nauvi.app: $(ls "$mnt")"; hdiutil detach "$mnt"; exit 1; }
-          bin="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
-          lipo -archs "$bin"
-          archs=$(lipo -archs "$bin")
-          hdiutil detach "$mnt"
-          [[ "$archs" == *x86_64* && "$archs" == *arm64* ]] || { echo "::error::not a universal binary: $archs"; exit 1; }
-
-      - name: Smoke-check the Windows bundles
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          for f in dist/*.msi dist/*.exe; do
-            size=$(stat -c %s "$f")
-            echo "$f: $size bytes"
-            [ "$size" -gt 1000000 ] || { echo "::error::$f is suspiciously small"; exit 1; }
-          done
-
-      # `sign` uploads them into the draft; `scan`, `install-check`,
-      # `apt-check` and `apt` read them from here.
-      - name: Upload the bundles as workflow artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: desktop-${{ matrix.name }}
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 7
-
-  # Signs the update bundles `desktop` built and, in a real release, uploads
-  # them, their .sig files and the .dmg into the draft (#245). The key is
-  # only in the `release` environment, so only a real release (from a v*
-  # tag, after a reviewer approves) can read it (#442); a dry run signs with
-  # `prepare`'s throwaway key. No build code runs here: the checkout is only
-  # for package-lock.json, npm installs the pinned Tauri CLI without running
-  # any install script, and the key goes only to `tauri signer sign`.
+  # Signs the update bundles the desktop build made and, in a real release,
+  # uploads them, their .sig files, the .dmg and the CLI archives into the
+  # draft (#245). The key is only in the `release` environment, so only a
+  # real release (from a v* tag, after a reviewer approves) can read it
+  # (#442); a dry run signs with `prepare`'s throwaway key. No build code
+  # runs here: the checkout is only for package-lock.json and
+  # scripts/release/source-run.sh, npm installs the pinned Tauri CLI without
+  # running any install script, and the key goes only to `tauri signer sign`.
+  #
+  # It starts after the checks, together with `apt` and `homebrew`, so that
+  # one approval of the `release` environment lets all three run (#664).
   sign:
-    needs: [prepare, desktop]
+    needs: [prepare, scan, install-check, apt-check]
+    if: >-
+      ${{ !cancelled() && needs.scan.result == 'success'
+      && needs.install-check.result == 'success' && needs.apt-check.result == 'success' }}
     environment: ${{ needs.prepare.outputs.dry_run == 'false' && 'release' || '' }}
     permissions:
       contents: write
+      # To check and download from a promoted dry run.
+      actions: read
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      # Again here, next to the key: the run whose build `prepare` picked
+      # must be a successful dry run of release.yml on main at this commit,
+      # with the very artifacts `prepare` recorded.
+      - name: Check the promoted dry run
+        if: needs.prepare.outputs.source_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
+        run: scripts/release/source-run.sh check "$SOURCE_RUN"
+
       # No npm cache: nothing a cache could hold should run next to the key.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: desktop/ui-src/.nvmrc
 
-      # The same CLI `desktop` builds with: the prebuilt @tauri-apps/cli of
+      # The same CLI the desktop build uses: the prebuilt @tauri-apps/cli of
       # the lockfile, checked by its integrity hashes.
       - name: Install the Tauri CLI
         working-directory: desktop/ui-src
@@ -439,46 +385,51 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund >/dev/null
           node node_modules/@tauri-apps/cli/tauri.js --version
 
-      # By name, each into its own directory: `desktop` runs build code,
-      # which could upload artifacts of its own (#245), so nothing else may
-      # reach the draft through this job.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: desktop-linux
-          path: ${{ runner.temp }}/bundles/linux
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: desktop-macos-universal
-          path: ${{ runner.temp }}/bundles/macos-universal
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: desktop-windows
-          path: ${{ runner.temp }}/bundles/windows
+      # Each into its own directory: from this run by exact name, or from
+      # the promoted dry run by the ids `prepare` recorded, each checked
+      # against its SHA-256 digest. The build runs build code, which could
+      # upload artifacts of its own (#245), so nothing else may reach the
+      # draft through this job.
+      - name: Download the bundles and the CLI archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
+        run: |
+          scripts/release/source-run.sh fetch "$RUNNER_TEMP/bundles" \
+            desktop-linux desktop-macos-universal desktop-windows \
+            cli-x86_64-unknown-linux-gnu cli-aarch64-apple-darwin \
+            cli-x86_64-apple-darwin cli-x86_64-pc-windows-msvc
 
       # Each artifact must hold exactly its platform's files, by name; only
       # those are copied to release/, the one directory signed and uploaded.
-      - name: Check the bundles
+      - name: Check the bundles and the CLI archives
         env:
+          TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           in="$RUNNER_TEMP/bundles"
           out="$RUNNER_TEMP/release"
           mkdir "$out"
-          # Artifact directory, then the exact files it must contain.
+          # Artifact, then the exact files it must contain.
           take() {
-            local leg=$1; shift
+            local artifact=$1; shift
             local got want
-            got=$(cd "$in/$leg" && find . -mindepth 1 -printf '%P\n' | LC_ALL=C sort)
+            got=$(cd "$in/$artifact" && find . -mindepth 1 -printf '%P\n' | LC_ALL=C sort)
             want=$(printf '%s\n' "$@" | LC_ALL=C sort)
             if [ "$got" != "$want" ]; then
-              echo "::error::desktop-$leg holds [$(echo "$got" | paste -sd' ')], expected [$(echo "$want" | paste -sd' ')]"
+              echo "::error::$artifact holds [$(echo "$got" | paste -sd' ')], expected [$(echo "$want" | paste -sd' ')]"
               exit 1
             fi
-            for f in "$@"; do cp -- "$in/$leg/$f" "$out/$f"; done
+            for f in "$@"; do cp -- "$in/$artifact/$f" "$out/$f"; done
           }
-          take linux "nauvi_${VERSION}_amd64.AppImage" "nauvi_${VERSION}_amd64.deb"
-          take macos-universal "nauvi_${VERSION}_universal.dmg" "nauvi_${VERSION}_universal.app.tar.gz"
-          take windows "nauvi_${VERSION}_x64_en-US.msi" "nauvi_${VERSION}_x64-setup.exe"
+          take desktop-linux "nauvi_${VERSION}_amd64.AppImage" "nauvi_${VERSION}_amd64.deb"
+          take desktop-macos-universal "nauvi_${VERSION}_universal.dmg" "nauvi_${VERSION}_universal.app.tar.gz"
+          take desktop-windows "nauvi_${VERSION}_x64_en-US.msi" "nauvi_${VERSION}_x64-setup.exe"
+          for t in x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-apple-darwin; do
+            take "cli-$t" "nauvi-cli-$TAG-$t.tar.gz"
+          done
+          take cli-x86_64-pc-windows-msvc "nauvi-cli-$TAG-x86_64-pc-windows-msvc.zip"
           ls -l "$out"
 
       # The update bundles the app installs from: the AppImage, the .deb,
@@ -517,7 +468,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Upload the bundles and signatures to the draft release
+      - name: Upload the bundles, signatures and CLI archives to the draft release
         if: needs.prepare.outputs.dry_run == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -532,25 +483,37 @@ jobs:
             files+=("$f" "$f.sig")
           done
           files+=("nauvi_${VERSION}_universal.dmg")
+          files+=("nauvi-cli-$TAG-x86_64-unknown-linux-gnu.tar.gz"
+                  "nauvi-cli-$TAG-aarch64-apple-darwin.tar.gz"
+                  "nauvi-cli-$TAG-x86_64-apple-darwin.tar.gz"
+                  "nauvi-cli-$TAG-x86_64-pc-windows-msvc.zip")
           gh release upload "$TAG" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
 
+  # The CLI archives, skipped when `prepare` found a dry run to promote. It
+  # runs build code, so it has a read-only token; `sign` uploads the archives
+  # into the draft. Both macOS targets build in one job (#664);
+  # x86_64-apple-darwin runs under Rosetta on the arm64 runner.
   cli:
     needs: prepare
+    if: needs.prepare.outputs.build == 'true'
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
+            target2: ""
           - os: macos-latest
             target: aarch64-apple-darwin
-          - os: macos-latest
-            target: x86_64-apple-darwin
+            target2: x86_64-apple-darwin
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+            target2: ""
     permissions:
-      contents: write
+      contents: read
     runs-on: ${{ matrix.os }}
+    env:
+      TARGETS: ${{ matrix.target }} ${{ matrix.target2 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -558,7 +521,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.target2 != '' && format('{0},{1}', matrix.target, matrix.target2) || matrix.target }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # Only main saves the cache (GitHub keeps 10 GB per repo); PRs and tags reuse it.
@@ -567,58 +530,57 @@ jobs:
 
       - name: Build the CLI
         shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-        run: cargo build --release --locked -p nauvi --target "$TARGET"
+        run: |
+          args=()
+          for t in $TARGETS; do args+=(--target "$t"); done
+          cargo build --release --locked -p nauvi "${args[@]}"
 
-      # x86_64-apple-darwin runs under Rosetta on the arm64 macOS runner.
       - name: Smoke-check the CLI
         shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
         run: |
-          bin="target/$TARGET/release/nauvi"
-          [ "$RUNNER_OS" = "Windows" ] && bin="$bin.exe"
-          file "$bin" || true
-          "$bin" --help
+          for t in $TARGETS; do
+            bin="target/$t/release/nauvi"
+            [ "$RUNNER_OS" = "Windows" ] && bin="$bin.exe"
+            file "$bin" || true
+            "$bin" --help >/dev/null
+            echo "$t: ok"
+          done
 
       - name: Package
-        id: package
         shell: bash
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
-          TARGET: ${{ matrix.target }}
         run: |
-          name="nauvi-cli-${TAG}-${TARGET}"
-          out="target/${TARGET}/release"
-          mkdir "$name"
-          cp README.md LICENSE "$name/"
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            cp "$out/nauvi.exe" "$name/"
-            7z a "$name.zip" "$name"
-            asset="$name.zip"
-          else
-            cp "$out/nauvi" "$name/"
-            tar czf "$name.tar.gz" "$name"
-            asset="$name.tar.gz"
-          fi
-          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          for t in $TARGETS; do
+            name="nauvi-cli-${TAG}-${t}"
+            out="target/${t}/release"
+            mkdir -p "dist/$t" "$name"
+            cp README.md LICENSE "$name/"
+            if [ "$RUNNER_OS" = "Windows" ]; then
+              cp "$out/nauvi.exe" "$name/"
+              7z a "dist/$t/$name.zip" "$name"
+            else
+              cp "$out/nauvi" "$name/"
+              tar czf "dist/$t/$name.tar.gz" "$name"
+            fi
+            rm -rf "$name"
+          done
+          ls -lR dist
 
-      - name: Upload to the draft release
-        if: needs.prepare.outputs.dry_run == 'false'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-          ASSET: ${{ steps.package.outputs.asset }}
-        run: gh release upload "$TAG" "$ASSET" --clobber
-
-      # Also in a real release: `scan` reads them from here.
+      # `sign`, `scan` and `install-check` read them from here.
       - name: Upload as a workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cli-${{ matrix.target }}
-          path: ${{ steps.package.outputs.asset }}
+          path: dist/${{ matrix.target }}/*
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload the second target as a workflow artifact
+        if: matrix.target2 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-${{ matrix.target2 }}
+          path: dist/${{ matrix.target2 }}/*
           if-no-files-found: error
           retention-days: 7
 
@@ -679,12 +641,19 @@ jobs:
   # Grype on the SBOMs and on what the Linux bundles and the Linux CLI unpack
   # to (the macOS and Windows builds are covered by the Rust SBOMs, which list
   # every target's crates). Fails on a High or Critical finding with a fix and
-  # reports the rest in the job summary; `publish` waits for it. Read-only,
-  # no secrets.
+  # reports the rest in the job summary; `sign` waits for it. Read-only,
+  # no secrets. It runs at the tag even when the build is promoted, so the
+  # vulnerability database is the release day's.
   scan:
-    needs: [prepare, desktop, cli, sbom]
+    needs: [prepare, desktop-linux, cli, sbom]
+    if: >-
+      ${{ !cancelled() && needs.sbom.result == 'success'
+      && (needs.prepare.outputs.build == 'false'
+          || (needs.desktop-linux.result == 'success' && needs.cli.result == 'success')) }}
     permissions:
       contents: read
+      # To download from a promoted dry run.
+      actions: read
     runs-on: ubuntu-22.04
     env:
       # An exact release, checked against its published SHA-256.
@@ -700,14 +669,13 @@ jobs:
         with:
           name: sbom
           path: ${{ runner.temp }}/in/sbom
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: desktop-linux
-          path: ${{ runner.temp }}/in/desktop
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: cli-x86_64-unknown-linux-gnu
-          path: ${{ runner.temp }}/in/cli
+      # From this run, or by the ids `prepare` recorded (see `sign`).
+      - name: Download the Linux bundles and CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
+        run: scripts/release/source-run.sh fetch "$RUNNER_TEMP/in" desktop-linux cli-x86_64-unknown-linux-gnu
 
       - name: Install Grype
         run: |
@@ -724,11 +692,11 @@ jobs:
           in="$RUNNER_TEMP/in"
           un="$RUNNER_TEMP/unpacked"
           mkdir -p "$un/deb" "$un/cli"
-          appimage=$(ls "$in"/desktop/*.AppImage)
+          appimage=$(ls "$in"/desktop-linux/*.AppImage)
           chmod +x "$appimage"
           (cd "$un" && "$appimage" --appimage-extract >/dev/null && mv squashfs-root appimage)
-          dpkg-deb -x "$(ls "$in"/desktop/*.deb)" "$un/deb"
-          tar xzf "$(ls "$in"/cli/*.tar.gz)" -C "$un/cli"
+          dpkg-deb -x "$(ls "$in"/desktop-linux/*.deb)" "$un/deb"
+          tar xzf "$(ls "$in"/cli-x86_64-unknown-linux-gnu/*.tar.gz)" -C "$un/cli"
           du -sh "$un"/*
 
       - name: Scan
@@ -762,13 +730,19 @@ jobs:
   # name: run install.sh (app and CLI) and install.ps1 -Cli against the
   # built bundles and CLI archives, in a throwaway HOME, before anything is
   # published (and in dry runs). This runs the release's AppImage and CLI,
-  # so it is a job of its own with a read-only token; `publish` waits for
+  # so it is a job of its own with a read-only token; `sign` waits for
   # it. The .dmg and .msi installs need macOS / Windows: check that the
   # name each script looks for matches one file.
   install-check:
-    needs: [prepare, desktop, cli]
+    needs: [prepare, desktop-linux, desktop, cli]
+    if: >-
+      ${{ !cancelled() && (needs.prepare.outputs.build == 'false'
+          || (needs.desktop-linux.result == 'success' && needs.desktop.result == 'success'
+              && needs.cli.result == 'success')) }}
     permissions:
       contents: read
+      # To download from a promoted dry run.
+      actions: read
     runs-on: ubuntu-22.04
     steps:
       # For install.sh and install.ps1.
@@ -776,12 +750,20 @@ jobs:
         with:
           persist-credentials: false
       # Exact artifact names, not desktop-*/cli-*: build code could upload
-      # artifacts of its own (#245).
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: "{desktop-linux,desktop-macos-universal,desktop-windows,cli-x86_64-unknown-linux-gnu,cli-aarch64-apple-darwin,cli-x86_64-apple-darwin,cli-x86_64-pc-windows-msvc}"
-          path: ${{ runner.temp }}/assets
-          merge-multiple: true
+      # artifacts of its own (#245). From this run, or by the ids `prepare`
+      # recorded (see `sign`); then all files in one directory.
+      - name: Download the bundles and the CLI archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
+        run: |
+          scripts/release/source-run.sh fetch "$RUNNER_TEMP/fetched" \
+            desktop-linux desktop-macos-universal desktop-windows \
+            cli-x86_64-unknown-linux-gnu cli-aarch64-apple-darwin \
+            cli-x86_64-apple-darwin cli-x86_64-pc-windows-msvc
+          mkdir "$RUNNER_TEMP/assets"
+          find "$RUNNER_TEMP/fetched" -type f -exec cp -t "$RUNNER_TEMP/assets" -- {} +
 
       - name: Try the install scripts against these assets
         run: |
@@ -817,29 +799,40 @@ jobs:
   # ubuntu:24.04 containers, follows the README's steps, installs nauvi,
   # upgrades it from an older version and runs it. It runs the release's
   # package, so it is a job of its own with a read-only token and no
-  # secrets; `publish` waits for it.
+  # secrets; `sign` waits for it. It needs only the Linux leg, so it runs
+  # while macOS still builds.
   apt-check:
-    needs: [prepare, desktop]
+    needs: [prepare, desktop-linux]
+    if: >-
+      ${{ !cancelled() && (needs.prepare.outputs.build == 'false'
+          || needs.desktop-linux.result == 'success') }}
     permissions:
       contents: read
+      # To download from a promoted dry run.
+      actions: read
     runs-on: ubuntu-22.04
     steps:
       # For scripts/release/apt-repo*.sh.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: desktop-linux
-          path: ${{ runner.temp }}/desktop
+      # From this run, or by the ids `prepare` recorded (see `sign`).
+      - name: Download the Linux bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
+        run: scripts/release/source-run.sh fetch "$RUNNER_TEMP/in" desktop-linux
 
       - name: Install and upgrade nauvi from a test apt repository
         run: |
           command -v apt-ftparchive >/dev/null || { sudo apt-get update && sudo apt-get install -y apt-utils; }
-          scripts/release/apt-repo-check.sh "$(ls "$RUNNER_TEMP"/desktop/*.deb)" ubuntu:22.04 ubuntu:24.04
+          scripts/release/apt-repo-check.sh "$(ls "$RUNNER_TEMP"/in/desktop-linux/*.deb)" ubuntu:22.04 ubuntu:24.04
 
+  # After `sign`, which waits for every check.
   publish:
-    needs: [prepare, desktop, sign, cli, sbom, scan, install-check, apt-check]
+    needs: [prepare, sign]
+    if: ${{ !cancelled() && needs.sign.result == 'success' }}
     permissions:
       contents: write
     runs-on: ubuntu-22.04
@@ -998,11 +991,20 @@ jobs:
   # with Contents read and write on that repository only); without it the job
   # only leaves a notice. No checkout: no code of this repository runs next
   # to the token.
+  #
+  # It waits for the `release` environment together with `sign` and `apt`,
+  # so one approval covers all three (#664), and then for `publish` to
+  # publish the release before it pushes.
   homebrew:
-    needs: [prepare, publish]
-    if: needs.prepare.outputs.dry_run == 'false'
+    needs: [prepare, scan, install-check, apt-check]
+    if: >-
+      ${{ !cancelled() && needs.prepare.outputs.dry_run == 'false'
+      && needs.scan.result == 'success' && needs.install-check.result == 'success'
+      && needs.apt-check.result == 'success' }}
     environment: release
-    permissions: {}
+    permissions:
+      # To see the release (and the `homebrew` artifact `publish` uploads).
+      contents: read
     runs-on: ubuntu-22.04
     steps:
       - name: Check the token and the release
@@ -1020,6 +1022,26 @@ jobs:
           else
             echo "push=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # `publish` uploads the `homebrew` artifact before it publishes, so a
+      # published release means the files are there. If `publish` fails,
+      # this gives up after 30 minutes.
+      - name: Wait until the release is published
+        if: steps.check.outputs.push == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          for _ in $(seq 60); do
+            draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .draft 2>/dev/null || true)
+            if [ "$draft" = "false" ]; then
+              echo "$TAG is published"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::$TAG was not published within 30 minutes; nothing pushed to the tap"
+          exit 1
 
       - name: Fetch the rendered files
         if: steps.check.outputs.push == 'true'
@@ -1061,14 +1083,21 @@ jobs:
   # gh-pages branch serves under apt/ (after checking what is there against
   # the keys in scripts/release/apt-keys.txt), signs it with APT_GPG_PRIVATE_KEY
   # (and APT_GPG_PASSPHRASE, if the key has one) and uploads it as an
-  # artifact; `apt-pages` (no secret) pushes that to gh-pages. Without the
-  # key, `apt` only leaves a notice.
+  # artifact; `apt-pages` (no secret) pushes that to gh-pages once `publish`
+  # has published the release. Without the key, `apt` only leaves a notice.
+  # It waits for the `release` environment together with `sign` and
+  # `homebrew`, so one approval covers all three (#664).
   apt:
-    needs: [prepare, desktop, publish]
-    if: needs.prepare.outputs.dry_run == 'false'
+    needs: [prepare, scan, install-check, apt-check]
+    if: >-
+      ${{ !cancelled() && needs.prepare.outputs.dry_run == 'false'
+      && needs.scan.result == 'success' && needs.install-check.result == 'success'
+      && needs.apt-check.result == 'success' }}
     environment: release
     permissions:
       contents: read
+      # To check and download from a promoted dry run.
+      actions: read
     runs-on: ubuntu-22.04
     outputs:
       push: ${{ steps.check.outputs.push }}
@@ -1096,15 +1125,27 @@ jobs:
         with:
           persist-credentials: false
 
-      # The .deb this run built, not the release asset: anything with a
-      # write token can add assets to the release (and change SHA256SUMS
-      # next to them) while this job waits for approval. Artifact names are
-      # unique within a run, so only `desktop` can have made this one.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Check the promoted dry run
+        if: steps.check.outputs.push == 'true' && needs.prepare.outputs.source_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
+        run: scripts/release/source-run.sh check "$SOURCE_RUN"
+
+      # The .deb the build made (in this run, or in the dry run `prepare`
+      # promotes), not the release asset: anything with a write token can
+      # add assets to the release (and change SHA256SUMS next to them) while
+      # this job waits for approval. Artifact names are unique within a run,
+      # so only the Linux desktop build can have made this one; a promoted
+      # one is taken by the id and digest `prepare` recorded.
+      - name: Download the Linux bundles
         if: steps.check.outputs.push == 'true'
-        with:
-          name: desktop-linux
-          path: ${{ runner.temp }}/desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
+        run: scripts/release/source-run.sh fetch "$RUNNER_TEMP/in" desktop-linux
 
       - name: Pick the .deb of this release
         if: steps.check.outputs.push == 'true'
@@ -1112,7 +1153,7 @@ jobs:
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           shopt -s nullglob
-          debs=("$RUNNER_TEMP"/desktop/*.deb)
+          debs=("$RUNNER_TEMP"/in/desktop-linux/*.deb)
           [ ${#debs[@]} -eq 1 ] || { echo "::error::expected exactly one .deb in desktop-linux, found ${#debs[@]}"; exit 1; }
           version=$(dpkg-deb -f "${debs[0]}" Version)
           [ "$version" = "${TAG#v}" ] || { echo "::error::the .deb has version $version, not ${TAG#v}"; exit 1; }
@@ -1186,8 +1227,11 @@ jobs:
   # rest of the branch moved (a site deploy), it clones again and retries.
   # No checkout: no code of this repository runs next to the token.
   apt-pages:
-    needs: [prepare, apt]
-    if: needs.prepare.outputs.dry_run == 'false' && needs.apt.outputs.push == 'true'
+    needs: [prepare, apt, publish]
+    if: >-
+      ${{ !cancelled() && needs.prepare.outputs.dry_run == 'false'
+      && needs.apt.result == 'success' && needs.apt.outputs.push == 'true'
+      && needs.publish.result == 'success' }}
     permissions:
       contents: write
     runs-on: ubuntu-22.04
@@ -1271,7 +1315,7 @@ jobs:
   # so the docs never describe a release that failed.
   docs-pages:
     needs: [prepare, publish]
-    if: needs.prepare.outputs.dry_run == 'false'
+    if: ${{ !cancelled() && needs.prepare.outputs.dry_run == 'false' && needs.publish.result == 'success' }}
     permissions:
       contents: write
     # pages.yml of this same commit, in GitHub's self-repository form.
