@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { CLUSTER_COLORS } from "./catalog";
-import { clusterMenuItems, colorMenuItems, COLOR_NAMES, isMenuKey } from "./clusterMenu";
+import {
+  clusterMenuItems,
+  colorMenuItems,
+  COLOR_NAMES,
+  isMenuKey,
+} from "./clusterMenu";
 import type { ClusterActions, ClusterFacts } from "./clusterMenu";
 
 const noop = () => {};
@@ -24,7 +29,8 @@ const facts = (f: Partial<ClusterFacts> = {}): ClusterFacts => ({
   hideProblem: "",
   ...f,
 });
-const labels = (f: Partial<ClusterFacts>) => clusterMenuItems(facts(f), actions).map((i) => i.label);
+const labels = (f: Partial<ClusterFacts>) =>
+  clusterMenuItems(facts(f), actions).map((i) => i.label);
 
 describe("clusterMenuItems", () => {
   it("offers Connect or Disconnect by the node's state", () => {
@@ -35,11 +41,16 @@ describe("clusterMenuItems", () => {
   });
 
   it("offers neither for the cluster shown, and refuses removing it", () => {
-    const items = clusterMenuItems(facts({ visible: true, state: "connected", hideProblem: "Shown" }), actions);
+    const items = clusterMenuItems(
+      facts({ visible: true, state: "connected", hideProblem: "Shown" }),
+      actions,
+    );
     expect(items.map((i) => i.label)).not.toContain("Connect");
     expect(items.map((i) => i.label)).not.toContain("Disconnect");
     expect(items.find((i) => i.id === "hide")?.reason).toBe("Shown");
-    expect(items.find((i) => i.id === "remove-kubeconfig")?.reason).toMatch(/switch to another cluster/);
+    expect(items.find((i) => i.id === "remove-kubeconfig")?.reason).toMatch(
+      /switch to another cluster/,
+    );
   });
 
   it("has every item of the issue, Unhide for a hidden one", () => {
@@ -73,7 +84,9 @@ describe("colorMenuItems", () => {
     const items = colorMenuItems("#22c55e", pick);
     expect(items).toHaveLength(CLUSTER_COLORS.length);
     for (const c of CLUSTER_COLORS) expect(COLOR_NAMES[c]).toBeTruthy();
-    expect(items.filter((i) => i.checked).map((i) => i.label)).toEqual(["Green"]);
+    expect(items.filter((i) => i.checked).map((i) => i.label)).toEqual([
+      "Green",
+    ]);
     items[0].run();
     expect(pick).toHaveBeenCalledWith("");
   });
@@ -81,7 +94,14 @@ describe("colorMenuItems", () => {
 
 describe("isMenuKey", () => {
   const key = (k: string, mods: Partial<KeyboardEvent> = {}) =>
-    isMenuKey({ key: k, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...mods });
+    isMenuKey({
+      key: k,
+      shiftKey: false,
+      ctrlKey: false,
+      altKey: false,
+      metaKey: false,
+      ...mods,
+    });
   it("is Shift+F10 or the context-menu key", () => {
     expect(key("F10", { shiftKey: true })).toBe(true);
     expect(key("ContextMenu")).toBe(true);

@@ -8,7 +8,7 @@ use crate::state::AppState;
 use nauvi::catalog::Catalog;
 use nauvi::kubeconfig_edit::{plan_context_removal, remove_context, ContextRemoval, InUse};
 use std::path::PathBuf;
-use tauri::{State, Webview};
+use tauri::{Manager, State, Webview};
 
 /// What removing context `name` (its id) from its kubeconfig file would
 /// change. Writes nothing; refused (with the reason) where the removal

@@ -28,15 +28,21 @@ export interface OpenMenu {
 }
 
 /** Shift+F10 or the context-menu key: open the focused thing's menu. */
-export function isMenuKey(e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | "altKey" | "metaKey">): boolean {
+export function isMenuKey(
+  e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | "altKey" | "metaKey">,
+): boolean {
   if (e.ctrlKey || e.altKey || e.metaKey) return false;
   return e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey);
 }
 
 /** Where a menu opens: at the pointer, or (from the keyboard) under the
  *  start of the element it is about. */
-export function menuAt(e: MouseEvent | KeyboardEvent, el: Element): { x: number; y: number } {
-  if (e instanceof MouseEvent && (e.clientX || e.clientY)) return { x: e.clientX, y: e.clientY };
+export function menuAt(
+  e: MouseEvent | KeyboardEvent,
+  el: Element,
+): { x: number; y: number } {
+  if (e instanceof MouseEvent && (e.clientX || e.clientY))
+    return { x: e.clientX, y: e.clientY };
   const r = el.getBoundingClientRect();
   return { x: r.left + 8, y: r.bottom + 2 };
 }
@@ -67,23 +73,66 @@ export interface ClusterActions {
 }
 
 /** The items of cluster `c`'s menu. */
-export function clusterMenuItems(c: ClusterFacts, act: ClusterActions): MenuItem[] {
+export function clusterMenuItems(
+  c: ClusterFacts,
+  act: ClusterActions,
+): MenuItem[] {
   const items: MenuItem[] = [];
   if (!c.visible) {
-    if (c.state === "connected" || c.state === "failed" || c.state === "connecting") {
-      items.push({ id: "disconnect", label: "Disconnect", group: "connection", run: act.disconnect });
+    if (
+      c.state === "connected" ||
+      c.state === "failed" ||
+      c.state === "connecting"
+    ) {
+      items.push({
+        id: "disconnect",
+        label: "Disconnect",
+        group: "connection",
+        run: act.disconnect,
+      });
     } else {
-      items.push({ id: "connect", label: "Connect", group: "connection", run: act.connect });
+      items.push({
+        id: "connect",
+        label: "Connect",
+        group: "connection",
+        run: act.connect,
+      });
     }
   }
   items.push(
-    { id: "new-window", label: "Open in new window", group: "connection", run: act.openWindow },
+    {
+      id: "new-window",
+      label: "Open in new window",
+      group: "connection",
+      run: act.openWindow,
+    },
     { id: "rename", label: "Rename…", group: "edit", run: act.rename },
-    { id: "appearance", label: "Appearance ›", group: "edit", run: act.appearance },
-    { id: "settings", label: "Cluster settings…", group: "edit", run: act.settings },
-    { id: "copy-name", label: "Copy context name", group: "copy", run: act.copyName },
+    {
+      id: "appearance",
+      label: "Appearance ›",
+      group: "edit",
+      run: act.appearance,
+    },
+    {
+      id: "settings",
+      label: "Cluster settings…",
+      group: "edit",
+      run: act.settings,
+    },
+    {
+      id: "copy-name",
+      label: "Copy context name",
+      group: "copy",
+      run: act.copyName,
+    },
   );
-  if (c.hidden) items.push({ id: "unhide", label: "Unhide", group: "hide", run: act.unhide });
+  if (c.hidden)
+    items.push({
+      id: "unhide",
+      label: "Unhide",
+      group: "hide",
+      run: act.unhide,
+    });
   else {
     items.push({
       id: "hide",
@@ -98,14 +147,19 @@ export function clusterMenuItems(c: ClusterFacts, act: ClusterActions): MenuItem
     label: "Remove from kubeconfig…",
     group: "remove",
     danger: true,
-    reason: c.visible ? "Shown in this window: switch to another cluster first" : undefined,
+    reason: c.visible
+      ? "Shown in this window: switch to another cluster first"
+      : undefined,
     run: act.removeFromKubeconfig,
   });
   return items;
 }
 
 /** The Appearance menu: one item per colour, the current one checked. */
-export function colorMenuItems(current: string, pick: (color: string) => void): MenuItem[] {
+export function colorMenuItems(
+  current: string,
+  pick: (color: string) => void,
+): MenuItem[] {
   return CLUSTER_COLORS.map((color) => ({
     id: `color-${color || "none"}`,
     label: COLOR_NAMES[color] ?? color,

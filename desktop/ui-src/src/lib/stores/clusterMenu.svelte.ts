@@ -83,7 +83,10 @@ export async function confirmRemove() {
       if (!(await disconnectCluster(id))) return;
     }
     const label = contextLabel(id);
-    const done = await commands.cmdRemoveContextFromKubeconfig(id, plan.fingerprint);
+    const done = await commands.cmdRemoveContextFromKubeconfig(
+      id,
+      plan.fingerprint,
+    );
     removeDialog.id = "";
     setNotice(true, `Removed ${label} from ${done.file}.`);
   } catch (e) {

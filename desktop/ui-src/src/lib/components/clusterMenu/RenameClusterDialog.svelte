@@ -30,7 +30,8 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" onclick={(e) => e.target === e.currentTarget && closeRename()}>
-  <form class="dialog" role="dialog" aria-modal="true" aria-label="Rename cluster" data-testid="rename-dialog" {onsubmit}>
+  <div class="dialog" role="dialog" aria-modal="true" aria-label="Rename cluster" data-testid="rename-dialog">
+    <form {onsubmit}>
     <h2>Rename {contextLabel(id)}</h2>
     <label>
       <span>Name shown in nauvi</span>
@@ -41,7 +42,8 @@
       <button type="button" class="btn" onclick={closeRename}>Cancel</button>
       <button type="submit" class="btn primary">Rename</button>
     </div>
-  </form>
+    </form>
+  </div>
 </div>
 
 <style>

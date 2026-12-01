@@ -13,10 +13,14 @@ export function kubeconfigEditHandlers(s: FakeState) {
   const plan = (name: string): ContextRemoval => {
     const found = cluster.contexts.find((c) => c.name === name);
     if (!found) throw `${name} is no longer in any kubeconfig file.`;
-    if (found.current) throw `${name} is shown in this window: switch to another cluster before removing it.`;
-    if (s.connected.has(name)) throw `${name} is connected in this window: disconnect it before removing it.`;
+    if (found.current)
+      throw `${name} is shown in this window: switch to another cluster before removing it.`;
+    if (s.connected.has(name))
+      throw `${name} is connected in this window: disconnect it before removing it.`;
     const c = fullContext(found);
-    const others = cluster.contexts.filter((o) => o.name !== name && (o.file ?? c.file) === c.file).map(fullContext);
+    const others = cluster.contexts
+      .filter((o) => o.name !== name && (o.file ?? c.file) === c.file)
+      .map(fullContext);
     return {
       file: c.file,
       written: c.file,
@@ -32,7 +36,8 @@ export function kubeconfigEditHandlers(s: FakeState) {
     cmdPlanContextRemoval: (name) => plan(name),
     cmdRemoveContextFromKubeconfig: (name, fingerprint) => {
       const done = plan(name);
-      if (done.fingerprint !== fingerprint) throw `${done.file} changed since you were asked about it.`;
+      if (done.fingerprint !== fingerprint)
+        throw `${done.file} changed since you were asked about it.`;
       cluster.contexts = cluster.contexts.filter((c) => c.name !== name);
       void events.kubeconfigsChanged.emit({ generation: Date.now() });
       return done;
