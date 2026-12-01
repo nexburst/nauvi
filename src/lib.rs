@@ -42,6 +42,7 @@ pub mod heap;
 pub mod helm;
 pub mod human;
 pub mod image_security;
+pub mod kubeconfig_edit;
 pub mod kubectl_download;
 pub mod links;
 pub mod liveness;

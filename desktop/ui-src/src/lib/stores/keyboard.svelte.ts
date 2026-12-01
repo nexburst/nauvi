@@ -295,6 +295,8 @@ export function handleKey(e: KeyboardEvent) {
       if (e.key === "d" && !rowKeysApply()) return;
       return done(e, () => (command === "openRow" ? table?.openFocused() : table?.toggleFocused()));
     case "rowMenu":
+      // What has a menu of its own (the cluster tree, #681) opens it itself.
+      if (target?.closest("[data-own-menu]")) return;
       if (table) done(e, () => table?.menuForFocused());
       return;
     case "deleteRows":

@@ -20,6 +20,10 @@
     group?: string;
     /** An icon before the label (Ask AI's, as on its button). */
     icon?: IconName;
+    /** A colour dot before the label (`""`: a hollow one, no colour). */
+    swatch?: string;
+    /** One of a set of choices: whether it is the chosen one (a radio item). */
+    checked?: boolean;
     run: () => void;
   }
 
@@ -54,7 +58,7 @@
   onMount(() => {
     const before = document.activeElement as HTMLElement | null;
     keyboard.menus += 1;
-    el?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    el?.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus();
     return () => {
       keyboard.menus -= 1;
       if (before?.isConnected) before.focus({ preventScroll: true });
@@ -75,7 +79,7 @@
       onclose();
       return;
     }
-    const all = [...(el?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+    const all = [...(el?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? [])];
     if (all.length === 0) return;
     const at = all.indexOf(document.activeElement as HTMLElement);
     // Pick the item here, with the key's default prevented: left to the
@@ -120,7 +124,8 @@
     <div class="item" role="none">
       <button
         type="button"
-        role="menuitem"
+        role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+        aria-checked={item.checked}
         tabindex="-1"
         class:danger={item.danger}
         class:denied={!!item.reason}
@@ -130,7 +135,14 @@
         title={item.reason || undefined}
         aria-describedby={item.reason ? `menu-deny-${i}` : undefined}
         onclick={() => pick(item)}
-        >{#if item.icon}<span class="ic" aria-hidden="true"><Icon name={item.icon} size={14} /></span>{/if}{item.label}</button
+        >{#if item.icon}<span class="ic" aria-hidden="true"><Icon name={item.icon} size={14} /></span>{/if}{#if item.swatch !== undefined}<span
+            class="swatch"
+            class:none={!item.swatch}
+            style:background={item.swatch || null}
+            aria-hidden="true"
+          ></span>{/if}{item.label}{#if item.checked}<span class="check" aria-hidden="true"
+            ><Icon name="check" size={14} /></span
+          >{/if}</button
       >
       {#if item.key}<kbd aria-hidden="true">{item.key}</kbd>{/if}
     </div>
@@ -177,6 +189,23 @@
   .ic {
     display: inline-flex;
     margin-right: 7px;
+    color: var(--accent);
+  }
+  .swatch {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+    border-radius: 50%;
+    box-sizing: border-box;
+  }
+  .swatch.none {
+    border: 1.5px solid var(--text-muted);
+  }
+  .check {
+    display: inline-flex;
+    margin-left: auto;
+    padding-left: 12px;
     color: var(--accent);
   }
   .title {
