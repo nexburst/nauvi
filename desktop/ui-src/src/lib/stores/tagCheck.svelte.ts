@@ -3,11 +3,12 @@
 // consent the first look-up asks for. Kept for the app's run; the backend
 // caches each registry's answer for ten minutes, and Refresh asks again.
 
-import { commands } from "../bindings";
+import { commands, events } from "../bindings";
 import type { ResourceKind, TagCheckPlan, TagCheckResult } from "../bindings";
 import type { ResourceRow as Row } from "../bindings";
 import { podWorkload } from "../imageFindings";
-import { checkNote, imageKey, stepsOf, type WorkloadTags } from "../tagBadges";
+import { checkNote, imageKey, stepsOf, waitingOn, type CheckProgress, type WorkloadTags } from "../tagBadges";
+import { thisWindow } from "../window";
 import { kindSettings, updateKind, updateSettings } from "./settings.svelte";
 
 /** The kinds whose lists have "Check for updates". */
@@ -25,6 +26,9 @@ class TagChecks {
   workloads = $state.raw(new Map<string, Map<string, WorkloadTags>>());
   /** The kind id being checked, `""` when none. */
   busy = $state("");
+  /** How far the running check is (#686), `null` before it asks (the
+   *  plan, the consent) and when none runs. */
+  progress = $state.raw<CheckProgress | null>(null);
   /** The last check's note, by kind id. */
   notes = $state.raw(new Map<string, { text: string; at: number }>());
   /** The consent asked before a check: the hosts it would contact. */
@@ -32,6 +36,10 @@ class TagChecks {
 }
 
 export const tagChecks = new TagChecks();
+
+/** Ids of this window's checks: the progress of an earlier one is not
+ *  counted in the next. */
+let checkSeq = 0;
 
 /** "Allow" or "Always allow" in a consent prompt. */
 export async function allowHosts(hosts: string[], always: boolean) {
@@ -87,7 +95,7 @@ export async function checkRows(kind: ResourceKind, rows: readonly Row[], contex
       await allowHosts(plan.needs_consent, answer === "always");
     }
     showImageColumn(kind);
-    const out = await commands.cmdRegistryTagsCheck(plan.images, refresh);
+    const out = await askRegistries(plan.images, refresh);
     const results = new Map(tagChecks.results);
     for (const r of out) results.set(imageKey(r.image), r);
     tagChecks.results = results;
@@ -111,6 +119,31 @@ export async function checkRows(kind: ResourceKind, rows: readonly Row[], contex
     setNote(kind.id, `Could not check: ${e}`);
   } finally {
     tagChecks.busy = "";
+    tagChecks.progress = null;
+  }
+}
+
+/**
+ * `cmdRegistryTagsCheck`, with `tagChecks.progress` and the badges updated
+ * as each image is answered (its `registry-tags-progress` events).
+ */
+async function askRegistries(images: string[], refresh: boolean): Promise<TagCheckResult[]> {
+  const checkId = `${Date.now()}-${++checkSeq}`;
+  const pending = new Set(images);
+  tagChecks.progress = { done: 0, total: images.length, waiting: waitingOn(pending) };
+  const unlisten = await events.registryTagsProgress(thisWindow()).listen(({ payload: p }) => {
+    if (p.checkId !== checkId) return;
+    pending.delete(p.result.image);
+    tagChecks.progress = { done: p.done, total: p.total, waiting: waitingOn(pending) };
+    // The row's badge as soon as its image is answered.
+    const results = new Map(tagChecks.results);
+    results.set(imageKey(p.result.image), p.result);
+    tagChecks.results = results;
+  });
+  try {
+    return await commands.cmdRegistryTagsCheck(images, refresh, checkId);
+  } finally {
+    unlisten();
   }
 }
 

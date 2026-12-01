@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TagCheckResult, TagReport } from "./bindings";
-import { checkNote, imageKey, overviewLine, rowBadge, type WorkloadTags } from "./tagBadges";
+import { checkNote, imageKey, overviewLine, progressLabel, progressTitle, rowBadge, waitingOn, type WorkloadTags } from "./tagBadges";
 
 const none = { tags: [], more: 0 };
 const tags = (...t: string[]) => ({ tags: t.map((tag) => ({ tag, updated: "" })), more: 0 });
@@ -86,5 +86,23 @@ describe("checkNote", () => {
   it("says what was asked and left out", () => {
     expect(checkNote(6, 1, 0)).toBe("Checked 6 images, 1 could not be checked");
     expect(checkNote(50, 0, 3)).toBe("Checked 50 images, 3 more not asked (at most 50 per check)");
+  });
+});
+
+describe("check progress", () => {
+  it("names the registries still to answer, once each", () => {
+    expect(waitingOn(["mongo:7", "ghcr.io/a/b:1", "docker.io/library/nginx:1", "ghcr.io/c:2"])).toEqual(["Docker Hub", "ghcr.io"]);
+    expect(waitingOn([])).toEqual([]);
+  });
+  it("labels the button with done/total", () => {
+    expect(progressLabel(null)).toBe("Checking…");
+    expect(progressLabel({ done: 0, total: 0, waiting: [] })).toBe("Checking…");
+    expect(progressLabel({ done: 12, total: 31, waiting: [] })).toBe("Checking 12/31…");
+  });
+  it("says what it waits for until every image is answered", () => {
+    expect(progressTitle({ done: 2, total: 5, waiting: ["Docker Hub", "ghcr.io"] })).toBe(
+      "Checked 2 of 5 images, waiting for Docker Hub, ghcr.io",
+    );
+    expect(progressTitle({ done: 5, total: 5, waiting: [] })).toBe("Checked 5 of 5 images");
   });
 });

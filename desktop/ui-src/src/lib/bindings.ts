@@ -575,9 +575,10 @@ export const commands = {
 	/**
 	 *  "Check for updates" on a list: the newer tags of each distinct image of
 	 *  `images` (at most `MAX_IMAGES`, `CONCURRENCY` at a time). Hosts not
-	 *  allowed are not asked; their rows say so.
+	 *  allowed are not asked; their rows say so. Each answer is also sent as a
+	 *  `RegistryTagsProgress` event named `check_id` as it comes.
 	 */
-	cmdRegistryTagsCheck: (images: string[], refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<TagCheckResult[]>("cmd_registry_tags_check", { images, refresh }, options),
+	cmdRegistryTagsCheck: (images: string[], refresh: boolean, checkId: string, options?: InvokeOptions) => __TAURI_INVOKE<TagCheckResult[]>("cmd_registry_tags_check", { images, refresh, checkId }, options),
 	/**
 	 *  What a check of `images` would ask (distinct images, capped) and which
 	 *  of its hosts the user has not allowed yet. Asks nothing.
@@ -741,6 +742,7 @@ export const events = {
 	drainProgress: makeEvent<DrainProgress, DrainProgress>("drain-progress"),
 	kubeconfigsChanged: makeEvent<KubeconfigsChanged, KubeconfigsChanged>("kubeconfigs-changed"),
 	linkPending: makeEvent<LinkPending, LinkPending>("link-pending"),
+	registryTagsProgress: makeEvent<RegistryTagsProgress, RegistryTagsProgress>("registry-tags-progress"),
 	unsavedCloseRequested: makeEvent<UnsavedCloseRequested, UnsavedCloseRequested>("unsaved-close-requested"),
 	updateProgress: makeEvent<UpdateProgress, UpdateProgress>("update-progress"),
 };
@@ -3062,6 +3064,19 @@ export type RecentEvents_Serialize = {
 	 *  left out: they belong to that group.
 	 */
 	items: EventInfo[],
+};
+
+/**
+ *  One image of a check answered (#686), sent to the window that runs the
+ *  check: `done` of `total` are answered (failed ones too). `check_id` is
+ *  the caller's id of the check, so the answers of an earlier one are not
+ *  counted in the next.
+ */
+export type RegistryTagsProgress = {
+	checkId: string,
+	done: number,
+	total: number,
+	result: TagCheckResult,
 };
 
 /**  The per-kind part of the detail panel. */

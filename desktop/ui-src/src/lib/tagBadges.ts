@@ -3,7 +3,7 @@
 // from stores/tagCheck.svelte.ts.
 
 import type { TagCheckResult, TagReport } from "./bindings";
-import { registryName } from "./registryTags";
+import { imageRegistry, registryName } from "./registryTags";
 
 /** How far the newest suggestion is from the running tag. */
 export type TagStep = "patch" | "minor" | "major";
@@ -125,4 +125,31 @@ export function checkNote(asked: number, failed: number, skipped: number): strin
   if (failed > 0) out.push(`${failed} could not be checked`);
   if (skipped > 0) out.push(`${skipped} more not asked (at most ${asked} per check)`);
   return out.join(", ");
+}
+
+/** A running check's progress (#686): images answered of those asked, and
+ *  the registries of the images not answered yet. */
+export interface CheckProgress {
+  done: number;
+  total: number;
+  waiting: string[];
+}
+
+/** The registries `images` (not answered yet) wait on, as the user knows
+ *  them, sorted. */
+export function waitingOn(images: Iterable<string>): string[] {
+  return [...new Set([...images].map((i) => registryName(imageRegistry(i))))].sort();
+}
+
+/** The button's label during a check: `Checking 12/31…`. */
+export function progressLabel(p: CheckProgress | null): string {
+  return p && p.total > 0 ? `Checking ${p.done}/${p.total}…` : "Checking…";
+}
+
+/** The button's tooltip during a check: how far along, and what it waits
+ *  on. */
+export function progressTitle(p: CheckProgress | null): string {
+  if (!p || p.total === 0) return "Checking the images shown";
+  const head = `Checked ${p.done} of ${p.total} images`;
+  return p.waiting.length > 0 && p.done < p.total ? `${head}, waiting for ${p.waiting.join(", ")}` : head;
 }
