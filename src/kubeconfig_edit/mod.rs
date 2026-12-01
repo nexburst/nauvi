@@ -147,10 +147,14 @@ fn edit(text: &str, context: &str, in_use: &InUse) -> Result<(ContextRemoval, St
         .collect();
     let used_by_others = |f: &str, name: &str| {
         others.iter().any(|e| {
-            e.get("context").and_then(|c| c.get(f)).and_then(Value::as_str) == Some(name)
+            e.get("context")
+                .and_then(|c| c.get(f))
+                .and_then(Value::as_str)
+                == Some(name)
         })
     };
-    let defined = |key: &str, name: &str| entries(map, key).iter().any(|e| name_of(e) == Some(name));
+    let defined =
+        |key: &str, name: &str| entries(map, key).iter().any(|e| name_of(e) == Some(name));
     let cluster = (!cluster.is_empty()
         && defined(CLUSTERS, &cluster)
         && !used_by_others("cluster", &cluster)

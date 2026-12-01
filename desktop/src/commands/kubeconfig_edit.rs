@@ -109,7 +109,10 @@ mod tests {
         let shown = why_not("main", "a", &[("main".into(), true)]).unwrap();
         assert!(shown.contains("shown in this window"), "{shown}");
         let connected = why_not("main", "a", &[("main".into(), false)]).unwrap();
-        assert!(connected.contains("connected in this window"), "{connected}");
+        assert!(
+            connected.contains("connected in this window"),
+            "{connected}"
+        );
         let other = why_not("main", "a", &[("cluster-1".into(), true)]).unwrap();
         assert!(other.contains("another nauvi window"), "{other}");
     }

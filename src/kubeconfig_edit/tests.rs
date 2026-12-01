@@ -186,10 +186,16 @@ fn removes_it_from_a_temporary_kubeconfig() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o640);
+        assert_eq!(
+            fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+            0o640
+        );
     }
     // No temporary file or lock is left.
-    let left: Vec<_> = fs::read_dir(&dir.0).unwrap().map(|e| e.unwrap().file_name()).collect();
+    let left: Vec<_> = fs::read_dir(&dir.0)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
     assert_eq!(left, vec![std::ffi::OsString::from("config")]);
 }
 
@@ -230,9 +236,15 @@ fn a_symlinked_kubeconfig_keeps_its_link() {
     std::os::unix::fs::symlink(&real, &link).unwrap();
     let plan = plan_context_removal(&link, "third", &none()).unwrap();
     assert_eq!(plan.file, link.display().to_string());
-    assert_eq!(plan.written, fs::canonicalize(&real).unwrap().display().to_string());
+    assert_eq!(
+        plan.written,
+        fs::canonicalize(&real).unwrap().display().to_string()
+    );
     remove_context(&link, "third", &none(), &plan.fingerprint).unwrap();
-    assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+    assert!(fs::symlink_metadata(&link)
+        .unwrap()
+        .file_type()
+        .is_symlink());
     assert!(!fs::read_to_string(&real).unwrap().contains("carol"));
 }
 
