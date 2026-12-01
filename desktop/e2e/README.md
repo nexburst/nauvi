@@ -64,6 +64,11 @@ It:
   the app's log (`<scenario>-app.log`), `run.log`, `results.jsonl` and
   `report.md`, a summary table with the failures and screenshots per
   scenario. **Look at the screenshots**, not only at the assertions.
+- re-runs the files that failed, once, when 1 to 3 of them did
+  (`QA_RETRY_MAX`; `--no-retry` turns it off), with their output in
+  `retry/`. A file that passes then counts as passed, and `report.md` lists
+  it at the top under "Passed on retry (flaky)" with its first failure:
+  file an issue for each. One that fails again fails the run.
 - stops everything it started on exit, Ctrl+C included (Xvfb, the drivers,
   every app), and unpauses a control plane a scenario paused.
 
@@ -152,18 +157,27 @@ Prometheus (`scripts/test-cluster/prometheus.yaml`, CI only), then runs the
 smoke suite and every `qa/*.test.mjs` through `qa.sh`.
 
 The app (and the CLI, and tauri-driver) is built once in a `build` job; the
-scenarios run in five shards, each on its own runner with its own clusters
-(`qa.sh --shard I/5`). `lib/shard.mjs` deals the files out by their run time
-in `qa-weights.json` (seconds per file from a CI run; a file not listed
-counts as 60 s), heaviest first, so the shards take about the same time.
-Refresh the weights after a full run:
+scenarios run in eight shards once it is done, each on its own runner with
+its own clusters (`qa.sh --shard I/8`, the reusable `qa-shard.yml`). The
+scenarios that measure a release build (`RELEASE_SCENARIOS` in qa.yml:
+`idle-memory`, `growth-memory`, `multicluster`, `stream-perf`) run in a
+shard of their own, after a `build-release` job that builds the fat-LTO
+binary in parallel. A full run takes about 30 minutes.
+
+`lib/shard.mjs` deals the files out by their run time in `qa-weights.json`
+(seconds per file from CI runs; a file not listed counts as 60 s), heaviest
+first, so the shards take about the same time. Refresh the weights after a
+full run or two (several are averaged):
 
 ```sh
-gh run download <run-id> -n qa-artifacts -D /tmp/qa
-node desktop/e2e/lib/shard.mjs --weights /tmp/qa/results.jsonl > desktop/e2e/qa-weights.json
+gh run download <run-id> -n qa-artifacts -D /tmp/qa-1
+node desktop/e2e/lib/shard.mjs --weights /tmp/qa-1/results.jsonl [/tmp/qa-2/results.jsonl] > desktop/e2e/qa-weights.json
 ```
 
-With `-f scenario='<names>'` the named scenarios run in one shard. A `report`
+With `-f scenario='<names>'` the named scenarios run in one shard (the
+release ones in the release shard). A run on `main` is never cancelled by a
+later one; on a branch, a new dispatch of the same scenarios cancels the
+older one. A `report`
 job merges the shards: the report goes to the job summary, and the
 screenshots, page text and logs (`run-shard-N.log`) are the `qa-artifacts`
 artifact, as before.
@@ -178,7 +192,7 @@ the worst window, anything the cluster paces) are only reported.
 | Where | Runs | Checked |
 | --- | --- | --- |
 | `bench.mjs`, `BUDGET` | integration.yml, every PR (debug build) | 10k snapshot, batch apply+render mean and p95, frame p95, fps |
-| `qa/stream-perf.test.mjs`, `LOG_BUDGET`, `TERM_BUDGET`, `YES_BUDGET`, `WATCH_BUDGET` | qa.yml, nightly and on demand (release build with `-f scenario='stream-perf idle-memory'`) | 50k-line log burst, 10 MB in a pod terminal and a local shell, `yes` then Ctrl-C, 5k-pod watch snapshot |
+| `qa/stream-perf.test.mjs`, `LOG_BUDGET`, `TERM_BUDGET`, `YES_BUDGET`, `WATCH_BUDGET` | qa.yml, nightly and on demand (release build) | 50k-line log burst, 10 MB in a pod terminal and a local shell, `yes` then Ctrl-C, 5k-pod watch snapshot |
 | `qa/idle-memory.test.mjs` | qa.yml | RSS and PSS after 30 s idle |
 
 `BENCH_BUDGET=off` and `QA_PERF_BUDGET=off` turn the checks off (the numbers

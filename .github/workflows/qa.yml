@@ -4,6 +4,19 @@ name: QA
 # the smoke suite, against kind with metrics-server, the limited user, helm,
 # a small Prometheus and a second cluster. Too slow for every PR: nightly and
 # on demand (`gh workflow run qa.yml --ref <branch>`). See desktop/e2e/README.md.
+#
+# How a run is laid out (about 30 minutes for a full one, #662):
+#   plan           which shards run (a `scenario` input runs in one shard)
+#   build          the debug app, the CLI, tauri-driver and the test images
+#   build-release  the release (fat-LTO) app, in parallel, only for the
+#                  scenarios in RELEASE_SCENARIOS
+#   qa             8 shards of the other scenarios (qa-shard.yml), once the
+#                  debug build is done
+#   qa-release     the release scenarios in a shard of their own, once the
+#                  release build is done
+#   report         one report and one `qa-artifacts` artifact
+# qa.sh re-runs a file that failed once, in the same shard; report.md lists
+# the ones that passed then as flaky.
 
 on:
   workflow_dispatch:
@@ -17,14 +30,64 @@ on:
 
 permissions: {}
 
+# A second dispatch cancels an earlier one of the same scenarios on a branch,
+# but never a run on main, and a scenario run never cancels a full one.
 concurrency:
-  group: qa-${{ github.ref }}
-  cancel-in-progress: true
+  group: qa-${{ github.ref }}-${{ inputs.scenario || 'full' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
+  # They measure a release build (#341, #397, #115, ADR 0007): a debug one
+  # takes more memory, starts slower and draws slower.
+  RELEASE_SCENARIOS: idle-memory growth-memory multicluster stream-perf
 
 jobs:
+  plan:
+    name: Plan the shards
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      shard-count: ${{ steps.plan.outputs.shard-count }}
+      scenarios: ${{ steps.plan.outputs.scenarios }}
+      release: ${{ steps.plan.outputs.release }}
+      release-scenarios: ${{ steps.plan.outputs.release-scenarios }}
+    steps:
+      - name: Split the scenarios between the debug and the release build
+        id: plan
+        env:
+          SCENARIOS: ${{ inputs.scenario }}
+        run: |
+          set -f
+          debug=() release=()
+          for word in $SCENARIOS; do
+            if ! [[ "$word" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+              echo "::error::not a scenario name: $word"
+              exit 1
+            fi
+            name="$(basename "$word" .test.mjs)"
+            case " $RELEASE_SCENARIOS " in
+              *" $name "*) release+=("$word") ;;
+              *) debug+=("$word") ;;
+            esac
+          done
+          if [ -z "${SCENARIOS//[[:space:]]/}" ]; then
+            shards='[1, 2, 3, 4, 5, 6, 7, 8]' count=8 release=("$RELEASE_SCENARIOS")
+          elif [ ${#debug[@]} -gt 0 ]; then
+            shards='[1]' count=1
+          else
+            shards='[]' count=1
+          fi
+          {
+            echo "shards=$shards"
+            echo "shard-count=$count"
+            echo "scenarios=${debug[*]}"
+            echo "release-scenarios=${release[*]}"
+            if [ ${#release[@]} -gt 0 ]; then echo "release=true"; else echo "release=false"; fi
+          } | tee -a "$GITHUB_OUTPUT"
+
   # Built once; every shard downloads it. The frontend is embedded
   # (custom-protocol), so the shards need neither Rust nor ui-src.
   build:
@@ -32,7 +95,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     env:
       TAURI_DRIVER_VERSION: 2.1.0
     steps:
@@ -74,14 +137,6 @@ jobs:
           cargo build -p nauvi --locked
           mkdir -p "$RUNNER_TEMP/qa-app"
           cp target/debug/nauvi-desktop target/debug/nauvi ~/.cargo/bin/tauri-driver "$RUNNER_TEMP/qa-app/"
-      # The idle-memory, growth-memory and multicluster scenarios measure a
-      # release build (#341, #397, ADR 0007): a debug one takes more memory
-      # and starts slower. Only when one of them runs.
-      - name: Build the app (release, for idle-memory, growth-memory and multicluster)
-        if: ${{ !inputs.scenario || contains(inputs.scenario, 'idle-memory') || contains(inputs.scenario, 'growth-memory') || contains(inputs.scenario, 'multicluster') }}
-        run: |
-          cargo build -p nauvi-desktop --locked --release --features tauri/custom-protocol
-          cp target/release/nauvi-desktop "$RUNNER_TEMP/qa-app/nauvi-desktop-release"
       - name: Upload the build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -106,150 +161,92 @@ jobs:
           # Image layers are compressed already.
           compression-level: 0
 
-  # The full suite takes over two hours on one runner, so it is split into
-  # shards of about the same run time (qa.sh --shard, weights in
-  # desktop/e2e/qa-weights.json), each with its own clusters. Five: with
-  # four, each shard's scenarios took about 40 of its 45 minutes and the
-  # set-up the rest, so a slow one cancelled the shard. A `scenario` input
-  # runs as a single shard.
-  qa:
-    name: QA scenarios (WebKitGTK, kind, shard ${{ matrix.shard }})
-    needs: build
+  # The release build takes 8-11 minutes (fat LTO) against 1-2 for the debug
+  # one, so it has a job of its own and only the release shard waits for it.
+  build-release:
+    name: Build the app (Linux, release)
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     permissions:
       contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(inputs.scenario && '[1]' || '[1, 2, 3, 4, 5]') }}
-    env:
-      SHARDS: ${{ inputs.scenario && 1 || 5 }}
-      SHARD: ${{ matrix.shard }}
-      NAUVI_LIMITED_KUBECONFIG: /home/runner/.kube/nauvi-limited.yaml
-      QA_PROMETHEUS: "1"
-      # Its own cluster: the reconnect scenario may pause it long enough for
-      # the app's watches to time out.
-      QA_PAUSE_MAX_MS: "360000"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # Two kind clusters, the app and many log streams share the runner's
-      # inotify instances (default 128); without more, the kubelet fails log
-      # streams with "failed to create fsnotify watcher: too many open files".
-      - name: Raise inotify limits
-        run: |
-          sudo sysctl -w fs.inotify.max_user_instances=1024
-          sudo sysctl -w fs.inotify.max_user_watches=524288
-
-      - name: Download the test images
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          name: qa-images
-          path: ${{ runner.temp }}/qa-images
-
-      # Both clusters (nauvi-test with metrics-server and the demo
-      # workload, and the empty nauvi-staging for the multi-window
-      # scenario), then Prometheus so it has scraped a while before the
-      # scenarios look at its charts. Runs while the rest is set up. The
-      # nodes get the test images from the build job's archive.
-      - name: Create kind clusters and Prometheus (background)
-        run: |
-          export NAUVI_IMAGES="$RUNNER_TEMP/qa-images/images.tar"
-          mkdir -p "$RUNNER_TEMP/cluster"
-          ( ( set -e
-              bash scripts/test-cluster/setup.sh --staging
-              kubectl --context kind-nauvi-test apply -f scripts/test-cluster/prometheus.yaml
-            ) > "$RUNNER_TEMP/cluster/setup.log" 2>&1
-            echo $? > "$RUNNER_TEMP/cluster/rc" ) &
-
-      - name: Install WebKitGTK, WebKitWebDriver, Xvfb and xclip
+          toolchain: stable
+      - name: Install the Tauri build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1 librsvg2-2 xvfb xclip x11-utils
-          # The package was renamed in newer Ubuntu releases.
-          sudo apt-get install -y webkitgtk-webdriver || sudo apt-get install -y webkit2gtk-driver
-          driver="$(command -v WebKitWebDriver || find /usr -name WebKitWebDriver -type f -perm -u+x 2>/dev/null | head -n 1)"
-          echo "WEBKIT_DRIVER=$driver" >> "$GITHUB_ENV"
-      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          version: v3.16.4
+          # Only main saves the cache (GitHub keeps 10 GB per repo); PRs and tags reuse it.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: qa-release
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: desktop/ui-src/.nvmrc
           cache: npm
-          cache-dependency-path: desktop/e2e/package-lock.json
-      - name: Install npm dependencies
-        run: npm --prefix desktop/e2e ci
-
-      - name: Download the build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: qa-app
-          path: ${{ runner.temp }}/qa-app
-      # Where qa.sh --no-build and the scenarios look for them.
-      - name: Put the build in place
+          cache-dependency-path: desktop/ui-src/package-lock.json
+      - name: Build the app (release)
         run: |
-          mkdir -p target/debug
-          install -m 0755 "$RUNNER_TEMP/qa-app/nauvi-desktop" "$RUNNER_TEMP/qa-app/nauvi" target/debug/
-          install -m 0755 "$RUNNER_TEMP/qa-app/tauri-driver" "$RUNNER_TEMP/tauri-driver"
-          echo "TAURI_DRIVER=$RUNNER_TEMP/tauri-driver" >> "$GITHUB_ENV"
-          if [ -f "$RUNNER_TEMP/qa-app/nauvi-desktop-release" ]; then
-            mkdir -p target/release
-            install -m 0755 "$RUNNER_TEMP/qa-app/nauvi-desktop-release" target/release/nauvi-desktop
-            echo "QA_RELEASE_APP=$PWD/target/release/nauvi-desktop" >> "$GITHUB_ENV"
-          fi
-          missing="$(ldd target/debug/nauvi-desktop | grep 'not found' || true)"
-          [ -z "$missing" ] || { echo "missing libraries: $missing"; exit 1; }
-
-      - name: Wait for the clusters
-        run: |
-          for _ in $(seq 1 600); do [ -f "$RUNNER_TEMP/cluster/rc" ] && break; sleep 1; done
-          cat "$RUNNER_TEMP/cluster/setup.log"
-          [ "$(cat "$RUNNER_TEMP/cluster/rc" 2>/dev/null)" = 0 ]
-          bash scripts/test-cluster/wait-demo.sh
-          kubectl --context kind-nauvi-test -n monitoring rollout status deploy/prometheus-server --timeout=180s
-
-      - name: Create limited user
-        run: bash scripts/test-cluster/limited-user.sh "$NAUVI_LIMITED_KUBECONFIG"
-
-      - name: QA scenarios and smoke suite
-        working-directory: desktop/e2e
-        env:
-          SCENARIOS: ${{ inputs.scenario }}
-        run: |
-          if [ -n "$SCENARIOS" ]; then
-            # Per-PR QA: `gh workflow run qa.yml --ref <branch> -f scenario='<names>'`
-            # shellcheck disable=SC2086 # a space-separated list of names
-            ./qa.sh --no-build --out artifacts/qa $SCENARIOS
-          else
-            ./qa.sh --no-build --out artifacts/qa --shard "$SHARD/$SHARDS" smoke.test.mjs qa/*.test.mjs
-          fi
-
-      - name: Upload screenshots, page text, logs and the report
-        if: always()
+          npm --prefix desktop/ui-src ci
+          npm --prefix desktop/ui-src run build
+          cargo build -p nauvi-desktop --locked --release --features tauri/custom-protocol
+          mkdir -p "$RUNNER_TEMP/qa-app-release"
+          cp target/release/nauvi-desktop "$RUNNER_TEMP/qa-app-release/"
+      - name: Upload the build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: qa-shard-${{ matrix.shard }}
-          path: desktop/e2e/artifacts/qa/
-          retention-days: 3
-          if-no-files-found: warn
+          name: qa-app-release
+          path: ${{ runner.temp }}/qa-app-release/
+          retention-days: 1
+          if-no-files-found: error
 
-      - name: Debug info
-        if: failure()
-        run: |
-          kubectl --context kind-nauvi-test get pods -A -o wide || true
-          kubectl --context kind-nauvi-test get events -A --sort-by=.lastTimestamp | tail -50 || true
-          kubectl --context kind-nauvi-test -n monitoring logs deploy/prometheus-server --tail=50 || true
+  # The full suite takes over two and a half hours on one runner, so it is
+  # split into shards of about the same run time (qa.sh --shard, weights in
+  # desktop/e2e/qa-weights.json), each with its own clusters: 8 shards of
+  # about 20 minutes. A `scenario` input runs in one shard.
+  qa:
+    name: QA scenarios (shard ${{ matrix.shard }})
+    needs: [plan, build]
+    if: needs.plan.outputs.shards != '[]'
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # Never empty: the job is skipped then, but the matrix is still read.
+        shard: ${{ fromJSON(needs.plan.outputs.shards != '[]' && needs.plan.outputs.shards || '[1]') }}
+    uses: $/.github/workflows/qa-shard.yml
+    with:
+      shard: ${{ format('{0}', matrix.shard) }}
+      shards: ${{ fromJSON(needs.plan.outputs.shard-count) }}
+      scenarios: ${{ needs.plan.outputs.scenarios }}
+      release-scenarios: ${{ needs.plan.outputs.release-scenarios }}
+
+  qa-release:
+    name: QA scenarios (release build)
+    needs: [plan, build, build-release]
+    if: needs.plan.outputs.release == 'true'
+    permissions:
+      contents: read
+    uses: $/.github/workflows/qa-shard.yml
+    with:
+      shard: release
+      scenarios: ${{ needs.plan.outputs.release-scenarios }}
+      release: true
 
   # One report and one `qa-artifacts` artifact from all the shards, laid out
   # like a single qa.sh run (with run.log and xvfb.log per shard).
   report:
     name: QA report
-    needs: qa
-    if: always() && needs.qa.result != 'skipped'
+    needs: [qa, qa-release]
+    if: always() && (needs.qa.result != 'skipped' || needs.qa-release.result != 'skipped')
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -268,6 +265,14 @@ jobs:
         run: |
           out="$RUNNER_TEMP/qa"
           mkdir -p "$out"
+          # One matching artifact is unpacked into the path itself, not
+          # into a directory of its own.
+          if [ -e "$RUNNER_TEMP/shards/run.log" ] || [ -e "$RUNNER_TEMP/shards/results.jsonl" ]; then
+            mkdir -p "$RUNNER_TEMP/one"
+            mv "$RUNNER_TEMP/shards" "$RUNNER_TEMP/one/qa-shard-1"
+            mkdir -p "$RUNNER_TEMP/shards"
+            mv "$RUNNER_TEMP/one/qa-shard-1" "$RUNNER_TEMP/shards/"
+          fi
           for dir in "$RUNNER_TEMP"/shards/qa-shard-*; do
             [ -d "$dir" ] || continue
             n="${dir##*-}"
