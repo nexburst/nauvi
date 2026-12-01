@@ -240,6 +240,15 @@ test("only a table that shows badges keeps its Image column from shrinking (#656
 // Progress (#686): the button counts the images answered and a bar along
 // its bottom edge grows with them; a failed image counts too, and each
 // row's badge shows as soon as its image is answered.
+/** `setReports`, the setting on, and 700 ms per image. One function: the
+ *  init is sent to the page as its source text. */
+const slowReports = new Function(
+  "cluster",
+  `(${setReports.toString()})(cluster);
+   cluster.settings = { ...cluster.settings, registry_tags: true };
+   cluster.registryTagsStepMs = 700;`,
+) as (cluster: Parameters<typeof setReports>[0]) => void;
+
 for (const [width, theme] of [
   [1280, "light"],
   [1280, "dark"],
@@ -248,11 +257,7 @@ for (const [width, theme] of [
   test(`a check shows its progress in the button at ${width} px (${theme})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.emulateMedia({ colorScheme: theme });
-    const fake = await openApp(page, (cluster) => {
-      setReports(cluster);
-      cluster.settings = { ...cluster.settings, registry_tags: true };
-      cluster.registryTagsStepMs = 700;
-    });
+    const fake = await openApp(page, slowReports);
     await openKind(page, "Pods");
     await expect(row(page, "web-1")).toBeVisible();
     await checkButton(page).click();
