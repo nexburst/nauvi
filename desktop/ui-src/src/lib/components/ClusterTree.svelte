@@ -22,6 +22,7 @@
   import { shownContexts } from "../hidden";
   import ExecPrompt from "./catalog/ExecPrompt.svelte";
   import SidebarKinds from "./SidebarKinds.svelte";
+  import ConnectNote from "./ConnectNote.svelte";
   import Icon from "../icons/Icon.svelte";
   import CodeText from "./CodeText.svelte";
   import { kindIcon } from "../kindIcons";
@@ -155,6 +156,7 @@
     {#if open}
       <div class="body">
         {#if isVisible}
+          <ConnectNote {id} visible />
           <SidebarKinds />
         {:else if n.state === "consent" && n.prompt}
           <ExecPrompt
@@ -164,7 +166,7 @@
             onanswer={(allow) => answerNode(id, allow)}
           />
         {:else if n.state === "connecting" || (n.state === "connected" && !n.kinds)}
-          <p class="muted note">Connecting…</p>
+          <ConnectNote {id} />
         {:else if n.state === "failed"}
           <p class="note error" data-testid="cluster-node-error"><CodeText text={n.error} /></p>
           <button type="button" class="btn retry" onclick={() => void connectNode(id)}>Retry</button>

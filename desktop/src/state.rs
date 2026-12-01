@@ -24,6 +24,7 @@ use tauri::async_runtime::JoinHandle;
 use tauri::ipc::{CommandArg, CommandItem, InvokeError};
 use tauri::{AppHandle, EventTarget, Manager};
 
+pub(crate) mod connect;
 pub(crate) mod idle;
 pub(crate) mod mutation;
 
@@ -152,6 +153,8 @@ pub(crate) struct ClusterSession {
     pub(crate) image_config: Mutex<Option<crate::commands::image_config::ConfigCache>>,
     /// When it was last used, and what the idle reaper reported (ADR 0007).
     idle: idle::IdleMark,
+    /// Its connect attempts, while the client cannot be built (#680).
+    pub(crate) connect: connect::ConnectTries,
     /// Set once the window left the cluster (switched, disconnected, closed
     /// or reloaded): whatever a command still in flight adds afterwards is
     /// stopped right away instead of leaking, and no client is built.
@@ -233,6 +236,7 @@ impl ClusterSession {
     /// [`Self::client`] and the prober its watches share, so the API server
     /// is probed about once per 10 s however many watches are open.
     pub(crate) async fn watch_client(&self) -> Result<(Client, Prober), String> {
+        let mark = self.connect.mark();
         let mut slot = self.client.lock().await;
         // A session the window left builds no client: a late call must not
         // log in again (or reach another cluster).
@@ -242,8 +246,27 @@ impl ClusterSession {
         if let Some(c) = slot.as_ref() {
             return Ok(c.clone());
         }
-        let c = self.build_client().await?;
-        let server = self.sources.server(self.context.as_deref());
+        // An attempt failed while this call waited for it: its outcome is
+        // this call's too, the next attempt is the UI's to start (#680).
+        if let Some(e) = self.connect.failed_since(mark) {
+            return Err(e);
+        }
+        // One just failed: the calls right after it (the views starting
+        // together) share it instead of each making an attempt (#680).
+        if let Some(e) = self.connect.recent_failure() {
+            return Err(e);
+        }
+        let catalog = self.sources.catalog();
+        let id = self.context.as_deref().unwrap_or(&catalog.current_context);
+        let (server, plugin) = catalog
+            .find(id)
+            .map(|c| (c.server.clone(), c.login_plugin))
+            .unwrap_or_default();
+        let context = self.context.as_deref().unwrap_or(&self.id);
+        let c = self
+            .connect
+            .attempt(&self.id, context, &server, plugin, || self.build_client())
+            .await?;
         let c = (c.clone(), Prober::for_server(c, &server));
         *slot = Some(c.clone());
         self.idle.connected();
@@ -970,6 +993,9 @@ impl Cluster {
         let label = webview.label().to_string();
         let app = webview.app_handle().clone();
         let session = app.state::<AppState>().cluster(&label, id);
+        session
+            .connect
+            .report_to(|| WindowEmitter::new(app.clone(), label.clone()));
         Cluster {
             session,
             label,

@@ -2,7 +2,7 @@
 //! Each connected cluster has its own session in the window; the one it
 //! shows changes with `cmd_set_context`.
 
-use crate::state::{spawn_closes, AppState, Cluster};
+use crate::state::{spawn_closes, AppState, Cluster, WindowEmitter};
 use tauri::{Manager, State, Webview};
 
 /// Connect the calling window to `cluster` (a context id from
@@ -19,6 +19,8 @@ pub(crate) async fn cmd_cluster_connect(
 ) -> Result<(), String> {
     let context = known_context(&state, &cluster)?;
     let session = state.connect(webview.label(), Some(context));
+    let (app, label) = (webview.app_handle().clone(), webview.label().to_string());
+    session.connect.report_to(|| WindowEmitter::new(app, label));
     session.client().await.map(drop)
 }
 
@@ -62,6 +64,15 @@ pub(crate) async fn cmd_cluster_reconnect(
 ) -> Result<(), String> {
     spawn_closes(state.reconnect(cluster.label(), cluster.id()));
     Ok(())
+}
+
+/// Retry now (#680): abandon `cluster`'s connect attempt in progress, so
+/// the call waiting for it starts a new one at once. `true` if one was in
+/// progress; otherwise the UI starts the next attempt itself.
+#[tauri::command]
+#[specta::specta]
+pub(crate) async fn cmd_cluster_retry_now(cluster: Cluster) -> Result<bool, String> {
+    Ok(cluster.connect.retry_now())
 }
 
 /// `cluster` as a context id, if the kubeconfigs have it.

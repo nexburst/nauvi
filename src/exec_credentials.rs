@@ -173,26 +173,51 @@ fn slot(exec: &ExecConfig) -> Slot {
 
 /// The credential of `exec`: the cached one while it is valid, else a new
 /// one from running the plugin. Failures are not cached.
+///
+/// The slot stays locked while the plugin runs, even if the caller stops
+/// waiting (the app's Retry now abandons a connect attempt, #680): the
+/// lock goes with the run, so a new attempt waits for the running plugin
+/// and takes its credential instead of starting a second one (a second
+/// browser sign-in).
 pub async fn credential(exec: &ExecConfig) -> Result<ExecCredential, AuthError> {
-    let slot = slot(exec);
-    let mut cached = slot.lock().await;
+    let mut cached = slot(exec).lock_owned().await;
     if let Some(c) = cached.as_ref() {
         if Timestamp::now() < c.reuse_until {
             return Ok(c.clone());
         }
     }
     let exec = exec.clone();
-    let fresh = tokio::task::spawn_blocking(move || run_plugin(&exec))
-        .await
-        .map_err(|e| AuthError::AuthExec(format!("the credential plugin did not finish: {e}")))??;
-    *cached = Some(fresh.clone());
-    Ok(fresh)
+    tokio::task::spawn_blocking(move || {
+        let fresh = run_plugin(&exec)?;
+        *cached = Some(fresh.clone());
+        Ok(fresh)
+    })
+    .await
+    .map_err(|e| AuthError::AuthExec(format!("the credential plugin did not finish: {e}")))?
 }
 
 /// Drop the cached credential of `exec`, so the next use runs the plugin
 /// again (the cluster rejected it).
 pub fn forget(exec: &ExecConfig) {
     CACHE.lock().unwrap().remove(&cache_key(exec));
+}
+
+/// serde_json's error without the values it quotes ("invalid type:
+/// string \"…\"" would show part of the output, maybe the credential):
+/// what kind of error, and where.
+fn parse_error_text(e: &serde_json::Error) -> String {
+    use serde_json::error::Category;
+    let what = match e.classify() {
+        Category::Io => "could not be read",
+        Category::Syntax => "is not valid JSON",
+        Category::Data => "has a field of the wrong type or a missing field",
+        Category::Eof => "ended too early",
+    };
+    format!(
+        "the output {what} (line {}, column {})",
+        e.line(),
+        e.column()
+    )
 }
 
 #[derive(Deserialize)]
@@ -281,8 +306,9 @@ fn run_plugin_within(exec: &ExecConfig, timeout: Duration) -> Result<ExecCredent
     // JSON, as before kube 5 (which parses YAML too). The error keeps
     // serde_json's text only, never a snippet of the output: it may hold
     // the credential.
-    let parsed: Output = serde_json::from_slice(&out.stdout)
-        .map_err(|e| AuthError::AuthExecParse(Box::new(serde::de::Error::custom(e))))?;
+    let parsed: Output = serde_json::from_slice(&out.stdout).map_err(|e| {
+        AuthError::AuthExecParse(Box::new(serde::de::Error::custom(parse_error_text(&e))))
+    })?;
     let status = parsed.status.ok_or(AuthError::ExecPluginFailed)?;
     let expires = status
         .expiration_timestamp
@@ -565,6 +591,26 @@ mod tests {
         forget(&exec);
         credential(&exec).await.unwrap();
         assert_eq!(runs(&count), 3);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A caller that stops waiting does not free the slot while the plugin
+    /// runs: the next caller waits for that run and takes its credential.
+    #[tokio::test]
+    async fn an_abandoned_run_is_waited_for_not_started_again() {
+        let dir = temp_dir("abandoned");
+        let later = (Timestamp::now() + jiff::SignedDuration::from_mins(15)).to_string();
+        let (script, count) = plugin(&dir, &later);
+        // Slow: it sleeps before it prints.
+        let body = std::fs::read_to_string(&script).unwrap();
+        std::fs::write(&script, body.replacen("\n", "\nsleep 1\n", 1)).unwrap();
+        let exec = exec_for(&script, "slow");
+        let first =
+            tokio::time::timeout(std::time::Duration::from_millis(200), credential(&exec)).await;
+        assert!(first.is_err(), "the first caller gave up while it ran");
+        let c = credential(&exec).await.unwrap();
+        assert_eq!(c.token.as_deref(), Some("t-slow"));
+        assert_eq!(runs(&count), 1);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
