@@ -5,8 +5,10 @@ name: Release
 #   1. `prepare` checks the versions and creates a *draft* release. It also
 #      looks for a build to promote (#664): a successful dry run of this
 #      workflow on main at the tag's commit (scripts/release/source-run.sh).
-#      If there is one, the build jobs are skipped and the later jobs take
-#      that run's artifacts, by exact name; if not, the tag run builds.
+#      If there is one, it records the ids and SHA-256 digests of that
+#      run's artifacts, the build jobs are skipped and every later job
+#      downloads exactly those and checks their digests; if not, the tag run
+#      builds.
 #   2. The build (skipped when promoting): `desktop-linux` and `desktop`
 #      (macOS universal, Windows) run release-desktop.yml, which builds and
 #      smoke-checks the installers and update bundles without the signing
@@ -49,16 +51,22 @@ name: Release
 # pass. When it has succeeded, tag that same commit: the tag run promotes
 # the dry run's build (its summary says which run) and takes 10-15 minutes
 # instead of 40, with one approval. A tag on a commit without such a dry run
-# (or whose artifacts expired after 7 days) builds as before.
+# (or whose artifacts expired after 7 days) builds as before. If the dry
+# run's artifacts expire while the tag run waits for approval, use "Re-run
+# all jobs", not "Re-run failed jobs": only `prepare` looks for a dry run.
 #
 # A promoted build is the same commit, the same release.yml and the same
 # build jobs as a tag build, with the same read-only token and no secret;
 # only the signing, the checks and the publishing happen at the tag.
 # source-run.sh accepts only a run of .github/workflows/release.yml in this
 # repository, with head_sha equal to the tag's commit, head_branch main, a
-# workflow_dispatch or schedule event, a successful conclusion and exactly
-# one unexpired artifact of each expected name. `prepare` picks the run;
-# `sign` and `apt` check it again next to their secrets.
+# workflow_dispatch or schedule event, a successful conclusion, exactly one
+# unexpired artifact of each expected name, and a `source-ref` artifact that
+# its `prepare` wrote before any other job started, holding exactly
+# refs/heads/main (head_branch alone would let a run on a tag named `main`
+# through). `prepare` picks the run and records its artifacts' ids and
+# digests; `sign` and `apt` check the run again next to their secrets, and
+# that its artifacts are still the recorded ones.
 #
 # The update bundles are signed with the TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)
 # secrets of the `release` environment (reviewers, v* tags only); the public
@@ -123,6 +131,9 @@ jobs:
       # run of this commit that scripts/release/source-run.sh checked.
       build: ${{ steps.source.outputs.build }}
       source_run: ${{ steps.source.outputs.source_run }}
+      # The ids and SHA-256 digests of source_run's artifacts, recorded once
+      # (JSON, see source-run.sh): every later job takes exactly these.
+      source_artifacts: ${{ steps.source.outputs.source_artifacts }}
       # Dry runs only: a throwaway updater key, made in this run (#442).
       # Not a secret; nothing trusts it.
       dry_run_key: ${{ steps.dry_key.outputs.key }}
@@ -182,6 +193,23 @@ jobs:
             echo "version=$version"
           } >> "$GITHUB_OUTPUT"
 
+      # The ref of this run, for a later tag run that promotes it (#664):
+      # source-run.sh only promotes a run whose `source-ref` is exactly
+      # refs/heads/main. (head_branch can't tell: for a run on a tag it is
+      # the tag's name, and a tag can be called `main`.) Uploaded before any
+      # build job starts; source-run.sh checks that too.
+      - name: Record the ref of this run
+        run: |
+          mkdir -p "$RUNNER_TEMP/source-ref"
+          printf '%s' "$GITHUB_REF" > "$RUNNER_TEMP/source-ref/ref"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-ref
+          path: ${{ runner.temp }}/source-ref/ref
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
       - name: Create a draft release with generated notes
         id: release
         if: steps.meta.outputs.dry_run == 'false'
@@ -236,21 +264,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ steps.meta.outputs.dry_run }}
         run: |
-          run=""
+          found=""
           if [ "$DRY_RUN" = "false" ]; then
-            run=$(scripts/release/source-run.sh find) || {
+            found=$(scripts/release/source-run.sh find) || {
               echo "::warning::could not look for a dry run to promote; building instead"
-              run=""
+              found=""
             }
           fi
-          if [ -n "$run" ]; then
+          run="" artifacts=""
+          [ -z "$found" ] || read -r run artifacts <<<"$found"
+          if [ -n "$run" ] && [ -n "$artifacts" ]; then
             url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
             echo "::notice title=Promoting a dry run::the build of $url, at $GITHUB_SHA"
-            echo "Promoting the build of [dry run $run]($url) (no build in this run)." >> "$GITHUB_STEP_SUMMARY"
-            { echo "build=false"; echo "source_run=$run"; } >> "$GITHUB_OUTPUT"
+            {
+              echo "Promoting the build of [dry run $run]($url) (no build in this run). Its artifacts:"
+              echo
+              echo '```'
+              jq -r 'to_entries[] | "\(.key) \(.value.id) \(.value.digest)"' <<<"$artifacts"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            { echo "build=false"; echo "source_run=$run"; echo "source_artifacts=$artifacts"; } >> "$GITHUB_OUTPUT"
           else
             [ "$DRY_RUN" = "true" ] || echo "No dry run of $GITHUB_SHA on main to promote: building." >> "$GITHUB_STEP_SUMMARY"
-            { echo "build=true"; echo "source_run="; } >> "$GITHUB_OUTPUT"
+            { echo "build=true"; echo "source_run="; echo "source_artifacts="; } >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -326,12 +362,14 @@ jobs:
           persist-credentials: false
 
       # Again here, next to the key: the run whose build `prepare` picked
-      # must be a successful dry run of release.yml on main at this commit.
+      # must be a successful dry run of release.yml on main at this commit,
+      # with the very artifacts `prepare` recorded.
       - name: Check the promoted dry run
         if: needs.prepare.outputs.source_run != ''
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
         run: scripts/release/source-run.sh check "$SOURCE_RUN"
 
       # No npm cache: nothing a cache could hold should run next to the key.
@@ -347,52 +385,21 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund >/dev/null
           node node_modules/@tauri-apps/cli/tauri.js --version
 
-      # By name, each into its own directory, from this run or the promoted
-      # dry run: the build runs build code, which could upload artifacts of
-      # its own (#245), so nothing else may reach the draft through this job.
-      # (Without a token, run-id is ignored: this run.)
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: desktop-linux
-          path: ${{ runner.temp }}/bundles/desktop-linux
-          github-token: ${{ needs.prepare.outputs.source_run != '' && github.token || '' }}
-          run-id: ${{ needs.prepare.outputs.source_run || github.run_id }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: desktop-macos-universal
-          path: ${{ runner.temp }}/bundles/desktop-macos-universal
-          github-token: ${{ needs.prepare.outputs.source_run != '' && github.token || '' }}
-          run-id: ${{ needs.prepare.outputs.source_run || github.run_id }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: desktop-windows
-          path: ${{ runner.temp }}/bundles/desktop-windows
-          github-token: ${{ needs.prepare.outputs.source_run != '' && github.token || '' }}
-          run-id: ${{ needs.prepare.outputs.source_run || github.run_id }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: cli-x86_64-unknown-linux-gnu
-          path: ${{ runner.temp }}/bundles/cli-x86_64-unknown-linux-gnu
-          github-token: ${{ needs.prepare.outputs.source_run != '' && github.token || '' }}
-          run-id: ${{ needs.prepare.outputs.source_run || github.run_id }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: cli-aarch64-apple-darwin
-          path: ${{ runner.temp }}/bundles/cli-aarch64-apple-darwin
-          github-token: ${{ needs.prepare.outputs.source_run != '' && github.token || '' }}
-          run-id: ${{ needs.prepare.outputs.source_run || github.run_id }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: cli-x86_64-apple-darwin
-          path: ${{ runner.temp }}/bundles/cli-x86_64-apple-darwin
-          github-token: ${{ needs.prepare.outputs.source_run != '' && github.token || '' }}
-          run-id: ${{ needs.prepare.outputs.source_run || github.run_id }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: cli-x86_64-pc-windows-msvc
-          path: ${{ runner.temp }}/bundles/cli-x86_64-pc-windows-msvc
-          github-token: ${{ needs.prepare.outputs.source_run != '' && github.token || '' }}
-          run-id: ${{ needs.prepare.outputs.source_run || github.run_id }}
+      # Each into its own directory: from this run by exact name, or from
+      # the promoted dry run by the ids `prepare` recorded, each checked
+      # against its SHA-256 digest. The build runs build code, which could
+      # upload artifacts of its own (#245), so nothing else may reach the
+      # draft through this job.
+      - name: Download the bundles and the CLI archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
+        run: |
+          scripts/release/source-run.sh fetch "$RUNNER_TEMP/bundles" \
+            desktop-linux desktop-macos-universal desktop-windows \
+            cli-x86_64-unknown-linux-gnu cli-aarch64-apple-darwin \
+            cli-x86_64-apple-darwin cli-x86_64-pc-windows-msvc
 
       # Each artifact must hold exactly its platform's files, by name; only
       # those are copied to release/, the one directory signed and uploaded.
@@ -662,18 +669,13 @@ jobs:
         with:
           name: sbom
           path: ${{ runner.temp }}/in/sbom
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: desktop-linux
-          path: ${{ runner.temp }}/in/desktop
-          github-token: ${{ needs.prepare.outputs.source_run != '' && github.token || '' }}
-          run-id: ${{ needs.prepare.outputs.source_run || github.run_id }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: cli-x86_64-unknown-linux-gnu
-          path: ${{ runner.temp }}/in/cli
-          github-token: ${{ needs.prepare.outputs.source_run != '' && github.token || '' }}
-          run-id: ${{ needs.prepare.outputs.source_run || github.run_id }}
+      # From this run, or by the ids `prepare` recorded (see `sign`).
+      - name: Download the Linux bundles and CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
+        run: scripts/release/source-run.sh fetch "$RUNNER_TEMP/in" desktop-linux cli-x86_64-unknown-linux-gnu
 
       - name: Install Grype
         run: |
@@ -690,11 +692,11 @@ jobs:
           in="$RUNNER_TEMP/in"
           un="$RUNNER_TEMP/unpacked"
           mkdir -p "$un/deb" "$un/cli"
-          appimage=$(ls "$in"/desktop/*.AppImage)
+          appimage=$(ls "$in"/desktop-linux/*.AppImage)
           chmod +x "$appimage"
           (cd "$un" && "$appimage" --appimage-extract >/dev/null && mv squashfs-root appimage)
-          dpkg-deb -x "$(ls "$in"/desktop/*.deb)" "$un/deb"
-          tar xzf "$(ls "$in"/cli/*.tar.gz)" -C "$un/cli"
+          dpkg-deb -x "$(ls "$in"/desktop-linux/*.deb)" "$un/deb"
+          tar xzf "$(ls "$in"/cli-x86_64-unknown-linux-gnu/*.tar.gz)" -C "$un/cli"
           du -sh "$un"/*
 
       - name: Scan
@@ -748,14 +750,20 @@ jobs:
         with:
           persist-credentials: false
       # Exact artifact names, not desktop-*/cli-*: build code could upload
-      # artifacts of its own (#245).
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: "{desktop-linux,desktop-macos-universal,desktop-windows,cli-x86_64-unknown-linux-gnu,cli-aarch64-apple-darwin,cli-x86_64-apple-darwin,cli-x86_64-pc-windows-msvc}"
-          path: ${{ runner.temp }}/assets
-          merge-multiple: true
-          github-token: ${{ needs.prepare.outputs.source_run != '' && github.token || '' }}
-          run-id: ${{ needs.prepare.outputs.source_run || github.run_id }}
+      # artifacts of its own (#245). From this run, or by the ids `prepare`
+      # recorded (see `sign`); then all files in one directory.
+      - name: Download the bundles and the CLI archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
+        run: |
+          scripts/release/source-run.sh fetch "$RUNNER_TEMP/fetched" \
+            desktop-linux desktop-macos-universal desktop-windows \
+            cli-x86_64-unknown-linux-gnu cli-aarch64-apple-darwin \
+            cli-x86_64-apple-darwin cli-x86_64-pc-windows-msvc
+          mkdir "$RUNNER_TEMP/assets"
+          find "$RUNNER_TEMP/fetched" -type f -exec cp -t "$RUNNER_TEMP/assets" -- {} +
 
       - name: Try the install scripts against these assets
         run: |
@@ -808,17 +816,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: desktop-linux
-          path: ${{ runner.temp }}/desktop
-          github-token: ${{ needs.prepare.outputs.source_run != '' && github.token || '' }}
-          run-id: ${{ needs.prepare.outputs.source_run || github.run_id }}
+      # From this run, or by the ids `prepare` recorded (see `sign`).
+      - name: Download the Linux bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
+        run: scripts/release/source-run.sh fetch "$RUNNER_TEMP/in" desktop-linux
 
       - name: Install and upgrade nauvi from a test apt repository
         run: |
           command -v apt-ftparchive >/dev/null || { sudo apt-get update && sudo apt-get install -y apt-utils; }
-          scripts/release/apt-repo-check.sh "$(ls "$RUNNER_TEMP"/desktop/*.deb)" ubuntu:22.04 ubuntu:24.04
+          scripts/release/apt-repo-check.sh "$(ls "$RUNNER_TEMP"/in/desktop-linux/*.deb)" ubuntu:22.04 ubuntu:24.04
 
   # After `sign`, which waits for every check.
   publish:
@@ -1121,20 +1130,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
         run: scripts/release/source-run.sh check "$SOURCE_RUN"
 
       # The .deb the build made (in this run, or in the dry run `prepare`
       # promotes), not the release asset: anything with a write token can
       # add assets to the release (and change SHA256SUMS next to them) while
       # this job waits for approval. Artifact names are unique within a run,
-      # so only the Linux desktop build can have made this one.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      # so only the Linux desktop build can have made this one; a promoted
+      # one is taken by the id and digest `prepare` recorded.
+      - name: Download the Linux bundles
         if: steps.check.outputs.push == 'true'
-        with:
-          name: desktop-linux
-          path: ${{ runner.temp }}/desktop
-          github-token: ${{ needs.prepare.outputs.source_run != '' && github.token || '' }}
-          run-id: ${{ needs.prepare.outputs.source_run || github.run_id }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.prepare.outputs.source_run }}
+          SOURCE_ARTIFACTS: ${{ needs.prepare.outputs.source_artifacts }}
+        run: scripts/release/source-run.sh fetch "$RUNNER_TEMP/in" desktop-linux
 
       - name: Pick the .deb of this release
         if: steps.check.outputs.push == 'true'
@@ -1142,7 +1153,7 @@ jobs:
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           shopt -s nullglob
-          debs=("$RUNNER_TEMP"/desktop/*.deb)
+          debs=("$RUNNER_TEMP"/in/desktop-linux/*.deb)
           [ ${#debs[@]} -eq 1 ] || { echo "::error::expected exactly one .deb in desktop-linux, found ${#debs[@]}"; exit 1; }
           version=$(dpkg-deb -f "${debs[0]}" Version)
           [ "$version" = "${TAG#v}" ] || { echo "::error::the .deb has version $version, not ${TAG#v}"; exit 1; }
