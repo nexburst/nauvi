@@ -8,7 +8,8 @@
   import type { PrometheusStatus, RowHeight, Theme, TimeZone } from "../bindings";
   import { DEFAULT_DETAIL_WIDTH, prometheusSettingError, TAIL_OPTIONS } from "../settings";
   import type { LogDefaults } from "../settings";
-  import { currentContextName } from "../stores/app.svelte";
+  import { currentContextName, kinds } from "../stores/app.svelte";
+  import { canCheck, showImageColumn } from "../stores/tagCheck.svelte";
   import { closeSettings } from "../stores/keyboard.svelte";
   import { contextLabel, openClusterSettings } from "../stores/catalog.svelte";
   import {
@@ -604,12 +605,36 @@
           onchange={(e) => updateSettings({ registry_tags: e.currentTarget.checked })}
         />
       </div>
+      <div class="setting" data-testid="tag-check-on-open">
+        <div class="text">
+          <label class="name" for="set-tag-check-on-open">Check for updates when a list opens</label>
+          <p class="desc">
+            {current.registry_tags
+              ? "Pods, Deployments, StatefulSets and DaemonSets check the images shown when you open them."
+              : "Needs Always allow registry look-ups."}
+          </p>
+        </div>
+        <input
+          id="set-tag-check-on-open"
+          type="checkbox"
+          checked={current.registry_tags && !!current.tag_check_on_open}
+          disabled={!current.registry_tags}
+          onchange={(e) => {
+            const on = e.currentTarget.checked;
+            updateSettings({ tag_check_on_open: on });
+            // The badges show in the Image column: turn it on once, here,
+            // so hiding it later sticks.
+            if (on) for (const k of kinds.all.filter(canCheck)) showImageColumn(k);
+          }}
+        />
+      </div>
       <details class="more">
         <summary>Details</summary>
         <p>
           Off, the first look-up at a registry asks first, naming it. The registry is asked from this computer, over
           HTTPS only. Private registries use your docker login, never the cluster's pull secrets. Nothing is asked
-          until you click.
+          until you click, or, with Check for updates when a list opens on, until you open one of those lists or
+          change its namespace or filter. Answers are kept for ten minutes.
         </p>
       </details>
     </fieldset>

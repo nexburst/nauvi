@@ -1,8 +1,12 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { ResourceKind } from "../bindings";
-  import { currentContextName } from "../stores/app.svelte";
+  import { app, currentContextName, navigation } from "../stores/app.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { tableExport } from "../stores/tableExport.svelte";
-  import { canCheck, checkRows, tagChecks } from "../stores/tagCheck.svelte";
+  import { tableFilter } from "../stores/tableFilter.svelte";
+  import { canCheck, checkRows, notCached, rowRefs, tagChecks } from "../stores/tagCheck.svelte";
+  import { imageKey } from "../tagBadges";
   import { progressLabel, progressTitle } from "../tagBadges";
   import TagConsent from "./TagConsent.svelte";
 
@@ -29,6 +33,78 @@
     if (!table || table.kind.id !== kind.id) return;
     void checkRows(kind, table.visibleRows(), currentContextName(), refresh);
   }
+
+  // "Check for updates when a list opens" (#685). Armed when this list is
+  // opened by the user or its namespaces, filter or status filter change;
+  // never by the view restored at start-up, nor by turning the setting on.
+  // Once its rows are in, and AUTO_DELAY_MS after the last change (typing
+  // in the filter), it checks the rows shown, asking only the images not
+  // answered in the last ten minutes. For AUTO_TAIL_MS after that, rows
+  // still arriving (a namespace's watch) are checked the same way.
+  const AUTO_DELAY_MS = 600;
+  const AUTO_TAIL_MS = 3000;
+  const autoOn = $derived(offered && settings.current.registry_tags && !!settings.current.tag_check_on_open);
+  const context = $derived(currentContextName());
+  const scope = $derived(
+    JSON.stringify([kind.id, app.selectedNamespaces, app.search, tableFilter.matchCase, tableFilter.regex, app.statusFilter]),
+  );
+  /** Bumped on each arming, so a new one restarts the wait. */
+  let armSeq = $state(0);
+  /** Armed until then (epoch ms), 0 when not. */
+  let armedUntil = 0;
+  /** The first run after arming runs even with every image cached: the
+   *  button reads "Check again" and the overview counts the rows. */
+  let firstRun = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let seen: { scope: string; context: string } | null = null;
+
+  function disarm() {
+    clearTimeout(timer);
+    timer = undefined;
+    armedUntil = 0;
+  }
+
+  $effect(() => {
+    const now = { scope, context };
+    const on = autoOn;
+    untrack(() => {
+      const prev = seen;
+      seen = now;
+      disarm();
+      if (!on) return;
+      // Turning the setting on (or a re-run with nothing changed) arms nothing.
+      if (prev && prev.scope === now.scope && prev.context === now.context) return;
+      // A cluster switch is the user's (`switchContext`); at start-up the
+      // first list shown is the restored one.
+      const byUser = !prev || prev.context !== now.context ? navigation.byUser : true;
+      if (!byUser) return;
+      armedUntil = Infinity;
+      firstRun = true;
+      armSeq++;
+    });
+  });
+
+  $effect(() => {
+    void armSeq;
+    if (!autoOn || armedUntil === 0) return;
+    const table = tableExport();
+    if (!table || table.kind.id !== kind.id || !table.synced() || tagChecks.busy) return;
+    if (Date.now() > armedUntil) return void (armedUntil = 0);
+    if (timer) return;
+    const rows = table.visibleRows();
+    const keys = [...new Set(rows.flatMap((r) => rowRefs(kind, r).map(imageKey)))];
+    if (keys.length === 0 || (!firstRun && notCached(keys).length === 0)) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+      const t = tableExport();
+      if (!autoOn || armedUntil === 0 || !t || t.kind.id !== kind.id || tagChecks.busy) return;
+      firstRun = false;
+      armedUntil = Date.now() + AUTO_TAIL_MS;
+      void checkRows(kind, t.visibleRows(), currentContextName(), false, true);
+    }, AUTO_DELAY_MS);
+  });
+  $effect(() => disarm);
+
   // Leaving the list answers a pending prompt: nothing is asked.
   $effect(() => {
     const id = kind.id;

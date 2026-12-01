@@ -37,6 +37,22 @@ class TagChecks {
 
 export const tagChecks = new TagChecks();
 
+/** The backend's cache of a registry's answer (`TagCache`): an automatic
+ *  check (#685) does not ask again for an image answered this recently. */
+export const CACHE_MS = 10 * 60 * 1000;
+
+/** When each image (by key) was last answered in this window, epoch ms. */
+const answeredAt = new Map<string, number>();
+
+function answered(r: TagCheckResult) {
+  answeredAt.set(imageKey(r.image), Date.now());
+}
+
+/** The images of `keys` not answered in the last ten minutes. */
+export function notCached(keys: readonly string[], now = Date.now()): string[] {
+  return keys.filter((k) => now - (answeredAt.get(k) ?? -Infinity) >= CACHE_MS);
+}
+
 /** Ids of this window's checks: the progress of an earlier one is not
  *  counted in the next. */
 let checkSeq = 0;
@@ -64,7 +80,7 @@ function workloadOf(kind: ResourceKind, row: Row): string {
 }
 
 /** The Image column turned on, so the badges are seen. */
-function showImageColumn(kind: ResourceKind) {
+export function showImageColumn(kind: ResourceKind) {
   const ks = kindSettings(kind.id);
   const shown = ks.shown ?? [];
   if (!shown.includes("image") && kind.columns.some((c) => c.key === "image" && c.default_hidden))
@@ -74,19 +90,27 @@ function showImageColumn(kind: ResourceKind) {
 /**
  * Check the images of `rows`: plan (distinct, capped), ask for consent
  * naming every host when one is not allowed yet, then ask the registries.
+ *
+ * `auto` is the check a list runs on its own when it opens (#685): it asks
+ * only the images not answered in the last ten minutes, never prompts (a
+ * host not allowed ends it without a word) and leaves the columns alone.
  */
-export async function checkRows(kind: ResourceKind, rows: readonly Row[], context: string, refresh = false) {
+export async function checkRows(kind: ResourceKind, rows: readonly Row[], context: string, refresh = false, auto = false) {
   if (tagChecks.busy) return;
   const byRow = rows.map((row) => ({ row, keys: rowRefs(kind, row).map(imageKey) }));
   const images = [...new Set(byRow.flatMap((r) => r.keys))];
   if (images.length === 0) {
-    setNote(kind.id, "No images to check in this view.");
+    if (!auto) setNote(kind.id, "No images to check in this view.");
     return;
   }
+  const ask = auto ? notCached(images) : images;
+  const cached = auto ? images.filter((k) => !ask.includes(k) && tagChecks.results.has(k)) : [];
   tagChecks.busy = kind.id;
   try {
-    const plan: TagCheckPlan = await commands.cmdRegistryTagsPlan(images);
+    let plan: TagCheckPlan = { images: [], skipped: 0, hosts: [], needs_consent: [] };
+    if (ask.length > 0) plan = await commands.cmdRegistryTagsPlan(ask);
     if (plan.needs_consent.length > 0) {
+      if (auto) return;
       const answer = await new Promise<"once" | "always" | null>((resolve) => {
         tagChecks.consent = { kindId: kind.id, hosts: plan.hosts, run: resolve };
       });
@@ -94,10 +118,12 @@ export async function checkRows(kind: ResourceKind, rows: readonly Row[], contex
       if (!answer) return;
       await allowHosts(plan.needs_consent, answer === "always");
     }
-    showImageColumn(kind);
-    const out = await askRegistries(plan.images, refresh);
+    if (!auto) showImageColumn(kind);
+    const asked = plan.images.length > 0 ? await askRegistries(plan.images, refresh) : [];
+    for (const r of asked) answered(r);
     const results = new Map(tagChecks.results);
-    for (const r of out) results.set(imageKey(r.image), r);
+    for (const r of asked) results.set(imageKey(r.image), r);
+    const out = [...asked, ...cached.map((k) => results.get(k)!)];
     tagChecks.results = results;
     // The overview's workloads, from what this check saw.
     // A workload checked again is replaced; its pods add up.
@@ -139,6 +165,7 @@ async function askRegistries(images: string[], refresh: boolean): Promise<TagChe
     const results = new Map(tagChecks.results);
     results.set(imageKey(p.result.image), p.result);
     tagChecks.results = results;
+    answered(p.result);
   });
   try {
     return await commands.cmdRegistryTagsCheck(images, refresh, checkId);
