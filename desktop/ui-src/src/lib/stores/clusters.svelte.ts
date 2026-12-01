@@ -10,13 +10,7 @@ import type { ExecCommand, ResourceKind } from "../bindings";
 import { api } from "../cluster";
 import { commandsToAsk } from "../catalog";
 import type { NodeState } from "../clusterTree";
-import {
-  app,
-  currentContextName,
-  setView,
-  showError,
-  switchContext,
-} from "./app.svelte";
+import { app, currentContextName, setView, showError, switchContext } from "./app.svelte";
 import { closeDockTabsOf } from "./dock.svelte";
 import { live } from "./live.svelte";
 import { confirmDiscard } from "./unsaved.svelte";
@@ -35,13 +29,7 @@ export interface ClusterNode {
   thenShow: string | null;
 }
 
-const IDLE: ClusterNode = {
-  state: "idle",
-  error: "",
-  kinds: null,
-  prompt: null,
-  thenShow: null,
-};
+const IDLE: ClusterNode = { state: "idle", error: "", kinds: null, prompt: null, thenShow: null };
 
 class ClusterTreeStore {
   /** Ids of the expanded clusters. The visible one starts expanded. */
@@ -108,8 +96,7 @@ export async function toggleNode(id: string) {
 export async function connectNode(id: string, again = false): Promise<boolean> {
   const node = nodeOf(id);
   if (node.state === "connected" && node.kinds) return true;
-  if ((node.state === "connecting" && !again) || node.state === "consent")
-    return false;
+  if ((node.state === "connecting" && !again) || node.state === "consent") return false;
   const ctx = app.contexts.find((c) => c.name === id);
   if (ctx?.source && ctx.login_command) {
     let ask: ExecCommand[];
@@ -120,20 +107,12 @@ export async function connectNode(id: string, again = false): Promise<boolean> {
       return false;
     }
     if (ask.length) {
-      setNode(id, {
-        state: "consent",
-        error: "",
-        prompt: { source: ctx.source, commands: ask },
-      });
+      setNode(id, { state: "consent", error: "", prompt: { source: ctx.source, commands: ask } });
       return false;
     }
   }
   // A retry keeps the reason on screen until it is answered (#680).
-  setNode(id, {
-    state: "connecting",
-    error: again ? node.error : "",
-    prompt: null,
-  });
+  setNode(id, { state: "connecting", error: again ? node.error : "", prompt: null });
   try {
     await api(id).cmdClusterConnect();
     const kinds = await api(id).cmdDiscover();
@@ -153,10 +132,7 @@ export async function connectNode(id: string, again = false): Promise<boolean> {
 
 /** The retries of clusters that cannot be reached yet (#680): how many
  *  were made, and the timer of the next one. */
-const retries = new Map<
-  string,
-  { attempts: number; timer: ReturnType<typeof setTimeout> | null }
->();
+const retries = new Map<string, { attempts: number; timer: ReturnType<typeof setTimeout> | null }>();
 
 /**
  * An attempt to connect `id` failed. An unreachable cluster stays
@@ -166,16 +142,11 @@ const retries = new Map<
  */
 function failedToConnect(id: string, error: string) {
   const r = retries.get(id) ?? { attempts: 0, timer: null };
-  const wait = error.startsWith("Cannot reach the cluster")
-    ? retryDelay(++r.attempts)
-    : null;
+  const wait = error.startsWith("Cannot reach the cluster") ? retryDelay(++r.attempts) : null;
   if (wait === null) {
     stopRetrying(id);
     const gaveUp = r.attempts > 0;
-    setNode(id, {
-      state: "failed",
-      error: gaveUp ? stoppedMessage(error) : error,
-    });
+    setNode(id, { state: "failed", error: gaveUp ? stoppedMessage(error) : error });
     return;
   }
   r.timer = setTimeout(() => {
@@ -215,22 +186,15 @@ export async function answerNode(id: string, allow: boolean) {
   if (!prompt) return;
   const show = nodeOf(id).thenShow;
   try {
-    for (const c of prompt.commands)
-      await commands.cmdAnswerExecCommand(prompt.source, c.command, allow);
+    for (const c of prompt.commands) await commands.cmdAnswerExecCommand(prompt.source, c.command, allow);
   } catch (e) {
-    setNode(id, {
-      state: "failed",
-      error: String(e),
-      prompt: null,
-      thenShow: null,
-    });
+    setNode(id, { state: "failed", error: String(e), prompt: null, thenShow: null });
     return;
   }
   if (!allow) {
     setNode(id, {
       state: "failed",
-      error:
-        "Not connected: you chose not to run its login command. Expand it again to be asked again.",
+      error: "Not connected: you chose not to run its login command. Expand it again to be asked again.",
       prompt: null,
       thenShow: null,
     });
@@ -258,8 +222,7 @@ export async function showNode(id: string, view?: string) {
     setExpanded(id, true);
     if (!(await connectNode(id))) {
       // Asked inside the node, or retried: show it once allowed or connected.
-      if (nodeOf(id).state === "consent" || nodeOf(id).state === "connecting")
-        setNode(id, { thenShow: view ?? "" });
+      if (nodeOf(id).state === "consent" || nodeOf(id).state === "connecting") setNode(id, { thenShow: view ?? "" });
       return;
     }
   }
