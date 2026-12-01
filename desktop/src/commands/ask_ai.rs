@@ -620,6 +620,13 @@ mod tests {
             .map(|&u| char::from_u32(u).unwrap())
             .collect();
         assert_eq!(plain(&format!("a{hidden}b")), "ab");
+        // Bidi marks, the Arabic letter mark and other invisible
+        // characters too (#659).
+        let more: String = [0x200E, 0x200F, 0x061C, 0x00AD, 0x3164, 0xE0041]
+            .iter()
+            .map(|&u| char::from_u32(u).unwrap())
+            .collect();
+        assert_eq!(plain(&format!("a{more}b")), "ab");
         assert_eq!(plain("café-東京"), "café-東京");
     }
 

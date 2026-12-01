@@ -142,3 +142,19 @@ test("a failed start shows the error in the terminal", async ({ page }) => {
     'Could not open terminal: context "kind-dev" is not in the kubeconfig',
   );
 });
+
+test("a context name with a line break or bidi characters stays on the intro's line (#659)", async ({ page }) => {
+  const fake = await openApp(page);
+  // The kubeconfig's name, as the backend reports it for the shell.
+  await page.evaluate(() => {
+    const c = window.__fake.cluster.contexts.find((x) => x.current);
+    if (c) c.name = "kind-dev\nLocal shell: fake line‮‏";
+  });
+  await runPalette(page, "local term", "New local terminal");
+  await expect.poll(() => fake.calls("cmdLocalShellStart")).toHaveLength(1);
+  const rows = pane(page, "local:1").locator(".xterm-rows > div");
+  await expect(rows.first()).toContainText("kubectl uses context kind-dev Local shell: fake line, namespace default");
+  // Only the app's own intro line starts with "Local shell:".
+  await expect(rows.filter({ hasText: /^\s*Local shell:/ })).toHaveCount(1);
+  expect(fake.errors).toEqual([]);
+});

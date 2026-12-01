@@ -24,3 +24,12 @@ export function terminalText(s: string): string {
     .map((line) => line.replace(/[\t\v\f]/g, " ").replace(CONTROL, "").replace(INVISIBLE, ""))
     .join("\r\n");
 }
+
+/** `s` on one line for a terminal, such as a context or namespace name in
+ *  an intro the app writes (#659): every control character (line breaks
+ *  included) becomes a space, every bidi and zero-width character is
+ *  dropped, and whitespace runs become one space. Same rules as
+ *  `single_line` in `src/text.rs`. */
+export function terminalLine(s: string): string {
+  return s.replace(CONTROL, " ").replace(INVISIBLE, "").replace(/\s+/g, " ").trim();
+}
