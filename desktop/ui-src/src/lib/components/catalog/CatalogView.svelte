@@ -31,6 +31,7 @@
   import { contextSettings, settings } from "../../stores/settings.svelte";
   import { confirmDiscard } from "../../stores/unsaved.svelte";
   import AddSource from "./AddSource.svelte";
+  import { sourceLabel } from "../../stores/groupMenu.svelte";
   import ExecPrompt from "./ExecPrompt.svelte";
   import ContextMenu from "../ContextMenu.svelte";
   import type { MenuItem } from "../ContextMenu.svelte";
@@ -207,6 +208,7 @@
           {@const pinned = isPinned(c.name)}
           {@const name = nameOf(c)}
           {@const hidden = isHidden(c.name)}
+          {@const named = settings.current.source_names?.[c.source] ? sourceLabel(c.source) : ""}
           <tr data-testid="catalog-row" data-context={c.name} class:current={c.current} class:hidden-row={hidden}>
             <td>
               <button
@@ -281,9 +283,11 @@
               <div class="source">
                 {#each pathParts(c.file) as part, i (i)}<span class="part">{shownName(part)}</span><wbr />{/each}
               </div>
-              {#if c.source}
-                <div class="muted kind">
-                  {SOURCE_LABELS[catalog.sources.find((s) => s.path === c.source)?.kind ?? "file"]}
+              {#if c.source || named}
+                <div class="muted kind" data-testid="catalog-source-name">
+                  {[named, c.source ? SOURCE_LABELS[catalog.sources.find((s) => s.path === c.source)?.kind ?? "file"] : ""]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </div>
               {/if}
             </td>

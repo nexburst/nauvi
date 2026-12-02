@@ -63,6 +63,10 @@ import HideClusterDialog from "./components/HideClusterDialog.svelte";
 import RemoveContextDialog from "./components/clusterMenu/RemoveContextDialog.svelte";
 import RenameClusterDialog from "./components/clusterMenu/RenameClusterDialog.svelte";
 import { removeDialog, renameDialog } from "./stores/clusterMenu.svelte";
+import HideGroupDialog from "./components/groupMenu/HideGroupDialog.svelte";
+import RemoveSourceDialog from "./components/groupMenu/RemoveSourceDialog.svelte";
+import RenameGroupDialog from "./components/groupMenu/RenameGroupDialog.svelte";
+import { hideGroupDialog, removeSourceDialog, renameGroupDialog } from "./stores/groupMenu.svelte";
 import HealthCheck from "./components/HealthCheck.svelte";
 import HelmView from "./components/helm/HelmView.svelte";
 import MetricsInstallDialog from "./components/helm/MetricsInstallDialog.svelte";
@@ -203,6 +207,10 @@ export const DIALOGS: Slot[] = [
   // The cluster tree's menu (#681): Rename… and Remove from kubeconfig….
   slot(RenameClusterDialog, { when: () => renameDialog.id !== "", key: () => renameDialog.id }),
   slot(RemoveContextDialog, { when: () => removeDialog.id !== "", key: () => removeDialog.id }),
+  // A group header's menu (#682): Rename…, Hide all, Remove from nauvi.
+  slot(RenameGroupDialog, { when: () => renameGroupDialog.source !== null, key: () => renameGroupDialog.source }),
+  slot(HideGroupDialog, { when: () => hideGroupDialog.source !== null }),
+  slot(RemoveSourceDialog, { when: () => removeSourceDialog.source !== null, key: () => removeSourceDialog.source }),
 ];
 
 /** Event subscriptions, made before the first watch starts; each returns its unlisten. */

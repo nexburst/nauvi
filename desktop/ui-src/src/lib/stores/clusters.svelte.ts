@@ -72,6 +72,11 @@ function setExpanded(id: string, open: boolean) {
   tree.collapsed = collapsed;
 }
 
+/** Collapse clusters `ids` (a group's Collapse all, #682). */
+export function collapseNodes(ids: readonly string[]) {
+  for (const id of ids) if (isExpanded(id)) setExpanded(id, false);
+}
+
 export function toggleGroup(source: string) {
   const next = new Set(tree.closedGroups);
   if (!next.delete(source)) next.add(source);

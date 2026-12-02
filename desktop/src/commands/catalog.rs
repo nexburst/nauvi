@@ -97,7 +97,11 @@ pub(crate) fn remove_source(
             }
         }
     }
-    let next = store.modify(|s| s.kubeconfig_sources.retain(|p| p != path));
+    let next = store.modify(|s| {
+        s.kubeconfig_sources.retain(|p| p != path);
+        // Added again later, it starts with its file name (#682).
+        s.source_names.remove(path);
+    });
     sources.set_extra(&next.kubeconfig_sources);
     Ok(())
 }
