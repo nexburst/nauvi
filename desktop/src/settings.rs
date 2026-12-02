@@ -198,6 +198,11 @@ pub(crate) struct Settings {
     /// Kubeconfig files and folders added in the catalog (#78), pasted
     /// files included. Changed only through the catalog commands.
     pub(crate) kubeconfig_sources: Vec<String>,
+    /// Names the user gave kubeconfig sources in the cluster tree (#682),
+    /// by source path (`""`: the default kubeconfig). Shown instead of the
+    /// file name; the path stays in the tooltip. Only nauvi's own label:
+    /// the file is never changed.
+    pub(crate) source_names: BTreeMap<String, String>,
     /// Pinned context ids, in order: first in the context selector and the
     /// palette.
     pub(crate) favourites: Vec<String>,
@@ -405,6 +410,7 @@ impl Default for Settings {
             kinds: BTreeMap::new(),
             windows: Vec::new(),
             kubeconfig_sources: Vec::new(),
+            source_names: BTreeMap::new(),
             favourites: Vec::new(),
             hidden_contexts: Vec::new(),
             zoom: 100,
@@ -494,6 +500,10 @@ pub(crate) struct SettingsPatch {
     pub(crate) kinds: Option<BTreeMap<String, KindSettings>>,
     #[specta(optional)]
     pub(crate) windows: Option<Vec<String>>,
+    /// Source names to set (#682), by source path; an empty name goes
+    /// back to the file name. Sources not named stay as they are.
+    #[specta(optional)]
+    pub(crate) source_names: Option<BTreeMap<String, String>>,
     #[specta(optional)]
     pub(crate) favourites: Option<Vec<String>>,
     /// The whole list of hidden context ids.
@@ -570,6 +580,14 @@ impl Settings {
         }
         if let Some(v) = patch.favourites {
             self.favourites = v;
+        }
+        for (source, name) in patch.source_names.unwrap_or_default() {
+            let name = name.trim();
+            if name.is_empty() {
+                self.source_names.remove(&source);
+            } else {
+                self.source_names.insert(source, name.to_string());
+            }
         }
         if let Some(v) = patch.hidden_contexts {
             self.hidden_contexts = unique_ids(v);
@@ -968,6 +986,36 @@ mod tests {
         assert!(parse("{}").unwrap().hidden_contexts.is_empty());
         let s = parse(r#"{"hidden_contexts":"prod","theme":"light"}"#).unwrap();
         assert!(s.hidden_contexts.is_empty());
+        assert_eq!(s.theme, Theme::Light);
+    }
+
+    #[test]
+    fn source_names_are_set_one_by_one_and_survive_a_restart() {
+        let mut s = Settings::default();
+        let names = |pairs: &[(&str, &str)]| {
+            Some(
+                pairs
+                    .iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect::<BTreeMap<_, _>>(),
+            )
+        };
+        s.apply(SettingsPatch {
+            source_names: names(&[("", " Home "), ("/k/team.conf", "Team")]),
+            ..Default::default()
+        });
+        // Another patch leaves the sources it does not name; empty resets.
+        s.apply(SettingsPatch {
+            source_names: names(&[("", "")]),
+            ..Default::default()
+        });
+        assert_eq!(s.source_names.len(), 1);
+        assert_eq!(s.source_names["/k/team.conf"], "Team");
+        let saved = serde_json::to_string(&s).unwrap();
+        assert_eq!(parse(&saved).unwrap().source_names, s.source_names);
+        assert!(parse("{}").unwrap().source_names.is_empty());
+        let s = parse(r#"{"source_names":[1],"theme":"light"}"#).unwrap();
+        assert!(s.source_names.is_empty());
         assert_eq!(s.theme, Theme::Light);
     }
 

@@ -3472,6 +3472,11 @@ export type SettingsPatch_Deserialize = {
 	contexts?: { [key in string]: ContextSettings_Deserialize } | null,
 	kinds?: { [key in string]: KindSettings_Deserialize } | null,
 	windows?: string[] | null,
+	/**
+	 *  Source names to set (#682), by source path; an empty name goes
+	 *  back to the file name. Sources not named stay as they are.
+	 */
+	source_names?: { [key in string]: string } | null,
 	favourites?: string[] | null,
 	/**  The whole list of hidden context ids. */
 	hidden_contexts?: string[] | null,
@@ -3515,6 +3520,11 @@ export type SettingsPatch_Serialize = {
 	contexts?: { [key in string]: ContextSettings_Serialize } | null,
 	kinds?: { [key in string]: KindSettings_Serialize } | null,
 	windows?: string[] | null,
+	/**
+	 *  Source names to set (#682), by source path; an empty name goes
+	 *  back to the file name. Sources not named stay as they are.
+	 */
+	source_names?: { [key in string]: string } | null,
 	favourites?: string[] | null,
 	/**  The whole list of hidden context ids. */
 	hidden_contexts?: string[] | null,
@@ -3569,6 +3579,13 @@ export type Settings_Deserialize = {
 	 *  files included. Changed only through the catalog commands.
 	 */
 	kubeconfig_sources?: string[],
+	/**
+	 *  Names the user gave kubeconfig sources in the cluster tree (#682),
+	 *  by source path (`""`: the default kubeconfig). Shown instead of the
+	 *  file name; the path stays in the tooltip. Only nauvi's own label:
+	 *  the file is never changed.
+	 */
+	source_names?: { [key in string]: string },
 	/**
 	 *  Pinned context ids, in order: first in the context selector and the
 	 *  palette.
@@ -3708,6 +3725,13 @@ export type Settings_Serialize = {
 	 *  files included. Changed only through the catalog commands.
 	 */
 	kubeconfig_sources: string[],
+	/**
+	 *  Names the user gave kubeconfig sources in the cluster tree (#682),
+	 *  by source path (`""`: the default kubeconfig). Shown instead of the
+	 *  file name; the path stays in the tooltip. Only nauvi's own label:
+	 *  the file is never changed.
+	 */
+	source_names: { [key in string]: string },
 	/**
 	 *  Pinned context ids, in order: first in the context selector and the
 	 *  palette.

@@ -31,7 +31,12 @@
   import type { OpenMenu } from "../clusterMenu";
   import { askRemoveFromKubeconfig, askRename, copyContextName, setColor } from "../stores/clusterMenu.svelte";
   import { hideProblem, unhide } from "../stores/hidden.svelte";
-  import { openClusterSettings } from "../stores/catalog.svelte";
+  import { catalog, loadSources, openClusterSettings } from "../stores/catalog.svelte";
+  import { groupMenuItems } from "../groupMenu";
+  import type { TreeGroup } from "../clusterTree";
+  import { askHideGroup, askRemoveSource, askRenameGroup, sourceLabel } from "../stores/groupMenu.svelte";
+  import { collapseNodes } from "../stores/clusters.svelte";
+  import { onMount } from "svelte";
 
   // Every kubeconfig context, by source (ADR 0007). Nothing is asked of a
   // cluster until its node is expanded or selected.
@@ -102,6 +107,39 @@
 
   function onRowKey(e: KeyboardEvent, id: string) {
     if (isMenuKey(e)) openMenu(e, id);
+  }
+
+  // A group header's menu (#682). The sources say which groups are added
+  // files (Remove this kubeconfig file from nauvi).
+  onMount(() => {
+    if (!catalog.sources.length) void loadSources();
+  });
+
+  function openGroupMenu(e: MouseEvent | KeyboardEvent, g: TreeGroup) {
+    e.preventDefault();
+    const at = menuAt(e, e.currentTarget as HTMLElement);
+    const ids = g.contexts.map((c) => c.name);
+    const hideable = ids.filter((id) => !isHidden(id) && !hideProblem(id));
+    const items = groupMenuItems(
+      {
+        source: g.source,
+        kind: catalog.sources.find((s) => s.path === g.source)?.kind ?? null,
+        expanded: ids.filter((id) => isExpanded(id)).length,
+        hideable: hideable.length,
+        hasVisible: ids.includes(visible),
+      },
+      {
+        rename: () => askRenameGroup(g.source),
+        collapseAll: () => collapseNodes(ids),
+        hideAll: () => void askHideGroup(g.source, hideable),
+        remove: () => askRemoveSource(g.source, ids),
+      },
+    );
+    menu = { ...at, title: sourceLabel(g.source), items };
+  }
+
+  function onGroupKey(e: KeyboardEvent, g: TreeGroup) {
+    if (isMenuKey(e)) openGroupMenu(e, g);
   }
 
   const label = (id: string) => contextLabel(id);
@@ -244,14 +282,19 @@
 <div class="tree" role="group" aria-label="Clusters">
   {#each groups as g (g.source)}
     {@const closed = tree.closedGroups.has(g.source)}
-    <div class="group" data-testid="cluster-group">
+    {@const name = sourceLabel(g.source)}
+    <div class="group" data-testid="cluster-group" data-source={g.source}>
+      <!-- Right-click, Shift+F10 or the context-menu key: the group's menu (#682). -->
       <button
         type="button"
         class="group-title"
+        data-own-menu
         aria-expanded={!closed}
-        title={g.title}
+        title={name === g.label ? g.title : `${name}\n${g.title}`}
         onclick={() => toggleGroup(g.source)}
-        ><Icon name="chevronDown" size={12} class="chevron" /><span class="group-label">{g.label}</span></button
+        oncontextmenu={(e) => openGroupMenu(e, g)}
+        onkeydown={(e) => onGroupKey(e, g)}
+        ><Icon name="chevronDown" size={12} class="chevron" /><span class="group-label">{name}</span></button
       >
       {#if !closed}
         {#each g.contexts as ctx (ctx.name)}

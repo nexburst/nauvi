@@ -40,6 +40,8 @@ export interface SettingsPatch {
   kinds?: Record<string, KindSettings>;
   /** The extra windows' contexts (the backend keeps them up to date). */
   windows?: string[];
+  /** Names of kubeconfig sources by path (#682), just these; "" resets one. */
+  source_names?: Record<string, string>;
   /** Pinned context ids, in order (#78). */
   favourites?: string[];
   /** Context ids hidden in nauvi (ADR 0007), the whole list. */
@@ -100,6 +102,7 @@ export function defaultSettings(): Settings {
     kinds: {},
     windows: [],
     kubeconfig_sources: [],
+    source_names: {},
     favourites: [],
     hidden_contexts: [],
     zoom: DEFAULT_ZOOM,
@@ -199,6 +202,7 @@ export function applyPatch(settings: Settings, patch: SettingsPatch): Settings {
   if (patch.kinds != null) next.kinds = { ...settings.kinds, ...patch.kinds };
   if (patch.windows != null) next.windows = patch.windows;
   if (patch.favourites != null) next.favourites = patch.favourites;
+  if (patch.source_names != null) next.source_names = setSourceNames(settings.source_names ?? {}, patch.source_names);
   if (patch.hidden_contexts != null) next.hidden_contexts = [...new Set(patch.hidden_contexts.filter(Boolean))];
   if (patch.zoom != null) next.zoom = clampZoom(patch.zoom);
   if (patch.terminal_font_size != null) next.terminal_font_size = clampTerminalFont(patch.terminal_font_size);
@@ -326,4 +330,19 @@ export function clampWidth(width: number, windowWidth: number): number {
 /** The `data-theme` to set on `<html>`: `null` follows the system. */
 export function themeAttribute(theme: Theme): "light" | "dark" | null {
   return theme === "system" ? null : theme;
+}
+
+/** `names` with `change` applied (#682): an empty name goes back to the
+ *  file name, sources not named stay. Like `Settings::apply`. */
+export function setSourceNames(
+  names: Record<string, string>,
+  change: Record<string, string>,
+): Record<string, string> {
+  const next = { ...names };
+  for (const [source, name] of Object.entries(change)) {
+    const n = (name ?? "").trim();
+    if (n) next[source] = n;
+    else delete next[source];
+  }
+  return next;
 }

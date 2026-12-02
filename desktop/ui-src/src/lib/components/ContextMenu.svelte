@@ -162,7 +162,7 @@
     position: fixed;
     z-index: 91;
     min-width: 170px;
-    max-width: 280px;
+    max-width: 320px;
     padding: 4px;
     background: var(--bg-raised);
     border: 1px solid var(--border);

@@ -31,6 +31,7 @@
   import { contextSettings, settings } from "../../stores/settings.svelte";
   import { confirmDiscard } from "../../stores/unsaved.svelte";
   import AddSource from "./AddSource.svelte";
+  import { sourceLabel } from "../../stores/groupMenu.svelte";
   import ExecPrompt from "./ExecPrompt.svelte";
   import ContextMenu from "../ContextMenu.svelte";
   import type { MenuItem } from "../ContextMenu.svelte";
@@ -94,6 +95,13 @@
   }
 
   const removable = (s: SourceInfo) => s.kind !== "kubeconfig";
+  /** The name set in nauvi for source `s` (#682), "" when none is set. The
+   *  default kubeconfig's name is kept under "". */
+  function setName(s: SourceInfo): string {
+    const key = s.kind === "kubeconfig" ? "" : s.path;
+    return settings.current.source_names?.[key] ? sourceLabel(key) : "";
+  }
+  const removingName = $derived(removing ? setName(removing) : "");
 
   /** Open (or close) the row's menu below its "More" button. */
   function showMenu(e: MouseEvent, c: ContextInfo, name: string) {
@@ -161,7 +169,7 @@
   {#if removing}
     <div class="confirm" role="alertdialog" aria-label="Remove source" data-testid="confirm-remove">
       <span>
-        Remove {removing.path}? Its {removing.contexts === 1 ? "context leaves" : `${removing.contexts} contexts leave`}
+        Remove {removingName ? `${removingName} (${removing.path})` : removing.path}? Its {removing.contexts === 1 ? "context leaves" : `${removing.contexts} contexts leave`}
         the catalog.
         {removing.kind === "pasted"
           ? "The pasted kubeconfig saved by nauvi is deleted."
@@ -207,6 +215,7 @@
           {@const pinned = isPinned(c.name)}
           {@const name = nameOf(c)}
           {@const hidden = isHidden(c.name)}
+          {@const named = settings.current.source_names?.[c.source] ? sourceLabel(c.source) : ""}
           <tr data-testid="catalog-row" data-context={c.name} class:current={c.current} class:hidden-row={hidden}>
             <td>
               <button
@@ -281,9 +290,11 @@
               <div class="source">
                 {#each pathParts(c.file) as part, i (i)}<span class="part">{shownName(part)}</span><wbr />{/each}
               </div>
-              {#if c.source}
-                <div class="muted kind">
-                  {SOURCE_LABELS[catalog.sources.find((s) => s.path === c.source)?.kind ?? "file"]}
+              {#if c.source || named}
+                <div class="muted kind" data-testid="catalog-source-name">
+                  {[named, c.source ? SOURCE_LABELS[catalog.sources.find((s) => s.path === c.source)?.kind ?? "file"] : ""]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </div>
               {/if}
             </td>
@@ -337,8 +348,10 @@
   </p>
   <ul class="sources" aria-label="Kubeconfig sources">
     {#each catalog.sources as s (s.path)}
+      {@const name = setName(s)}
       <li data-testid="catalog-source">
         <span class="badge">{SOURCE_LABELS[s.kind]}</span>
+        {#if name}<span class="source-name" data-testid="catalog-source-name">{name}</span>{/if}
         <span class="mono path">{s.path}</span>
         {#if s.error}
           <span class="error-text">{s.error}</span>
@@ -350,7 +363,7 @@
           >
         {/if}
         {#if removable(s)}
-          <button type="button" class="btn" aria-label="Remove source {s.path}" onclick={() => askRemove(s.path)}
+          <button type="button" class="btn" aria-label="Remove source {name || s.path}" onclick={() => askRemove(s.path)}
             >Remove</button
           >
         {/if}
@@ -570,6 +583,10 @@
     gap: 8px;
     padding: 6px 0;
     border-bottom: 1px solid var(--border);
+  }
+  .sources .source-name {
+    font-weight: 600;
+    white-space: nowrap;
   }
   .sources .path {
     flex: 1;
