@@ -100,7 +100,7 @@
 
   // ---- Dragging (pointer events: HTML drag and drop is not dependable
   // in every webview). A click that moves less than a few pixels is a click.
-  let press: { id: string; y: number; pointer: number } | null = null;
+  let press: { id: string; y: number } | null = null;
   let dragging = $state<{ id: string; over: number } | null>(null);
   let dragged = false;
 
@@ -115,14 +115,18 @@
 
   function onpointerdown(e: PointerEvent, id: string) {
     if (e.button !== 0) return;
-    press = { id, y: e.clientY, pointer: e.pointerId };
+    // Captured at once (WebKitGTK sends the moves elsewhere otherwise);
+    // no default, so the press neither selects text nor starts a native drag.
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).focus({ preventScroll: true });
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    press = { id, y: e.clientY };
     dragged = false;
   }
 
   function onpointermove(e: PointerEvent) {
     if (!press) return;
     if (!dragging && Math.abs(e.clientY - press.y) < 5) return;
-    if (!dragging) (e.currentTarget as HTMLElement).setPointerCapture(press.pointer);
     dragging = { id: press.id, over: dropIndex(e.clientY) };
   }
 

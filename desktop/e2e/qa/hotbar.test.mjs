@@ -22,7 +22,7 @@ import { byTestId, CONTEXT } from "../lib/app.mjs";
 import { createProfile } from "../lib/profile.mjs";
 import { appSession, unreachableKubeconfig, waitLive } from "../lib/qa.mjs";
 import { setTheme } from "../lib/theme.mjs";
-import { expandCluster, treeNode, waitNodeState } from "../lib/tree.mjs";
+import { expandCluster, nodeState, treeNode, waitNodeState } from "../lib/tree.mjs";
 import { resizeWindow } from "../lib/window.mjs";
 
 const T = { timeout: 180_000 };
@@ -122,12 +122,17 @@ describe("cluster hotbar", { timeout: 10 * 60_000 }, () => {
     await contextClick(app, `${treeNode(ALIAS)} > .row button.name`);
     await pick(app, "Appearance ›");
     await pick(app, "Purple");
-    // The unreachable one fails to connect: a red dot.
+    // The unreachable one cannot connect: nauvi retries it (#680), so its
+    // dot is the tree's (amber while retrying, red once it gives up).
     await expandCluster(app, NOWHERE);
-    await app.waitFor(async () => (await bar(app)).find((i) => i.id === NOWHERE)?.state === "failed", {
-      timeout: 60_000,
-      message: "the failed dot on the bar",
-    });
+    await app.waitFor(
+      async () => {
+        const st = (await bar(app)).find((i) => i.id === NOWHERE)?.state;
+        return st === "connecting" || st === "failed";
+      },
+      { timeout: 60_000, message: "the unreachable cluster's dot on the bar" },
+    );
+    assert.equal((await bar(app)).find((i) => i.id === NOWHERE).state, await nodeState(app, NOWHERE));
     const items = await bar(app);
     assert.deepEqual(
       items.map((i) => i.id),
@@ -161,13 +166,12 @@ describe("cluster hotbar", { timeout: 10 * 60_000 }, () => {
     const from = await app.find({ css: itemSel(NOWHERE) });
     const to = await app.find({ css: itemSel(CONTEXT) });
     const r = await to.getRect();
-    const f = await from.getRect();
     await app.driver
       .actions()
       .move({ origin: from })
       .press()
-      .move({ x: Math.round(f.x + f.width / 2), y: Math.round(f.y + f.height / 2) - 10, duration: 100 })
-      .move({ x: Math.round(r.x + r.width / 2), y: Math.round(r.y + 6), duration: 300 })
+      .move({ origin: from, x: 0, y: -12, duration: 100 })
+      .move({ origin: to, x: 0, y: -Math.floor(r.height / 2) + 4, duration: 300 })
       .release()
       .perform();
     await app.waitFor(async () => (await order(app))[0] === NOWHERE, { message: "dragged to the top" });
