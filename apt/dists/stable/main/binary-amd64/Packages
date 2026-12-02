@@ -1,0 +1,80 @@
+Package: nauvi
+Architecture: amd64
+Version: 0.4.1
+Priority: optional
+Maintainer: nauvi
+Installed-Size: 42526
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/n/nauvi/nauvi_0.4.1_amd64.deb
+Size: 16015308
+MD5sum: fa5716c410152cc12302e0cf8f33ca2b
+SHA1: e85e24ce852e1d609e675f114dab2bf03abfeb09
+SHA256: 17b086308a60bbd1de0c2e8692ce169601f41573958ba2f8143090dc44e38819
+SHA512: afddcb0067df09c0eac4ca62183b5e3fdd790d8cb8e187a7d95b45489b58c4af3639d9d4ce7c6a9bd180ce9cf0ed57af206d1b3a70a759b78879cecaaa8a15bc
+Description: A Lens alternative written in Rust - a Kubernetes IDE
+ (none)
+
+Package: nauvi
+Architecture: amd64
+Version: 0.4.2
+Priority: optional
+Maintainer: nauvi
+Installed-Size: 42516
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/n/nauvi/nauvi_0.4.2_amd64.deb
+Size: 16034768
+MD5sum: af4defaceeb6a5e90c74da10c6ee61e2
+SHA1: 9660a564f4cb03ac8b49cd9030f1a8b46d66c1fa
+SHA256: 3cd05b15a508b16e5d4d24140adf68da96b429f1b6335bc62c728d1bd69b1e14
+SHA512: 1c4b40917ddc554834dd0e3818be483c7a1cd45feaa52ce87e6e47b1d809874a126714075921ca865c229ea2d2a0758afd3b285681aabd4182e64a573faefd66
+Description: A Lens alternative written in Rust - a Kubernetes IDE
+ (none)
+
+Package: nauvi
+Architecture: amd64
+Version: 0.4.3
+Priority: optional
+Maintainer: nauvi
+Installed-Size: 42635
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/n/nauvi/nauvi_0.4.3_amd64.deb
+Size: 16068886
+MD5sum: 6251bc079b2675c9ad106fa1e830cac3
+SHA1: 182c506d71675a186892eb4b5ccca8fbcbe6eac2
+SHA256: 53109d9ed1b3e091daea42adf0cf4688cfa42460a992b20adc04ac7478152e4b
+SHA512: 7c5b9b7747f54204c5e37ba825adfb0563810ec22c7f9158ffdd007b401fbe6966eabe33993b0d11e9a4a210f247805a295232179f3100c36b7452788a091d7d
+Description: A Lens alternative written in Rust - a Kubernetes IDE
+ (none)
+
+Package: nauvi
+Architecture: amd64
+Version: 0.4.4
+Priority: optional
+Maintainer: nauvi
+Installed-Size: 42818
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/n/nauvi/nauvi_0.4.4_amd64.deb
+Size: 16128502
+MD5sum: e2dbd33787f5a348d5e7a13508790bd1
+SHA1: 926b9544cc2c960ec61f3d9c604f80971f2a9091
+SHA256: 3317c37a8404299461f58d67657469cb6d8a8bf00d5c6ed37ea961d519f1f36f
+SHA512: 91bdcab587b065d8c02e425f0a81e1db6d742294d49c40bb56c8a9eb0ec3273152493773dfd3b959d97e5c35a37203d9e3218444a5e94bb4ecf60b925dfb2b83
+Description: A Lens alternative written in Rust - a Kubernetes IDE
+ (none)
+
+Package: nauvi
+Architecture: amd64
+Version: 0.5.0
+Priority: optional
+Maintainer: nauvi
+Installed-Size: 43126
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/n/nauvi/nauvi_0.5.0_amd64.deb
+Size: 16253696
+MD5sum: 4420e2ae609bd504691d79620bba9513
+SHA1: 7b71efc2337c1d0e4fa168ffd21c19e017bbbe01
+SHA256: b93424cfdb9f6e99f67a23c1d1acc0a6e6fc90591432478c1556e653abbbcc2e
+SHA512: 6b15d3fd0ba2e643547fb0319559586c2706ee714981672b1891e33249930373a0ebd384fed198f3367913340d97f043c97db476ae3481ff4abf8b9077493eb3
+Description: A Lens alternative written in Rust - a Kubernetes IDE
+ (none)
+

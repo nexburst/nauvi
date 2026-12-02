@@ -1,0 +1,30 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64
+Codename: stable
+Components: main
+Date: Wed, 02 Dec 2026 07:37:50 +0000
+Description: nauvi, a Kubernetes IDE (https://github.com/nexburst/nauvi)
+Label: nauvi
+Origin: nauvi
+Suite: stable
+MD5Sum:
+ d8acccd3139fe2db94160c38e7c667ed             2945 main/binary-amd64/Packages
+ 85eb8699bfc69278617de360cf066074             1183 main/binary-amd64/Packages.gz
+SHA1:
+ 4e9d17eea56f41b7ad6e3c3bc25382395c795d69             2945 main/binary-amd64/Packages
+ cbbcae317e39b5fd86f07f5ba1a016d090d62450             1183 main/binary-amd64/Packages.gz
+SHA256:
+ 792a87a40a113a1156e0b172b2ffeeb69a771672e29b6fdfc67dae5e3fd79e40             2945 main/binary-amd64/Packages
+ 4d9e2c03dd1f4b84216ba9d7855bec062942a71fce70af84e27c2b7b18f2d5a1             1183 main/binary-amd64/Packages.gz
+SHA512:
+ f6211c909f03a331714f7b7daf9bf73991f55a48049ed551f93e210f4dfa5750ba4dbc1a468bd92f5f586699472af2c31b9d10fed7092f4d3ff43f25c3100546             2945 main/binary-amd64/Packages
+ d3bf392d97e8f86695f24ed553cad8a951f56e7e6d486ad726583a3f361a8c6a7a7efb10ac855d5e3c612fd609c37649c296e48b93445ec7c586dfbece8bef7b             1183 main/binary-amd64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQSytkTnmoXEOPw+uMVAimXHaTlfvwUCaw/KzgAKCRBAimXHaTlf
+v3k+AQC9NenV00T1tje8KdRPFPUV1DnqjcMEeVFuONTfc7ov1AEA11Jq2W46mTJu
+bDkgka6pkwYzLihpCOqaV86O1wYk2Ao=
+=pzxi
+-----END PGP SIGNATURE-----
