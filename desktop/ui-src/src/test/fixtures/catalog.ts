@@ -37,6 +37,9 @@ export interface FakeCatalog {
   answers: Record<string, boolean>;
   /** Login plugin runs per context id: what a check would have started. */
   pluginRuns: Record<string, number>;
+  /** What Remove from kubeconfig's plan adds per context id (#681): other
+   *  files that define it or make it their current context. */
+  removal?: Record<string, { also_defined_in?: string[]; current_in?: string[] }>;
 }
 
 export function defaultCatalog(): FakeCatalog {

@@ -23,6 +23,7 @@ pub(crate) mod image_config;
 pub(crate) mod image_scan;
 pub(crate) mod image_security;
 pub(crate) mod image_triage;
+pub(crate) mod kubeconfig_edit;
 pub(crate) mod kubectl;
 pub(crate) mod links;
 pub(crate) mod local_shell;
@@ -130,6 +131,8 @@ pub(crate) fn specta_builder() -> Builder<tauri::Wry> {
             image_security::cmd_image_security_summary,
             image_triage::cmd_image_kev_update,
             image_triage::cmd_image_triage_status,
+            kubeconfig_edit::cmd_plan_context_removal,
+            kubeconfig_edit::cmd_remove_context_from_kubeconfig,
             kubectl::cmd_kubectl_download,
             kubectl::cmd_kubectl_match,
             links::cmd_check_link,

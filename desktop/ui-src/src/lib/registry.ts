@@ -60,6 +60,9 @@ import HelmConfirm from "./components/helm/HelmConfirm.svelte";
 import HelmDeployDialog from "./components/helm/HelmDeployDialog.svelte";
 import HelmDetail from "./components/helm/HelmDetail.svelte";
 import HideClusterDialog from "./components/HideClusterDialog.svelte";
+import RemoveContextDialog from "./components/clusterMenu/RemoveContextDialog.svelte";
+import RenameClusterDialog from "./components/clusterMenu/RenameClusterDialog.svelte";
+import { removeDialog, renameDialog } from "./stores/clusterMenu.svelte";
 import HealthCheck from "./components/HealthCheck.svelte";
 import HelmView from "./components/helm/HelmView.svelte";
 import MetricsInstallDialog from "./components/helm/MetricsInstallDialog.svelte";
@@ -197,6 +200,9 @@ export const DIALOGS: Slot[] = [
   slot(AskAiDialog, { when: () => askAi.scope !== null, key: () => askAi.scope }),
   // Every title as one styled tooltip, on focus too (#483).
   slot(Tooltips),
+  // The cluster tree's menu (#681): Rename… and Remove from kubeconfig….
+  slot(RenameClusterDialog, { when: () => renameDialog.id !== "", key: () => renameDialog.id }),
+  slot(RemoveContextDialog, { when: () => removeDialog.id !== "", key: () => removeDialog.id }),
 ];
 
 /** Event subscriptions, made before the first watch starts; each returns its unlisten. */

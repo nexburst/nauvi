@@ -22,6 +22,7 @@ import { imageConfigHandlers } from "./image-config";
 import { imageScanHandlers } from "./image-scan";
 import { imageSecurityHandlers } from "./image-security";
 import { imageTriageHandlers } from "./image-triage";
+import { kubeconfigEditHandlers } from "./kubeconfig-edit";
 import { kubectlHandlers } from "./kubectl";
 import { linksHandlers } from "./links";
 import { localShellHandlers } from "./local-shell";
@@ -63,6 +64,7 @@ export function allHandlers(s: FakeState): Handlers {
     ...imageScanHandlers(s),
     ...imageSecurityHandlers(s),
     ...imageTriageHandlers(s),
+    ...kubeconfigEditHandlers(s),
     ...kubectlHandlers(s),
     ...linksHandlers(s),
     ...localShellHandlers(s),

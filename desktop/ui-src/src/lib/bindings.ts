@@ -367,6 +367,18 @@ export const commands = {
 	/**  The ignore file's state and the kept catalogue. Reads only local files. */
 	cmdImageTriageStatus: (options?: InvokeOptions) => __TAURI_INVOKE<TriageStatus>("cmd_image_triage_status", undefined, options),
 	/**
+	 *  What removing context `name` (its id) from its kubeconfig file would
+	 *  change. Writes nothing; refused (with the reason) where the removal
+	 *  would be.
+	 */
+	cmdPlanContextRemoval: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<ContextRemoval>("cmd_plan_context_removal", { name }, options),
+	/**
+	 *  Remove context `name` (its id) from its kubeconfig file, if the file is
+	 *  still the one `fingerprint` (from the plan) names. Every window reloads
+	 *  its contexts.
+	 */
+	cmdRemoveContextFromKubeconfig: (name: string, fingerprint: string, options?: InvokeOptions) => __TAURI_INVOKE<ContextRemoval>("cmd_remove_context_from_kubeconfig", { name, fingerprint }, options),
+	/**
 	 *  Download the kubectl of the cluster's version from dl.k8s.io, check its
 	 *  SHA-256 against the published one and save it in the app's data dir.
 	 *  Only from the user's click; refused with the setting off. Goes through
@@ -1458,6 +1470,52 @@ export type ContextMode = "normal" |
 "readOnly" | 
 /**  Every change needs the context's name typed as a confirmation. */
 "protected";
+
+/**  What removing a context changes in its file. */
+export type ContextRemoval = {
+	/**  The file the context comes from, as it is listed. */
+	file: string,
+	/**
+	 *  The file written: `file`, or the file it links to when it is a
+	 *  symlink (the link itself stays).
+	 */
+	written: string,
+	/**  The context's name in the file. */
+	context: string,
+	/**
+	 *  Its cluster entry, removed too because nothing else uses it (`""`:
+	 *  kept, or there is none in this file).
+	 */
+	cluster: string,
+	/**
+	 *  Its user entry, removed too because nothing else uses it (`""`:
+	 *  kept, or there is none in this file).
+	 */
+	user: string,
+	/**  It is the file's `current-context`, which is cleared. */
+	current: boolean,
+	/**
+	 *  Other files of the default kubeconfig that define a context of the
+	 *  same name: kubectl still has one after the removal (theirs).
+	 */
+	also_defined_in: string[],
+	/**
+	 *  Other files of the default kubeconfig whose `current-context` names
+	 *  it. They are not changed: kubectl's current context then names a
+	 *  context that is gone, unless `also_defined_in` has one.
+	 */
+	current_in: string[],
+	/**
+	 *  The rest of the file stays as it is, comments included. `false`:
+	 *  the file is written again from its parsed YAML, without comments.
+	 */
+	keeps_formatting: boolean,
+	/**
+	 *  The SHA-256 of the file's text and of everything above: the
+	 *  removal is made only while it is the same.
+	 */
+	fingerprint: string,
+};
 
 /**
  *  What is remembered per kubeconfig context, by context id (#78), and set

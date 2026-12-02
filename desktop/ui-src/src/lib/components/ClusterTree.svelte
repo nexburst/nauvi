@@ -26,6 +26,12 @@
   import Icon from "../icons/Icon.svelte";
   import CodeText from "./CodeText.svelte";
   import { kindIcon } from "../kindIcons";
+  import ContextMenu from "./ContextMenu.svelte";
+  import { clusterMenuItems, colorMenuItems, isMenuKey, menuAt } from "../clusterMenu";
+  import type { OpenMenu } from "../clusterMenu";
+  import { askRemoveFromKubeconfig, askRename, copyContextName, setColor } from "../stores/clusterMenu.svelte";
+  import { hideProblem, unhide } from "../stores/hidden.svelte";
+  import { openClusterSettings } from "../stores/catalog.svelte";
 
   // Every kubeconfig context, by source (ADR 0007). Nothing is asked of a
   // cluster until its node is expanded or selected.
@@ -66,6 +72,38 @@
     performance.mark("nauvi:cluster-tree");
   });
 
+  // The right-click menu (#681), one at a time; a submenu replaces it.
+  let menu = $state<OpenMenu | null>(null);
+
+  function openMenu(e: MouseEvent | KeyboardEvent, id: string) {
+    e.preventDefault();
+    const row = (e.currentTarget as HTMLElement).closest(".row") ?? (e.currentTarget as HTMLElement);
+    const at = menuAt(e, row);
+    const n = nodeOf(id);
+    const isVisible = id === visible;
+    const items = clusterMenuItems(
+      { id, visible: isVisible, state: n.state, hidden: isHidden(id), hideProblem: hideProblem(id) },
+      {
+        connect: () => void (isExpanded(id) ? connectNode(id) : toggleNode(id)),
+        disconnect: () => void disconnectCluster(id),
+        openWindow: () => void openContextWindow(id),
+        rename: () => askRename(id),
+        settings: () => openClusterSettings(id),
+        appearance: () =>
+          (menu = { ...at, title: `Appearance: ${label(id)}`, items: colorMenuItems(colorOf(id), (c) => setColor(id, c)) }),
+        copyName: () => void copyContextName(id),
+        hide: () => void askHide(id),
+        unhide: () => unhide(id),
+        removeFromKubeconfig: () => void askRemoveFromKubeconfig(id),
+      },
+    );
+    menu = { ...at, title: label(id), items };
+  }
+
+  function onRowKey(e: KeyboardEvent, id: string) {
+    if (isMenuKey(e)) openMenu(e, id);
+  }
+
   const label = (id: string) => contextLabel(id);
   const colorOf = (id: string) => contextSettings(id).color;
 </script>
@@ -87,7 +125,14 @@
     data-cluster={id}
     data-state={isVisible ? "visible" : state}
   >
-    <div class="row">
+    <!-- Right-click, Shift+F10 or the context-menu key: the cluster's menu (#681). -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="row"
+      data-own-menu
+      oncontextmenu={(e) => openMenu(e, id)}
+      onkeydown={(e) => onRowKey(e, id)}
+    >
       <button
         type="button"
         class="chevron"
@@ -189,6 +234,12 @@
     {/if}
   </div>
 {/snippet}
+
+{#if menu}
+  {#key menu}
+    <ContextMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onclose={() => (menu = null)} />
+  {/key}
+{/if}
 
 <div class="tree" role="group" aria-label="Clusters">
   {#each groups as g (g.source)}
