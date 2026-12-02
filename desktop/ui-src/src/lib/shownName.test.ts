@@ -45,7 +45,10 @@ describe("shownName (#676)", () => {
   });
 
   it("drops the default-ignorable characters that are not Cf (#690)", () => {
-    for (const cp of [0x17b4, 0x17b5, 0x180b, 0x180c, 0x180d, 0x180f, 0xfe00, 0xfe0f, 0xe0100, 0xe01ef]) {
+    for (const cp of [
+      0x17b4, 0x17b5, 0x180b, 0x180c, 0x180d, 0x180f, 0xfe00, 0xfe0f, 0xe0100, 0xe01ef, 0x2065, 0xfff0, 0xfff8, 0xe0080,
+      0xe0200, 0xe0fff,
+    ]) {
       expect(shownName(`prod${ch(cp)}`), cp.toString(16)).toBe("prod");
     }
     // An emoji with VS16 keeps its character (shown in its plain form);

@@ -15,11 +15,13 @@ export const CONTROL = /\p{Cc}/gu;
  *  grapheme joiner, the Hangul fillers, the whole tag block and the
  *  default-ignorable characters that are not Cf (#690: Khmer inherent
  *  vowels, Mongolian free variation selectors and the variation selectors,
- *  an emoji's VS16 too: it still shows, as its plain form). The same
+ *  an emoji's VS16 too: it still shows, as its plain form, and the
+ *  unassigned default-ignorable code points fonts draw as nothing:
+ *  U+2065, U+FFF0-FFF8, U+E0000-E0FFF). The same
  *  set as `is_invisible_format` in `src/text.rs`; both are checked against
  *  `src/text_hidden.txt`. */
 export const INVISIBLE =
-  /[\p{Cf}\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180D\u180F\u3164\uFE00-\uFE0F\uFFA0\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu;
+  /[\p{Cf}\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180D\u180F\u2065\u3164\uFE00-\uFE0F\uFFA0\uFFF0-\uFFF8\u{E0000}-\u{E0FFF}]/gu;
 
 /** `s` on one line as the UI shows it: every control character (line
  *  breaks included) becomes a space, every bidi and zero-width character

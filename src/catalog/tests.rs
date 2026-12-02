@@ -402,6 +402,13 @@ fn default_ignorable_characters_are_shown_as_escapes() {
         ('\u{fe0f}', r"\ufe0f"),
         ('\u{e0100}', r"\U000e0100"),
         ('\u{e01ef}', r"\U000e01ef"),
+        // Unassigned default-ignorable code points, drawn as nothing too.
+        ('\u{2065}', r"\u2065"),
+        ('\u{fff0}', r"\ufff0"),
+        ('\u{fff8}', r"\ufff8"),
+        ('\u{e0080}', r"\U000e0080"),
+        ('\u{e0200}', r"\U000e0200"),
+        ('\u{e0fff}', r"\U000e0fff"),
     ] {
         assert!(is_invisible(c), "{:x}", c as u32);
         assert_eq!(shell_word(&format!("a{c}b")), format!("$'a{escape}b'"));
@@ -411,7 +418,7 @@ fn default_ignorable_characters_are_shown_as_escapes() {
     let auth: kube::config::AuthInfo = serde_json::from_value(serde_json::json!({
         "exec": {
             "command": "aws",
-            "args": ["--profile", "prod\u{fe0f}"],
+            "args": ["--profile", "prod\u{fe0f}", "--region", "prod\u{e0200}"],
             "env": [{"name": "AWS_PROFILE", "value": "prod\u{e0100}"}],
         }
     }))
@@ -419,7 +426,7 @@ fn default_ignorable_characters_are_shown_as_escapes() {
     let cmd = login_command(&auth);
     assert_eq!(
         cmd,
-        r"env AWS_PROFILE=$'prod\U000e0100' aws --profile $'prod\ufe0f'"
+        r"env AWS_PROFILE=$'prod\U000e0100' aws --profile $'prod\ufe0f' --region $'prod\U000e0200'"
     );
 }
 
