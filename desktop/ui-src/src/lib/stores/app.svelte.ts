@@ -383,6 +383,10 @@ export async function startApp() {
   app.ready = true;
 }
 
+/** The user opened a view in this window (`setView`, a cluster switch):
+ *  the view restored at start-up is not one (#685). */
+export const navigation = { byUser: false };
+
 /** The last kind's table shown (its id), for the palette's search (#617). */
 export const lastTable = { view: "" };
 
@@ -392,6 +396,7 @@ export function setView(view: View) {
     if (kinds.all.some((k) => k.id === app.view)) lastTable.view = app.view;
     closeDetail();
     app.view = view;
+    navigation.byUser = true;
     app.statusFilter = "";
     pendingView = null;
     updateContext(currentContextName(), { view });
@@ -430,6 +435,7 @@ export async function switchContext(name: string) {
   // log streams, terminals and forwards run on (the dock tabs name their
   // cluster), its watches have stopped.
   setVisibleCluster(name);
+  navigation.byUser = true;
   // The other windows' contexts are remembered by the backend.
   if (isMainWindow()) updateSettings({ last_context: name });
   await showFresh();

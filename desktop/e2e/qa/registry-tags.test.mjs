@@ -25,7 +25,10 @@
 // image once and badges the rows by step, a failed registry a quiet "?"
 // (#648); the Workloads overview's line after it; light and dark theme;
 // "Check again" against a slow registry counts the images answered in the
-// button, with a bar along its edge, also in the narrow toolbar (#686).
+// button, with a bar along its edge, also in the narrow toolbar (#686);
+// "Check for updates when a list opens" (#685): disabled while Always allow
+// is off, opening Deployments badges its rows from the cache without a
+// click, and a new pod's image is the only one asked when Pods opens.
 // Needs openssl (for the test certificates); skipped without it.
 
 import assert from "node:assert/strict";
@@ -633,5 +636,115 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     } finally {
       served.delayMs = 0;
     }
+  });
+  it("Check for updates when a list opens: offered only with Always allow on (#685)", T, async () => {
+    const { app } = s;
+    await setTheme(app, "light");
+    await app.js("document.activeElement?.blur()");
+    await app.driver.actions().keyDown(Key.CONTROL).sendKeys(",").keyUp(Key.CONTROL).perform();
+    await app.find(byTestId("settings"));
+    await app.js(
+      `Array.from(document.querySelectorAll('[data-testid="settings"] [role="tab"]')).find((t) => t.textContent.trim() === "Clusters")?.click()`,
+    );
+    await app.js(`document.querySelector('[data-testid="registry-tags-settings"]').scrollIntoView({ block: "center" })`);
+    const auto = await app.find(By.css("#set-tag-check-on-open"));
+    assert.equal(await auto.isEnabled(), false, "disabled while Always allow is off");
+    assert.equal(await auto.isSelected(), false, "off by default");
+    const reason = await app.js(`return document.querySelector('[data-testid="tag-check-on-open"]')?.innerText ?? ""`);
+    assert.match(reason, /Needs Always allow registry look-ups/);
+    await app.shot("auto check setting disabled");
+    const before = served.requests.length;
+    await (await app.find(By.css("#set-registry-tags"))).click();
+    await app.waitFor(async () => (await auto.isEnabled()) || null, { message: "the setting enabled" });
+    await auto.click();
+    await app.waitFor(async () => profile.settings()?.tag_check_on_open === true, { message: "tag_check_on_open saved" });
+    await app.shot("auto check setting on");
+    await (await app.find(By.xpath("//*[@data-testid='settings']//button[normalize-space()='Close']"))).click();
+    // Turning it on asks no registry.
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.equal(served.requests.length, before, "nothing asked when the setting is turned on");
+  });
+
+  it("opening a list checks its rows without a click, from the cache (#685)", T, async () => {
+    const { app } = s;
+    const before = registryRequests().length;
+    await app.nav("Deployments");
+    await app.filter(ns);
+    // Its one image was answered minutes ago: no registry is asked, and the
+    // button reads Check again as after a click.
+    await app.find(By.css('[data-testid="check-updates"] button[aria-label="Check again"]'), { timeout: 30_000 });
+    const got = await app.waitFor(
+      async () => {
+        const b = await badges(app);
+        return b["qa-deploy"] ? b : null;
+      },
+      { timeout: 30_000, message: "the Deployment's badge" },
+    );
+    console.log(`deployment badges: ${JSON.stringify(got)}`);
+    assert.equal(got["qa-deploy"], "↑1.38/minor");
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.equal(registryRequests().length, before, "served from the cache");
+    await app.shot("auto check deployments");
+  });
+
+  it("a new image in the list shown is asked, and only it (#685)", T, async () => {
+    const { app } = s;
+    // A repository the registry does not have: asked once, a quiet "?".
+    kubectl(["-n", ns, "run", "qa-auto", `--image=${authority}/qa/other:1.0`, "--restart=Never"]);
+    // Kept out of other namespaces: the filter stays on this one.
+    const before = registryRequests().length;
+    await app.nav("Pods");
+    const got = await app.waitFor(
+      async () => {
+        const b = await badges(app);
+        return b["qa-auto"] ? b : null;
+      },
+      { timeout: 60_000, message: "the new pod's badge" },
+    );
+    console.log(`pods badges: ${JSON.stringify(got)}`);
+    assert.equal(got["qa-auto"], "?/error");
+    const asked = registryRequests().slice(before);
+    console.log(`asked: ${JSON.stringify(asked.map((r) => r.path + r.query))}`);
+    assert.ok(asked.some((r) => r.path.includes("qa/other") || r.query.includes("qa%2Fother") || r.query.includes("qa/other")));
+    assert.ok(!asked.some((r) => r.path.includes("busybox") || r.path.includes("qa/private")), "cached images not asked");
+    const label = await app.js(`return document.querySelector('[data-testid="check-updates"] button')?.getAttribute("aria-label")`);
+    assert.equal(label, "Check again");
+    await app.shot("auto check pods light");
+    await setTheme(app, "dark");
+    await app.shot("auto check pods dark");
+    await setTheme(app, "light");
+  });
+
+  it("turning Always allow off clears the automatic check, and back on leaves it off (#685)", T, async () => {
+    const { app } = s;
+    await app.js("document.activeElement?.blur()");
+    await app.driver.actions().keyDown(Key.CONTROL).sendKeys(",").keyUp(Key.CONTROL).perform();
+    await app.find(byTestId("settings"));
+    await app.js(
+      `Array.from(document.querySelectorAll('[data-testid="settings"] [role="tab"]')).find((t) => t.textContent.trim() === "Clusters")?.click()`,
+    );
+    await app.js(`document.querySelector('[data-testid="registry-tags-settings"]').scrollIntoView({ block: "center" })`);
+    const always = await app.find(By.css("#set-registry-tags"));
+    const auto = await app.find(By.css("#set-tag-check-on-open"));
+    assert.equal(await auto.isSelected(), true, "on from the step before");
+    await always.click();
+    await app.waitFor(async () => profile.settings()?.tag_check_on_open === false || null, { message: "tag_check_on_open cleared" });
+    await always.click();
+    await app.waitFor(async () => profile.settings()?.registry_tags === true || null, { message: "registry_tags on again" });
+    assert.equal(await auto.isEnabled(), true);
+    assert.equal(await auto.isSelected(), false, "not turned back on");
+    await app.shot("auto check cleared");
+    await (await app.find(By.xpath("//*[@data-testid='settings']//button[normalize-space()='Close']"))).click();
+    // A new image, and a list opened: nothing is asked without a click.
+    kubectl(["-n", ns, "run", "qa-auto2", `--image=${authority}/qa/third:1.0`, "--restart=Never"]);
+    const before = registryRequests().length;
+    await app.nav("Deployments");
+    await app.nav("Pods");
+    await app.waitFor(async () => (await app.rows()).some((r) => r.includes("qa-auto2")) || null, {
+      timeout: 30_000,
+      message: "the new pod",
+    });
+    await new Promise((r) => setTimeout(r, 2000));
+    assert.equal(registryRequests().length, before, "nothing asked with the setting off");
   });
 });

@@ -64,6 +64,8 @@ export interface SettingsPatch {
   kubectl_match?: boolean;
   /** Show the Available tags button by images (#539). */
   registry_tags?: boolean;
+  /** Check for updates when a list opens (#685). */
+  tag_check_on_open?: boolean;
   /** The collapsed sidebar sections, the whole list (#383). */
   collapsed_sections?: string[];
   /** The sidebar sections with "More" open, the whole list (#481). */
@@ -111,6 +113,7 @@ export function defaultSettings(): Settings {
     searches: { recent: [], starred: [] },
     kubectl_match: false,
     registry_tags: false,
+    tag_check_on_open: false,
     collapsed_sections: [],
     open_more_sections: [],
     ask_ai_cli: "",
@@ -208,6 +211,9 @@ export function applyPatch(settings: Settings, patch: SettingsPatch): Settings {
   if (patch.searches != null) next.searches = normalizeHistory(patch.searches);
   if (patch.kubectl_match != null) next.kubectl_match = patch.kubectl_match;
   if (patch.registry_tags != null) next.registry_tags = patch.registry_tags;
+  if (patch.tag_check_on_open != null) next.tag_check_on_open = patch.tag_check_on_open;
+  // As the backend: automatic checks need registry look-ups (#685).
+  if (!next.registry_tags) next.tag_check_on_open = false;
   if (patch.collapsed_sections != null)
     next.collapsed_sections = [...new Set(patch.collapsed_sections.filter(Boolean))];
   if (patch.open_more_sections != null)

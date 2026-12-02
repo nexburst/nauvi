@@ -889,6 +889,7 @@
       },
       rows: () => visible.length,
       visibleRows: () => visible.map((e) => e.row),
+      synced: () => synced,
       csv: () =>
         tableCsv(
           allColumns,

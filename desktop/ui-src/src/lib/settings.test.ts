@@ -38,6 +38,16 @@ describe("applyPatch", () => {
     expect(s.kinds.b.sort_key).toBe("age");
   });
 
+  it("clears the automatic tag check with registry look-ups (#685)", () => {
+    let s = applyPatch(defaultSettings(), { registry_tags: true, tag_check_on_open: true });
+    expect(s.tag_check_on_open).toBe(true);
+    s = applyPatch(s, { registry_tags: false });
+    expect(s.tag_check_on_open).toBe(false);
+    // "Always allow" again does not bring it back.
+    s = applyPatch(s, { registry_tags: true });
+    expect(s.tag_check_on_open).toBe(false);
+  });
+
   it("does not change the settings it was given", () => {
     const before = defaultSettings();
     applyPatch(before, { contexts: { x: { ...EMPTY_CONTEXT, view: "v1/pods" } } });

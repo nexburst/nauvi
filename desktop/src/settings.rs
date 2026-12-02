@@ -244,6 +244,12 @@ pub(crate) struct Settings {
     /// default: it contacts registries from this machine, and only on a
     /// click.
     pub(crate) registry_tags: bool,
+    /// "Check for updates when a list opens" (#685): opening a Pods,
+    /// Deployments, StatefulSets or DaemonSets list, or changing its
+    /// namespace or filter, checks the images shown, as the button does.
+    /// Off by default; only used while `registry_tags` is on, never at
+    /// start-up and never for a list that is not shown.
+    pub(crate) tag_check_on_open: bool,
     /// The sidebar sections the user collapsed (#383), by id (`workloads`,
     /// `network`, `helm`, `custom`...). Empty: every section open.
     pub(crate) collapsed_sections: Vec<String>,
@@ -412,6 +418,7 @@ impl Default for Settings {
             searches: SearchHistory::default(),
             kubectl_match: false,
             registry_tags: false,
+            tag_check_on_open: false,
             collapsed_sections: Vec::new(),
             open_more_sections: Vec::new(),
             ask_ai_cli: String::new(),
@@ -513,6 +520,8 @@ pub(crate) struct SettingsPatch {
     pub(crate) kubectl_match: Option<bool>,
     #[specta(optional)]
     pub(crate) registry_tags: Option<bool>,
+    #[specta(optional)]
+    pub(crate) tag_check_on_open: Option<bool>,
     /// The whole list of collapsed sidebar sections (#383).
     #[specta(optional)]
     pub(crate) collapsed_sections: Option<Vec<String>>,
@@ -595,6 +604,15 @@ impl Settings {
         }
         if let Some(v) = patch.registry_tags {
             self.registry_tags = v;
+        }
+        if let Some(v) = patch.tag_check_on_open {
+            self.tag_check_on_open = v;
+        }
+        // Automatic checks need "Always allow registry look-ups" (#685):
+        // turning that off clears them too, so turning it back on (or
+        // "Always allow" in a prompt) does not quietly bring them back.
+        if !self.registry_tags {
+            self.tag_check_on_open = false;
         }
         if let Some(v) = patch.collapsed_sections {
             self.collapsed_sections = unique_ids(v);
@@ -850,11 +868,45 @@ mod tests {
         assert_eq!(s.logs, LogDefaults::default());
         assert!(s.check_updates);
         assert!(s.contexts.is_empty());
+        // Opt-in (#685): no registry is asked when a list opens.
+        assert!(!s.tag_check_on_open);
 
         let s = parse(r#"{"contexts":{"kind":{"view":"v1/pods"}}}"#).unwrap();
         assert_eq!(s.contexts["kind"].view, "v1/pods");
         assert!(s.contexts["kind"].namespaces.is_empty());
         assert!(!s.contexts["kind"].hide_metrics);
+    }
+
+    #[test]
+    fn turning_registry_look_ups_off_clears_the_automatic_check() {
+        let mut s = Settings::default();
+        s.apply(SettingsPatch {
+            registry_tags: Some(true),
+            tag_check_on_open: Some(true),
+            ..Default::default()
+        });
+        assert!(s.registry_tags && s.tag_check_on_open);
+        s.apply(SettingsPatch {
+            registry_tags: Some(false),
+            ..Default::default()
+        });
+        assert!(!s.tag_check_on_open);
+        // "Always allow" again leaves it off.
+        s.apply(SettingsPatch {
+            registry_tags: Some(true),
+            ..Default::default()
+        });
+        assert!(s.registry_tags && !s.tag_check_on_open);
+        // Without look-ups allowed it cannot be turned on.
+        s.apply(SettingsPatch {
+            registry_tags: Some(false),
+            ..Default::default()
+        });
+        s.apply(SettingsPatch {
+            tag_check_on_open: Some(true),
+            ..Default::default()
+        });
+        assert!(!s.tag_check_on_open);
     }
 
     #[test]
