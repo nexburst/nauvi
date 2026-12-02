@@ -124,6 +124,8 @@
     overflow-x: hidden;
     scrollbar-gutter: stable;
     position: relative;
+    /* Keeps its scrollbar under the menus (#694, see the sidebar's). */
+    isolation: isolate;
   }
   .scroller.scroll-x {
     overflow-x: auto;

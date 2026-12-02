@@ -165,6 +165,11 @@
     gap: 2px;
     overflow-y: auto;
     min-height: 0;
+    /* A stacking context of its own (#694): WebKitGTK raises a scroller's
+       overlay scrollbar above everything positioned in its stacking
+       context, so without one the scrollbar was drawn through a menu that
+       opens across the sidebar's edge, whatever the menu's z-index. */
+    isolation: isolate;
   }
 
   /* Summoned: the chart unrolls over the sheet. */

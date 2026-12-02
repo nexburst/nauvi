@@ -1,8 +1,8 @@
 // Menus over the sidebar's scrollbar (#694), in the real app against kind:
-// WebKitGTK paints the overlay scrollbars of a scroller that has no
-// compositing layer of its own after everything else of the page, so the
-// sidebar's thin scrollbar showed as a grey line through a menu that opens
-// across the sidebar's right edge, whatever the menu's z-index.
+// WebKitGTK raises a scroller's overlay scrollbar above everything
+// positioned in the scroller's stacking context, so the sidebar's thin
+// scrollbar showed as a grey line through a menu that opens across the
+// sidebar's right edge, whatever the menu's z-index.
 // - a real right-click (WebDriver contextClick) near the sidebar's right
 //   edge, on a kind and on the cluster's node, opens a menu that crosses the
 //   edge while the sidebar scrolls; the sidebar is scrolled so that the
@@ -51,7 +51,7 @@ async function rightClickNearEdge(app, selector) {
       selector,
       scrollerSel,
     );
-    assert.ok(at, `${selector} in the sidebar`);
+    assert.ok(at && at.y > 0 && at.y < (await app.js("return innerHeight")), `${selector} shown in the sidebar: ${JSON.stringify(at)}`);
     await app.driver.actions().move({ origin: Origin.VIEWPORT, x: at.x, y: at.y }).contextClick().perform();
     try {
       await app.find(byTestId("context-menu"), { timeout: 4000 });
@@ -148,7 +148,9 @@ describe("menus over the sidebar's scrollbar", { timeout: 8 * 60_000 }, () => {
     }
     // A kind in the lower part of the list, so the sidebar has scrolled.
     const kinds = await app.js(
-      `return Array.from(document.querySelectorAll(arguments[0] + " button.kind[data-view]"), (b) => b.dataset.view)`,
+      `return Array.from(document.querySelectorAll(arguments[0] + " button.kind[data-view]"))
+         .filter((b) => b.getClientRects().length > 0)
+         .map((b) => b.dataset.view)`,
       scrollerSel,
     );
     const view = kinds[Math.floor(kinds.length * 0.7)];
