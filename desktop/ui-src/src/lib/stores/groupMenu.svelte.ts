@@ -6,7 +6,8 @@ import { sourceName } from "../groupMenu";
 import { runningText, setHidden } from "../hidden";
 import type { Running } from "../hidden";
 import { setNotice } from "./actions.svelte";
-import { catalog, removeSource } from "./catalog.svelte";
+import { app } from "./app.svelte";
+import { catalog, contextLabel, removeSource } from "./catalog.svelte";
 import { nodeOf } from "./clusters.svelte";
 import { disconnectCluster, refreshWindowForwards, runningOn } from "./hidden.svelte";
 import { settings, updateSettings } from "./settings.svelte";
@@ -39,8 +40,16 @@ export const hideGroupDialog = $state({
   source: null as string | null,
   ids: [] as string[],
   running: { forwards: 0, tabs: 0 } as Running,
+  /** Why hiding them stopped (a cluster could not be disconnected). */
+  error: "",
   busy: false,
 });
+
+/** Why disconnecting cluster `id` failed, for a dialog that stays open. */
+function disconnectFailed(id: string, what: string): string {
+  const why = app.error ? `: ${app.error}` : ".";
+  return `Could not disconnect from ${contextLabel(id)}, so ${what}${why}`;
+}
 
 /** Ask before hiding clusters `ids` of group `source`. */
 export async function askHideGroup(source: string, ids: string[]) {
@@ -52,7 +61,7 @@ export async function askHideGroup(source: string, ids: string[]) {
     running.forwards += r.forwards;
     running.tabs += r.tabs;
   }
-  Object.assign(hideGroupDialog, { source, ids, running, busy: false });
+  Object.assign(hideGroupDialog, { source, ids, running, error: "", busy: false });
 }
 
 export function cancelHideGroup() {
@@ -65,13 +74,20 @@ export async function confirmHideGroup() {
   const { source, ids } = hideGroupDialog;
   if (source === null || hideGroupDialog.busy) return;
   hideGroupDialog.busy = true;
+  hideGroupDialog.error = "";
+  let done = false;
   try {
     const running = runningText(hideGroupDialog.running);
     for (const id of ids) {
       if (nodeOf(id).state !== "idle" || runningText(runningOn(id))) {
-        if (!(await disconnectCluster(id))) return;
+        if (!(await disconnectCluster(id))) {
+          // The dialog stays open and says why (nothing is hidden yet).
+          hideGroupDialog.error = disconnectFailed(id, "nothing was hidden");
+          return;
+        }
       }
     }
+    done = true;
     let hidden = settings.current.hidden_contexts;
     for (const id of ids) hidden = setHidden(hidden, id, true);
     void updateSettings({ hidden_contexts: hidden });
@@ -82,7 +98,7 @@ export async function confirmHideGroup() {
     );
   } finally {
     hideGroupDialog.busy = false;
-    hideGroupDialog.source = null;
+    if (done) hideGroupDialog.source = null;
   }
 }
 
@@ -113,7 +129,7 @@ export async function confirmRemoveSource() {
   try {
     for (const id of ids) {
       if (nodeOf(id).state !== "idle" && !(await disconnectCluster(id))) {
-        removeSourceDialog.error = "Could not disconnect from its clusters first.";
+        removeSourceDialog.error = disconnectFailed(id, "it was not removed");
         return;
       }
     }

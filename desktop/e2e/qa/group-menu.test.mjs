@@ -7,7 +7,8 @@
 //   the catalog names the source, and the names survive a restart
 // - Collapse all collapses the group's expanded clusters
 // - Remove this kubeconfig file from nauvi stops reading an added file and
-//   leaves the file as it was
+//   leaves the file as it was; added again, it has its file name, not
+//   the name it had
 // - Hide all contexts in this group hides its clusters after asking
 // Light and dark theme at 1280x800. The added files hold the admin context
 // under other names, in the app's own HOME.
@@ -154,6 +155,16 @@ describe("group menu", { timeout: 12 * 60_000 }, () => {
       ["Rename…", "Collapse all", "Hide all contexts in this group…", "Remove this kubeconfig file from nauvi…"],
     );
     await shots(app, "group-menu-open");
+    // On <body>, so the sidebar's scrollbar is not drawn over it, and
+    // inside the window.
+    const place = await app.js(
+      `const m = document.querySelector(arguments[0]);
+       const r = m.getBoundingClientRect();
+       return { inNav: !!m.closest("nav"), bottom: r.bottom, right: r.right, h: innerHeight, w: innerWidth };`,
+      menuSel,
+    );
+    assert.equal(place.inNav, false, "the menu is not inside the sidebar");
+    assert.ok(place.bottom <= place.h && place.right <= place.w, `the menu fits the window: ${JSON.stringify(place)}`);
     await closeMenu(app);
 
     const def = await rightClick(app, "");
@@ -191,6 +202,14 @@ describe("group menu", { timeout: 12 * 60_000 }, () => {
         ).then((t) => t === "team clusters · Added file"),
       { message: "the catalog names the source" },
     );
+    // The sources list names it before its path.
+    const listed = await app.js(
+      `const li = Array.from(document.querySelectorAll('[data-testid="catalog-source"]')).find((l) => l.textContent.includes(arguments[0]));
+       return { name: li?.querySelector('[data-testid="catalog-source-name"]')?.textContent.trim() ?? "",
+                remove: li?.querySelector("button")?.getAttribute("aria-label") ?? "" };`,
+      team,
+    );
+    assert.deepEqual(listed, { name: "team clusters", remove: "Remove source team clusters" });
     await shots(app, "group-renamed-catalog");
   });
 
@@ -221,6 +240,10 @@ describe("group menu", { timeout: 12 * 60_000 }, () => {
   it("Remove this kubeconfig file from nauvi stops reading it; the file stays", T, async () => {
     const { app } = s;
     await rightClick(app, old);
+    await pick(app, "Rename…");
+    await renameTo(app, "old one");
+    await app.waitFor(async () => (await group(app, old)).text === "old one", { message: "old renamed" });
+    await rightClick(app, old);
     await pick(app, "Remove this kubeconfig file from nauvi…");
     await app.find(byTestId("remove-source-dialog"));
     await shots(app, "group-remove-dialog");
@@ -228,6 +251,43 @@ describe("group menu", { timeout: 12 * 60_000 }, () => {
     await app.waitFor(async () => (await group(app, old)).text === "", { message: "the old.conf group to go" });
     assert.equal(readFileSync(old, "utf8"), oldBefore, "the file is not changed");
     await app.waitFor(() => !(profile.settings()?.kubeconfig_sources ?? []).includes(old), { message: "not a source" });
+
+    // Added again (without a restart), it has its file name again.
+    await app.js(`document.querySelector('button[aria-label="Cluster catalog"]')?.click()`);
+    await app.waitFor(
+      () =>
+        app.js(
+          `const b = Array.from(document.querySelectorAll("button")).find((b) => b.textContent.trim() === "Add kubeconfig…");
+           if (!b) return false; b.click(); return true;`,
+        ),
+      { message: "Add kubeconfig…" },
+    );
+    await app.waitFor(
+      () =>
+        app.js(
+          `const i = document.querySelector('input[aria-label="Kubeconfig file or folder"]');
+           if (!i) return false;
+           i.value = arguments[0];
+           i.dispatchEvent(new Event("input", { bubbles: true }));
+           return true;`,
+          old,
+        ),
+      { message: "the path typed" },
+    );
+    await app.waitFor(
+      () =>
+        app.js(
+          `const b = Array.from(document.querySelectorAll("button")).find((b) => b.textContent.trim() === "Add");
+           if (!b || b.disabled) return false; b.click(); return true;`,
+        ),
+      { message: "Add clicked" },
+    );
+    await app.waitFor(async () => (await group(app, old)).text === "old.conf", {
+      timeout: 30_000,
+      message: "old.conf added again, with its file name",
+    });
+    assert.equal(profile.settings()?.source_names?.[old], undefined, "its old name is gone");
+    await shots(app, "group-added-again");
   });
 
   it("Hide all contexts in this group hides its clusters", T, async () => {

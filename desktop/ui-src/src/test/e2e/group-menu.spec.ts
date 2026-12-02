@@ -168,3 +168,70 @@ test("Remove this kubeconfig file from nauvi stops reading it, after asking", as
   expect(await fake.calls("cmdRemoveKubeconfigSource")).toEqual([{ path: TEAM }]);
   await expect(nav(page).getByRole("button", { name: "Kubeconfig" })).toBeVisible();
 });
+
+test("the catalog's sources list shows a source's name; removed and added again, it has its file name", async ({
+  page,
+}) => {
+  await openApp(page, (cluster) => {
+    const team = "/home/user/work/team.conf";
+    for (const name of ["staging", "qa"]) {
+      cluster.contexts.push({ name, current: false, namespace: null, source: team, file: team });
+    }
+    cluster.catalog.sources.push({ path: team, kind: "file", contexts: 2, files: 1, error: "" });
+    cluster.settings.kubeconfig_sources = [team];
+    cluster.catalog.files[team] = [{ name: "staging", current: false, namespace: null }];
+  });
+  await rightClick(page, TEAM);
+  await item(page, "Rename…").click();
+  const rename = page.getByTestId("rename-group-dialog");
+  await rename.getByRole("textbox", { name: "Group name" }).fill("Team cluster");
+  await rename.getByRole("button", { name: "Rename" }).click();
+  await expect(header(page, TEAM)).toHaveText("Team cluster");
+
+  // The sources list names it before its path, and Remove says its name.
+  await page.getByRole("button", { name: "Cluster catalog" }).click();
+  const source = page.getByTestId("catalog-source").filter({ hasText: TEAM });
+  await expect(source.getByTestId("catalog-source-name")).toHaveText("Team cluster");
+  await expect(source).toContainText(TEAM);
+  await source.getByRole("button", { name: "Remove source Team cluster" }).click();
+  const confirm = page.getByTestId("confirm-remove");
+  await expect(confirm).toContainText(`Remove Team cluster (${TEAM})?`);
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+
+  // Removed from the group menu, then added again: its file name, not the old name.
+  await rightClick(page, TEAM);
+  await item(page, "Remove this kubeconfig file from nauvi…").click();
+  const dialog = page.getByTestId("remove-source-dialog");
+  await expect(dialog).toContainText("Remove Team cluster from nauvi?");
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(header(page, TEAM)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Add kubeconfig…" }).click();
+  await page.getByRole("textbox", { name: "Kubeconfig file or folder" }).fill(TEAM);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(header(page, TEAM)).toHaveText("team.conf");
+  await expect(page.getByTestId("catalog-source").filter({ hasText: TEAM }).getByTestId("catalog-source-name")).toHaveCount(0);
+  await rightClick(page, TEAM);
+  await item(page, "Rename…").click();
+  await expect(rename.getByRole("textbox", { name: "Group name" })).toHaveValue("");
+});
+
+test("Hide all says why when a cluster cannot be disconnected, and hides nothing", async ({ page }) => {
+  const fake = await openApp(page, twoSources);
+  // Show staging: kind-dev stays connected in the background.
+  await node(page, "staging").getByRole("button", { name: "staging", exact: true }).click();
+  await expect(node(page, "kind-dev")).toHaveAttribute("data-state", "connected");
+  await fake.failNext("cmdClusterDisconnect", "the cluster session is busy");
+
+  await rightClick(page, "");
+  await item(page, "Hide all contexts in this group…").click();
+  const dialog = page.getByTestId("hide-group-dialog");
+  await dialog.getByRole("button", { name: "Hide", exact: true }).click();
+  await expect(dialog.getByTestId("hide-group-error")).toHaveText(
+    "Could not disconnect from kind-dev, so nothing was hidden: the cluster session is busy",
+  );
+  expect(await page.evaluate(() => window.__fake.cluster.settings.hidden_contexts)).toEqual([]);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(node(page, "kind-dev")).toBeVisible();
+});

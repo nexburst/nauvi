@@ -43,6 +43,9 @@
       </p>
     {/if}
     <p class="muted">To show them again: the catalog, Show hidden, then Unhide.</p>
+    {#if hideGroupDialog.error}
+      <p class="error" role="alert" data-testid="hide-group-error">{hideGroupDialog.error}</p>
+    {/if}
     <div class="buttons">
       <button type="button" class="btn" use:focus onclick={cancelHideGroup}>Cancel</button>
       <button type="button" class="btn primary" disabled={hideGroupDialog.busy} onclick={() => void confirmHideGroup()}
@@ -88,6 +91,10 @@
     padding: 6px 8px;
     border: 1px solid var(--amber);
     border-radius: 6px;
+  }
+  .error {
+    color: var(--error-text);
+    overflow-wrap: anywhere;
   }
   .buttons {
     display: flex;

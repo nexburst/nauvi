@@ -27,6 +27,7 @@
   import CodeText from "./CodeText.svelte";
   import { kindIcon } from "../kindIcons";
   import ContextMenu from "./ContextMenu.svelte";
+  import { portal } from "../portal";
   import { clusterMenuItems, colorMenuItems, isMenuKey, menuAt } from "../clusterMenu";
   import type { OpenMenu } from "../clusterMenu";
   import { askRemoveFromKubeconfig, askRename, copyContextName, setColor } from "../stores/clusterMenu.svelte";
@@ -275,7 +276,10 @@
 
 {#if menu}
   {#key menu}
-    <ContextMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onclose={() => (menu = null)} />
+    <!-- On <body>: inside the sidebar, its scrollbar is drawn over the menu. -->
+    <div use:portal>
+      <ContextMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onclose={() => (menu = null)} />
+    </div>
   {/key}
 {/if}
 
