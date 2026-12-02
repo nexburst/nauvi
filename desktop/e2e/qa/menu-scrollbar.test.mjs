@@ -1,8 +1,8 @@
 // Menus over the sidebar's scrollbar (#694), in the real app against kind:
-// WebKitGTK raises a scroller's overlay scrollbar above everything
-// positioned in the scroller's stacking context, so the sidebar's thin
-// scrollbar showed as a grey line through a menu that opens across the
-// sidebar's right edge, whatever the menu's z-index.
+// WebKitGTK paints its default overlay scrollbars after the rest of the
+// page, so the sidebar's thin scrollbar showed as a grey line through a
+// menu that opens across the sidebar's right edge, whatever the menu's
+// z-index or compositing layer.
 // - a real right-click (WebDriver contextClick) near the sidebar's right
 //   edge, on a kind and on the cluster's node, opens a menu that crosses the
 //   edge while the sidebar scrolls; the sidebar is scrolled so that the
@@ -45,7 +45,9 @@ async function rightClickNearEdge(app, selector) {
       `const el = document.querySelector(arguments[0]);
        const s = document.querySelector(arguments[1]);
        if (!el || !s) return null;
-       el.scrollIntoView({ block: "center" });
+       const k = el.getBoundingClientRect();
+       const sr = s.getBoundingClientRect();
+       if (k.top < sr.top || k.bottom > sr.bottom) el.scrollIntoView({ block: "center" });
        const r = el.getBoundingClientRect();
        return { x: Math.round(s.getBoundingClientRect().right - 60), y: Math.round(r.top + r.height / 2) };`,
       selector,
@@ -146,14 +148,21 @@ describe("menus over the sidebar's scrollbar", { timeout: 8 * 60_000 }, () => {
       t.skip("the sidebar does not scroll at 1280x800");
       return;
     }
-    // A kind in the lower part of the list, so the sidebar has scrolled.
-    const kinds = await app.js(
-      `return Array.from(document.querySelectorAll(arguments[0] + " button.kind[data-view]"))
-         .filter((b) => b.getClientRects().length > 0)
-         .map((b) => b.dataset.view)`,
+    // Scrolled halfway, a kind in the scroller's lower half that is really
+    // there (a kind of a collapsed group has a box but is clipped away).
+    const view = await app.js(
+      `const s = document.querySelector(arguments[0]);
+       s.scrollTop = (s.scrollHeight - s.clientHeight) / 2;
+       const r = s.getBoundingClientRect();
+       const b = Array.from(s.querySelectorAll("button.kind[data-view]")).find((b) => {
+         const k = b.getBoundingClientRect();
+         const y = k.top + k.height / 2;
+         return y > r.top + r.height / 2 && y < r.bottom - 40 && b.contains(document.elementFromPoint(k.left + 10, y));
+       });
+       return b?.dataset.view ?? null;`,
       scrollerSel,
     );
-    const view = kinds[Math.floor(kinds.length * 0.7)];
+    assert.ok(view, "a kind in the sidebar's lower half");
     await rightClickNearEdge(app, `${scrollerSel} button.kind[data-view=${JSON.stringify(view)}]`);
     await checkMenu(app, "kind-menu");
     await closeMenu(app);

@@ -165,11 +165,20 @@
     gap: 2px;
     overflow-y: auto;
     min-height: 0;
-    /* A stacking context of its own (#694): WebKitGTK raises a scroller's
-       overlay scrollbar above everything positioned in its stacking
-       context, so without one the scrollbar was drawn through a menu that
-       opens across the sidebar's edge, whatever the menu's z-index. */
-    isolation: isolate;
+  }
+  /* A styled scrollbar is painted with the sidebar, under what is above
+     it. WebKitGTK paints its default overlay scrollbar after the rest of
+     the page, so it showed as a line through a menu opened across the
+     sidebar's edge, whatever the menu's z-index or layer (#694). */
+  .chart-body::-webkit-scrollbar {
+    width: 6px;
+  }
+  .chart-body::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 3px;
+  }
+  .chart-body::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
   }
 
   /* Summoned: the chart unrolls over the sheet. */
