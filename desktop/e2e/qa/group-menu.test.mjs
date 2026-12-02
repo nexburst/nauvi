@@ -123,9 +123,8 @@ async function shots(app, label) {
 async function renameTo(app, name) {
   const input = await app.find({ css: '[data-testid="rename-group-dialog"] input' });
   await app.waitFor(() => app.js("return document.activeElement === arguments[0]", input), { message: "the name focused" });
-  await input.sendKeys(Key.chord(Key.CONTROL, "a"), Key.BACK_SPACE);
-  if (name) await input.sendKeys(name);
-  await input.sendKeys(Key.ENTER);
+  // Lowercase, typed into an empty field: WebKitWebDriver can drop Shift.
+  await input.sendKeys(name, Key.ENTER);
   await app.waitFor(async () => !(await app.js(`return !!document.querySelector('[data-testid="rename-group-dialog"]')`)), {
     message: "the Rename dialog to close",
   });
@@ -170,17 +169,17 @@ describe("group menu", { timeout: 12 * 60_000 }, () => {
     const { app } = s;
     await rightClick(app, team);
     await pick(app, "Rename…");
-    await renameTo(app, "Team clusters");
+    await renameTo(app, "team clusters");
     // The default kubeconfig's, from the keyboard.
     const el = await app.find({ css: groupSel("") });
     await app.js("arguments[0].focus()", el);
     await app.driver.actions().keyDown(Key.SHIFT).sendKeys(Key.F10).keyUp(Key.SHIFT).perform();
     await app.find(byTestId("context-menu"));
     await app.driver.actions().sendKeys(Key.ENTER).perform();
-    await renameTo(app, "Local kind");
+    await renameTo(app, "local kind");
 
-    await app.waitFor(async () => (await group(app, team)).text === "Team clusters", { message: "team renamed" });
-    assert.equal((await group(app, "")).text, "Local kind");
+    await app.waitFor(async () => (await group(app, team)).text === "team clusters", { message: "team renamed" });
+    assert.equal((await group(app, "")).text, "local kind");
     assert.ok((await group(app, team)).title.includes(team), "the tooltip keeps the path");
     await shots(app, "group-renamed");
 
@@ -189,7 +188,7 @@ describe("group menu", { timeout: 12 * 60_000 }, () => {
       () =>
         app.js(
           `return document.querySelector('[data-testid="catalog-row"][data-context=${JSON.stringify(TEAM_A)}] [data-testid="catalog-source-name"]')?.textContent.trim() ?? ""`,
-        ).then((t) => t === "Team clusters · Added file"),
+        ).then((t) => t === "team clusters · Added file"),
       { message: "the catalog names the source" },
     );
     await shots(app, "group-renamed-catalog");
@@ -197,15 +196,15 @@ describe("group menu", { timeout: 12 * 60_000 }, () => {
 
   it("the names survive a restart", T, async () => {
     const { app } = s;
-    await app.waitFor(() => profile.settings()?.source_names?.[team] === "Team clusters", { message: "saved" });
+    await app.waitFor(() => profile.settings()?.source_names?.[team] === "team clusters", { message: "saved" });
     await app.restart();
     await waitLive(app);
-    await app.waitFor(async () => (await group(app, team)).text === "Team clusters", {
+    await app.waitFor(async () => (await group(app, team)).text === "team clusters", {
       timeout: 30_000,
       message: "the name after the restart",
     });
-    assert.equal((await group(app, "")).text, "Local kind");
-    assert.deepEqual(profile.settings().source_names, { "": "Local kind", [team]: "Team clusters" });
+    assert.equal((await group(app, "")).text, "local kind");
+    assert.deepEqual(profile.settings().source_names, { "": "local kind", [team]: "team clusters" });
   });
 
   it("Collapse all collapses the group's expanded clusters", T, async () => {
