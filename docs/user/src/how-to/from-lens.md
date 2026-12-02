@@ -7,7 +7,7 @@ maps what you know from Lens to where it is in nauvi.
 | --- | --- |
 | The catalog of clusters | The **Cluster catalog** (grid button next to the context selector); the sidebar's tree for connecting several at once |
 | The sidebar of resource kinds | The **sidebar**, with common kinds first and **Filter kinds…** (`G`); collapse it to a rail of icons |
-| Hotbar | Pins (right-click a kind → **Pin to top**): the Overview and up to eight kinds, keys `1`–`9` |
+| Hotbar | The **hotbar** of clusters (right-click a cluster → **Add to hotbar**), keys `Ctrl+Alt+1`–`9`; pins for views (right-click a kind → **Pin to top**), keys `1`–`9` |
 | Adding a kubeconfig | Catalog → add a file, a folder (watched), or paste one |
 | Workloads overview | **Workloads overview**, under Workloads in the sidebar |
 | Pod logs, shell | `L` and `S` on the row, or the panel's header; both open in the **dock** |
@@ -28,7 +28,8 @@ What is different:
   [Keyboard shortcuts](../reference/app/keyboard.md).
 - **Safety per cluster.** Mark a cluster read-only or protected; the backend
   enforces it ([modes](../reference/app/modes.md)).
-- **Your kubeconfig is never changed.** Hiding a cluster, adding files and
-  terminals all leave your files alone.
+- **Your kubeconfig is left alone.** Hiding or renaming a cluster, adding
+  files and terminals do not change your files. Only **Remove from
+  kubeconfig…** does, after it shows you what it will delete.
 - **A CLI on the same core.** `nauvi get`, `logs`, `exec`, `port-forward`,
   `drain`, with the same columns as the app.

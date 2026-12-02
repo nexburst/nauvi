@@ -93,6 +93,15 @@ thing.
   tries again by itself when your computer wakes up, when the network or VPN
   comes back, or when you show its window again; time asleep does not count
   toward the five minutes.
+- The cluster's row in the sidebar tree says the same while nauvi retries:
+  the address, the cause and how long it waited (for example
+  `Cannot reach 10.0.0.1:443: timed out after 30 s.`), then
+  `Retrying (attempt 3)…` with **Retry now**. A cluster in the background
+  stays "connecting" until nauvi stops retrying, after about five minutes
+  ([details](reference/app/clusters.md#when-a-cluster-cant-connect)).
+- Each failed attempt is in the app log (**Help → Open log folder**), with
+  the context, the server and the attempt number. Attach it to a bug report
+  when the reason is not clear.
 
 ## A certificate problem
 

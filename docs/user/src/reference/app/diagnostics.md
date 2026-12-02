@@ -24,6 +24,11 @@ and what arrives meanwhile counts as unread. **Clear all** empties it.
   spent asleep does not count toward the five minutes.
 - Logs, terminals and port forwards are not part of this: they keep their
   own connections.
+- While a cluster **cannot connect at all**, its row in the cluster tree
+  says why and which attempt nauvi is on, with **Retry now**
+  ([Clusters](clusters.md#when-a-cluster-cant-connect)). The app log has a
+  `connect attempt failed` line for each attempt, with the context, the
+  server and the full error.
 
 The status bar says `Stale since <time>` while the rows are not current.
 

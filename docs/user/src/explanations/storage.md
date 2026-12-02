@@ -1,7 +1,8 @@
 # What nauvi stores, and where
 
-nauvi keeps its own settings and state in a few folders. It never writes your
-kubeconfig files.
+nauvi keeps its own settings and state in a few folders. It writes your
+kubeconfig files only when you choose **Remove from kubeconfig…** on a
+cluster ([what that changes](../reference/app/clusters.md#remove-from-kubeconfig)).
 
 ## The app's folders
 
