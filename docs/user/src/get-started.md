@@ -29,7 +29,8 @@ download needs one extra click the first time
 
 Start **nauvi** from your applications menu (on Linux, `nauvi-desktop` from a
 terminal works too). nauvi reads the same kubeconfig as `kubectl`
-(`KUBECONFIG`, or `~/.kube/config`). It never changes your kubeconfig.
+(`KUBECONFIG`, or `~/.kube/config`). It does not change your kubeconfig
+unless you ask it to remove a context.
 
 The first time, nauvi opens on a **welcome screen**. It shows where nauvi
 looked (each kubeconfig file, and how many contexts it held) and your

@@ -52,6 +52,10 @@ pods it already runs).
   **Always allow any registry** and **Cancel**.
 - It asks once per distinct image, at most 50 images per check and 4 at a
   time.
+- While it runs, the button counts the images answered (**Checking
+  12/31…**) with a bar under it. Hover it to see which registries it is
+  still waiting for. Each row's badge shows as soon as its image is
+  answered.
 - The **Image** column then shows a badge after each image that has a newer
   tag, `busybox:1.36 ↑1.38`, coloured by step: green for a patch, amber for
   a minor version, red for a major version. Its tooltip lists the newer
@@ -61,6 +65,25 @@ pods it already runs).
   Otherwise answers are reused for 10 minutes.
 - The **Workloads overview** then says how many workloads have newer tags,
   for example "4 workloads have newer patch tags".
+
+### Check when a list opens
+
+To skip the click, turn on **Settings → Clusters → Container images →
+Check for updates when a list opens**. It needs **Always allow registry
+look-ups**, and turning that off turns this off too.
+
+- Opening Pods, Deployments, StatefulSets or DaemonSets, or changing its
+  namespaces, filter or status filter, checks the images of the rows shown,
+  as the button does. The Image column shows the badges.
+- Answers are kept for 10 minutes, so going back to a list does not ask the
+  registries again. **Check again** asks past that.
+- Each time, at most 50 images are checked, once the rows have loaded and
+  you stopped typing in the filter.
+- Nothing is checked at start-up, in the background, or for a list you are
+  not looking at.
+
+It is off by default because each check tells every registry which images
+you run, from your computer.
 
 ## From the CLI
 
@@ -102,7 +125,8 @@ again. See [`nauvi tags`](../reference/cli/inspect.md#nauvi-tags).
 
 ## What it asks, and from where
 
-- Only when you click, and only registries you allowed. Nothing is asked at
+- Only when you click, or when you open a list with **Check for updates when
+  a list opens** on, and only registries you allowed. Nothing is asked at
   start-up or while you are idle. An answer is reused for 10 minutes;
   **Refresh** (or **Check again** on a list) asks again.
 - From your computer, over HTTPS only. The cluster's proxy setting is not

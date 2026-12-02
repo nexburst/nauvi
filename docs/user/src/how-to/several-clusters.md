@@ -23,8 +23,9 @@ row in the tree does the same and stops what runs there.
 
 ## Tell them apart
 
-Give each cluster a display name and a **colour** in its Settings page. The
-colour runs along the top edge of the window and shows in every confirm
+Right-click a cluster in the sidebar's tree and choose **Rename…** to give
+it a shorter name, and **Appearance** to give it a **colour** (its Settings
+page has both too). The name is only used in nauvi. The colour runs along the top edge of the window and shows in every confirm
 dialog, dock tab, port forward, notification and the status bar, so you can
 see at a glance where a command will run. A read-only or protected cluster
 without a colour gets an amber or red edge.
@@ -33,14 +34,36 @@ Long cloud context names (EKS ARNs, GKE, AKS) show only the cluster name;
 hover for the full name. **Pin** clusters in the catalog to put them first in
 the context selector and the palette.
 
+Each kubeconfig file is a group in the tree. Right-click a group's header
+and choose **Rename…** to call it, say, "Team clusters" instead of its file
+name. Only nauvi uses that name.
+
+## Switch with the hotbar
+
+Right-click the clusters you use most and choose **Add to hotbar**. They
+show on a narrow bar at the left edge of the window: click one, or press
+`Ctrl+Alt+1`…`9` (`⌥⌘1`…`9` on macOS), to switch to it. Drag the items to
+order them. See [The hotbar](../reference/app/clusters.md#the-hotbar).
+
 ## Add kubeconfig files
 
 The **Cluster catalog** (the grid button next to the context selector) adds
 more kubeconfig files, a folder of them (watched for changes), or a pasted
 kubeconfig. Each added file connects on its own. nauvi only reads these
-files; removing one from nauvi leaves the file as it is.
+files; removing one from nauvi (in the catalog, or **Remove this kubeconfig
+file from nauvi…** on its group header) leaves the file as it is.
 [Clusters, windows and the catalog](../reference/app/clusters.md) has the
 details.
+
+## Clean up the list
+
+- **Hide in nauvi…** (right-click a cluster) or **Hide all contexts in this
+  group…** (right-click a group header) hides clusters in nauvi only. The
+  catalog's **Show hidden** brings them back with **Unhide**.
+- **Remove from kubeconfig…** deletes a context from its kubeconfig file,
+  with its cluster and user entries when nothing else uses them. It asks
+  first and lists what goes; there is no undo. See
+  [Remove from kubeconfig](../reference/app/clusters.md#remove-from-kubeconfig).
 
 ## Open another window
 

@@ -35,7 +35,9 @@ They hold:
   ([Update](../../how-to/update.md)).
 - **Container images**: **Always allow registry look-ups** (off by default)
   lets **Available tags** and **Check for updates** ask any registry without
-  asking you first ([Find a newer tag](../../how-to/image-tags.md)).
+  asking you first. **Check for updates when a list opens** (off by default,
+  and only with Always allow on) checks a list's images as soon as you open
+  it ([Find a newer tag](../../how-to/image-tags.md#check-when-a-list-opens)).
 - **Local terminal**: "Offer a kubectl that matches the cluster"
   ([The dock](dock.md#matching-kubectl)).
 - **AI**: the custom command for [Ask AI](ask-ai.md), **Let Ask AI open
@@ -81,4 +83,6 @@ Settings are saved in `settings.json` in the app's config directory
 - The filter's recent and starred searches.
 - Your pins, which sidebar sections are collapsed and which show **N more**,
   and whether the sidebar is open.
+- The clusters on the [hotbar](clusters.md#the-hotbar), their order and
+  labels, and the names you gave clusters and kubeconfig files.
 - The windows open when you quit.

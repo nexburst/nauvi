@@ -10,6 +10,7 @@ list: each action on the left, its keys on the right, in two columns. On macOS, 
 | `Ctrl+K` / `Cmd+K`, or `Ctrl+P` / `Cmd+P` | Command palette (with [k9s keys](#k9s-keys) on, `Ctrl+K` kills a pod outside macOS). `Tab` completes the highlighted kind, namespace or context |
 | `G` | Filter the kinds in the sidebar, or open all kinds when it is collapsed |
 | `1`–`9` | Go to a pinned view (`1` is the Overview) |
+| `Ctrl+Alt+1`–`9` (`⌥⌘1`–`9`) | Show the cluster at that place on the [hotbar](clusters.md#the-hotbar) |
 | `P` | Pin this view, or unpin it |
 | `?` | List every shortcut |
 | `Ctrl+,` / `Cmd+,` | Settings |
@@ -100,6 +101,14 @@ clash with nauvi's own:
 
 None of these keys act in a terminal, the log search, the filter or any
 other text field.
+
+## In the cluster tree and the hotbar
+
+| Key | What it does |
+| --- | --- |
+| `Shift+F10` or the menu key | Open the [menu](clusters.md#the-cluster-menu) of the focused cluster or [group header](clusters.md#the-group-menu), or of a hotbar item |
+| `↑` / `↓` on the hotbar | Move between its items |
+| `Alt+↑` / `Alt+↓` on the hotbar | Move the focused item up or down |
 
 ## In the sidebar filter
 
