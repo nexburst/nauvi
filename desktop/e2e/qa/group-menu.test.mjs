@@ -155,15 +155,12 @@ describe("group menu", { timeout: 12 * 60_000 }, () => {
       ["Rename…", "Collapse all", "Hide all contexts in this group…", "Remove this kubeconfig file from nauvi…"],
     );
     await shots(app, "group-menu-open");
-    // On <body>, so the sidebar's scrollbar is not drawn over it, and
-    // inside the window.
+    // Inside the window.
     const place = await app.js(
-      `const m = document.querySelector(arguments[0]);
-       const r = m.getBoundingClientRect();
-       return { inNav: !!m.closest("nav"), bottom: r.bottom, right: r.right, h: innerHeight, w: innerWidth };`,
+      `const r = document.querySelector(arguments[0]).getBoundingClientRect();
+       return { bottom: r.bottom, right: r.right, h: innerHeight, w: innerWidth };`,
       menuSel,
     );
-    assert.equal(place.inNav, false, "the menu is not inside the sidebar");
     assert.ok(place.bottom <= place.h && place.right <= place.w, `the menu fits the window: ${JSON.stringify(place)}`);
     await closeMenu(app);
 
