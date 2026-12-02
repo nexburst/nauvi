@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { stateText } from "../../clusterTree";
   import { visibleDot } from "../../health";
   import { itemLabel } from "../../hotbar";
@@ -98,8 +98,10 @@
     };
   }
 
-  // ---- Dragging (pointer events: HTML drag and drop is not dependable
-  // in every webview). A click that moves less than a few pixels is a click.
+  // ---- Dragging, by mouse events on the window: WebKitGTK does not send
+  // pointer events for every press (WebDriver's never), and HTML drag and
+  // drop is not dependable in every webview. A press that moves less than
+  // a few pixels is a click.
   let press: { id: string; y: number } | null = null;
   let dragging = $state<{ id: string; over: number } | null>(null);
   let dragged = false;
@@ -113,34 +115,42 @@
     return i < 0 ? els.length : i;
   }
 
-  function onpointerdown(e: PointerEvent, id: string) {
+  function onmousedown(e: MouseEvent, id: string) {
     if (e.button !== 0) return;
-    // Captured at once (WebKitGTK sends the moves elsewhere otherwise);
-    // no default, so the press neither selects text nor starts a native drag.
+    // No text selection or native drag; the focus as a click gives it.
     e.preventDefault();
     (e.currentTarget as HTMLElement).focus({ preventScroll: true });
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     press = { id, y: e.clientY };
     dragged = false;
+    window.addEventListener("mousemove", onmousemove, true);
+    window.addEventListener("mouseup", onmouseup, true);
   }
 
-  function onpointermove(e: PointerEvent) {
+  function onmousemove(e: MouseEvent) {
     if (!press) return;
     if (!dragging && Math.abs(e.clientY - press.y) < 5) return;
     dragging = { id: press.id, over: dropIndex(e.clientY) };
   }
 
-  function onpointerup(e: PointerEvent) {
+  function onmouseup() {
+    window.removeEventListener("mousemove", onmousemove, true);
+    window.removeEventListener("mouseup", onmouseup, true);
     const d = dragging;
     press = null;
     dragging = null;
     if (!d) return;
+    // The click this release may send is not a switch; any later one is.
     dragged = true;
-    if (e.type === "pointercancel") return;
+    setTimeout(() => (dragged = false));
     const before = items[d.over]?.context ?? null;
     moveHotbarBefore(d.id, before);
     say(d.id);
   }
+
+  onDestroy(() => {
+    window.removeEventListener("mousemove", onmousemove, true);
+    window.removeEventListener("mouseup", onmouseup, true);
+  });
 
   function onclick(id: string) {
     // The click that ends a drag does not switch.
@@ -177,10 +187,7 @@
         onclick={() => onclick(id)}
         oncontextmenu={(e) => openMenu(e, id, i)}
         onkeydown={(e) => onkeydown(e, id, i)}
-        onpointerdown={(e) => onpointerdown(e, id)}
-        {onpointermove}
-        {onpointerup}
-        onpointercancel={onpointerup}
+        onmousedown={(e) => onmousedown(e, id)}
       >
         {#if i < 9}<span class="key" aria-hidden="true">{i + 1}</span>{/if}
         <span class="label" aria-hidden="true">{itemLabel(item, contextLabel(id))}</span>
@@ -227,7 +234,6 @@
     color: var(--text);
     font: inherit;
     cursor: pointer;
-    touch-action: none;
     user-select: none;
   }
   .item:hover {
