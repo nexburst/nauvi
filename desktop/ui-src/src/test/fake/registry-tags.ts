@@ -50,6 +50,10 @@ export function registryTagsHandlers(s: FakeState) {
   const answer = (image: string): TagReport | string =>
     s.cluster.registryTags?.[image] ?? s.cluster.registryTags?.[imageKey(image)] ?? nginxReport(image);
 
+  /** Like the backend: an automatic check (#685) only while both
+   *  settings are on in the backend's current settings. */
+  const refused = (auto: boolean) => auto && !(s.cluster.settings.registry_tags && s.cluster.settings.tag_check_on_open);
+
   function plan(images: string[]): TagCheckPlan {
     const seen = new Set<string>();
     const out: TagCheckPlan = { images: [], skipped: 0, hosts: [], needs_consent: [] };
@@ -74,11 +78,18 @@ export function registryTagsHandlers(s: FakeState) {
       if (typeof a === "string") throw a;
       return a;
     },
-    cmdRegistryTagsPlan: (images: string[]) => plan(images),
+    cmdRegistryTagsPlan: (images: string[], auto: boolean): TagCheckPlan =>
+      refused(auto) ? { images: [], skipped: 0, hosts: [], needs_consent: [] } : plan(images),
     cmdRegistryTagsAllow: (hosts: string[]) => {
       for (const h of hosts) session.add(h.trim().toLowerCase());
     },
-    cmdRegistryTagsCheck: async (images: string[], _refresh: boolean, checkId: string): Promise<TagCheckResult[]> => {
+    cmdRegistryTagsCheck: async (
+      images: string[],
+      _refresh: boolean,
+      checkId: string,
+      auto: boolean,
+    ): Promise<TagCheckResult[]> => {
+      if (refused(auto)) return [];
       const asked = plan(images).images;
       const out: TagCheckResult[] = [];
       for (const image of asked) {

@@ -142,6 +142,29 @@ test("a pinned context that is gone or hidden is not on the bar, and the shortcu
   await expect(node(page, "prod")).toHaveAttribute("data-state", "visible");
 });
 
+test("one item in the Tab order; made labels that collide get a number", async ({ page }) => {
+  await openApp(page, (cluster) => {
+    cluster.contexts.push({ name: "kind-dev-two", current: false, namespace: null });
+    cluster.contexts.push({ name: "kd", current: false, namespace: null });
+    cluster.settings.hotbar = [
+      { context: "prod", label: "" },
+      { context: "kind-dev", label: "" },
+      { context: "kind-dev-two", label: "" },
+      { context: "kd", label: "" },
+    ];
+  });
+  // kind-dev-two's initials are KDT; kd's own two letters collide with kind-dev's KD.
+  await expect(labels(page)).toHaveText(["PR", "KD", "KDT", "KD2"]);
+  // The cluster shown is the Tab stop; the arrows move it.
+  expect(await items(page).evaluateAll((els) => els.map((e) => e.getAttribute("tabindex")))).toEqual(["-1", "0", "-1", "-1"]);
+  await hot(page, "kind-dev").focus();
+  await page.keyboard.press("End");
+  await expect(hot(page, "kd")).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(hot(page, "prod")).toBeFocused();
+  expect(await items(page).evaluateAll((els) => els.map((e) => e.getAttribute("tabindex")))).toEqual(["0", "-1", "-1", "-1"]);
+});
+
 test("the shortcut help lists Ctrl+Alt+1…9", async ({ page }) => {
   await openApp(page);
   await page.locator("body").click({ position: { x: 600, y: 400 } });

@@ -155,7 +155,18 @@ async function add(run: () => Promise<SourceInfo[]>): Promise<boolean> {
 
 export const addSource = (path: string) => add(() => commands.cmdAddKubeconfigSource(path));
 export const pasteKubeconfig = (yaml: string, name: string) => add(() => commands.cmdPasteKubeconfig(yaml, name));
-export const removeSource = (path: string) => change(() => commands.cmdRemoveKubeconfigSource(path));
+/** Stop reading source `path`. The backend drops its name (#682) too; drop
+ *  it from the settings loaded here, so adding the file again shows its
+ *  file name. */
+export async function removeSource(path: string): Promise<boolean> {
+  const ok = await change(() => commands.cmdRemoveKubeconfigSource(path));
+  const names = settings.current.source_names;
+  if (ok && names && path in names) {
+    const { [path]: _gone, ...rest } = names;
+    settings.current = { ...settings.current, source_names: rest };
+  }
+  return ok;
+}
 
 /**
  * Follow changes to the kubeconfig files (the backend polls them): reload

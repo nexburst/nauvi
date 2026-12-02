@@ -2,7 +2,7 @@
   import { onDestroy, tick } from "svelte";
   import { stateText } from "../../clusterTree";
   import { visibleDot } from "../../health";
-  import { itemLabel } from "../../hotbar";
+  import { itemLabels } from "../../hotbar";
   import { formatKey, isMacPlatform } from "../../keys";
   import { isMenuKey, menuAt } from "../../clusterMenu";
   import type { OpenMenu } from "../../clusterMenu";
@@ -26,6 +26,17 @@
 
   const items = $derived(hotbarItems());
   const visible = $derived(currentContextName());
+  const labels = $derived(itemLabels(items, contextLabel));
+  /** The one item in the Tab order (a roving tabindex): the last focused,
+   *  else the cluster shown, else the first. */
+  let focused = $state("");
+  const tabStop = $derived(
+    items.some((i) => i.context === focused)
+      ? focused
+      : items.some((i) => i.context === visible)
+        ? visible
+        : (items[0]?.context ?? ""),
+  );
   const mac = isMacPlatform();
 
   let bar = $state<HTMLElement | null>(null);
@@ -65,6 +76,12 @@
 
   function onkeydown(e: KeyboardEvent, id: string, i: number) {
     if (isMenuKey(e)) return openMenu(e, id, i);
+    if ((e.key === "Home" || e.key === "End") && !e.altKey) {
+      e.preventDefault();
+      const to = e.key === "Home" ? items[0] : items[items.length - 1];
+      if (to) focusItem(to.context);
+      return;
+    }
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     e.preventDefault();
     const by = e.key === "ArrowUp" ? -1 : 1;
@@ -128,6 +145,9 @@
 
   function onmousemove(e: MouseEvent) {
     if (!press) return;
+    // The release happened where the window could not see it (outside it,
+    // or behind a menu): the drag ends there, where it was.
+    if (e.buttons === 0) return onmouseup();
     if (!dragging && Math.abs(e.clientY - press.y) < 5) return;
     dragging = { id: press.id, over: dropIndex(e.clientY) };
   }
@@ -181,6 +201,8 @@
         data-cluster={id}
         data-state={state}
         data-own-menu
+        tabindex={id === tabStop ? 0 : -1}
+        onfocus={() => (focused = id)}
         aria-label={`${contextLabel(id)}${key ? ` (${key})` : ""}`}
         aria-current={id === visible ? "true" : undefined}
         title={`${contextFullName(id)}: ${stateTitle(id, state)}${key ? ` (${key})` : ""}\nDrag or Alt+↑/↓ to reorder`}
@@ -190,7 +212,7 @@
         onmousedown={(e) => onmousedown(e, id)}
       >
         {#if i < 9}<span class="key" aria-hidden="true">{i + 1}</span>{/if}
-        <span class="label" aria-hidden="true">{itemLabel(item, contextLabel(id))}</span>
+        <span class="label" aria-hidden="true">{labels.get(id)}</span>
         <span class="dot {state}" aria-hidden="true"></span>
       </button>
     {/each}

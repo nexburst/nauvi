@@ -46,6 +46,36 @@ export function itemLabel(item: HotbarItem, name: string): string {
   return cleanLabel(item.label) || defaultLabel(name);
 }
 
+/**
+ * What each item shows, by context: its own label, else one made from its
+ * name. A made label that another item already shows gets a number
+ * (`KNT`, `KNT2`), kept within `HOTBAR_LABEL_MAX` characters. Labels the
+ * user set are shown as set.
+ */
+export function itemLabels(items: readonly HotbarItem[], nameOf: (id: string) => string): Map<string, string> {
+  const out = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const i of items) {
+    const own = cleanLabel(i.label);
+    if (own) {
+      out.set(i.context, own);
+      taken.add(own);
+    }
+  }
+  for (const i of items) {
+    if (out.has(i.context)) continue;
+    const made = defaultLabel(nameOf(i.context));
+    let label = made;
+    for (let n = 2; taken.has(label); n++) {
+      const suffix = String(n);
+      label = [...made].slice(0, HOTBAR_LABEL_MAX - suffix.length).join("") + suffix;
+    }
+    out.set(i.context, label);
+    taken.add(label);
+  }
+  return out;
+}
+
 /** The items whose context still exists and is not hidden, in order. */
 export function shownItems(
   items: readonly HotbarItem[],

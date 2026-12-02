@@ -41,6 +41,8 @@ export interface SettingsPatch {
   kinds?: Record<string, KindSettings>;
   /** The extra windows' contexts (the backend keeps them up to date). */
   windows?: string[];
+  /** Names of kubeconfig sources by path (#682), just these; "" resets one. */
+  source_names?: Record<string, string>;
   /** Pinned context ids, in order (#78). */
   favourites?: string[];
   /** Context ids hidden in nauvi (ADR 0007), the whole list. */
@@ -65,6 +67,8 @@ export interface SettingsPatch {
   kubectl_match?: boolean;
   /** Show the Available tags button by images (#539). */
   registry_tags?: boolean;
+  /** Check for updates when a list opens (#685). */
+  tag_check_on_open?: boolean;
   /** The collapsed sidebar sections, the whole list (#383). */
   collapsed_sections?: string[];
   /** The sidebar sections with "More" open, the whole list (#481). */
@@ -101,6 +105,7 @@ export function defaultSettings(): Settings {
     kinds: {},
     windows: [],
     kubeconfig_sources: [],
+    source_names: {},
     favourites: [],
     hidden_contexts: [],
     zoom: DEFAULT_ZOOM,
@@ -114,6 +119,7 @@ export function defaultSettings(): Settings {
     searches: { recent: [], starred: [] },
     kubectl_match: false,
     registry_tags: false,
+    tag_check_on_open: false,
     collapsed_sections: [],
     open_more_sections: [],
     ask_ai_cli: "",
@@ -200,6 +206,7 @@ export function applyPatch(settings: Settings, patch: SettingsPatch): Settings {
   if (patch.kinds != null) next.kinds = { ...settings.kinds, ...patch.kinds };
   if (patch.windows != null) next.windows = patch.windows;
   if (patch.favourites != null) next.favourites = patch.favourites;
+  if (patch.source_names != null) next.source_names = setSourceNames(settings.source_names ?? {}, patch.source_names);
   if (patch.hidden_contexts != null) next.hidden_contexts = [...new Set(patch.hidden_contexts.filter(Boolean))];
   if (patch.zoom != null) next.zoom = clampZoom(patch.zoom);
   if (patch.terminal_font_size != null) next.terminal_font_size = clampTerminalFont(patch.terminal_font_size);
@@ -212,6 +219,9 @@ export function applyPatch(settings: Settings, patch: SettingsPatch): Settings {
   if (patch.searches != null) next.searches = normalizeHistory(patch.searches);
   if (patch.kubectl_match != null) next.kubectl_match = patch.kubectl_match;
   if (patch.registry_tags != null) next.registry_tags = patch.registry_tags;
+  if (patch.tag_check_on_open != null) next.tag_check_on_open = patch.tag_check_on_open;
+  // As the backend: automatic checks need registry look-ups (#685).
+  if (!next.registry_tags) next.tag_check_on_open = false;
   if (patch.collapsed_sections != null)
     next.collapsed_sections = [...new Set(patch.collapsed_sections.filter(Boolean))];
   if (patch.open_more_sections != null)
@@ -325,4 +335,19 @@ export function clampWidth(width: number, windowWidth: number): number {
 /** The `data-theme` to set on `<html>`: `null` follows the system. */
 export function themeAttribute(theme: Theme): "light" | "dark" | null {
   return theme === "system" ? null : theme;
+}
+
+/** `names` with `change` applied (#682): an empty name goes back to the
+ *  file name, sources not named stay. Like `Settings::apply`. */
+export function setSourceNames(
+  names: Record<string, string>,
+  change: Record<string, string>,
+): Record<string, string> {
+  const next = { ...names };
+  for (const [source, name] of Object.entries(change)) {
+    const n = (name ?? "").trim();
+    if (n) next[source] = n;
+    else delete next[source];
+  }
+  return next;
 }

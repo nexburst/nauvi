@@ -594,14 +594,17 @@ export const commands = {
 	 *  "Check for updates" on a list: the newer tags of each distinct image of
 	 *  `images` (at most `MAX_IMAGES`, `CONCURRENCY` at a time). Hosts not
 	 *  allowed are not asked; their rows say so. Each answer is also sent as a
-	 *  `RegistryTagsProgress` event named `check_id` as it comes.
+	 *  `RegistryTagsProgress` event named `check_id` as it comes. With `auto`
+	 *  set and automatic checks off (#685), nothing is asked and the answer
+	 *  is empty.
 	 */
-	cmdRegistryTagsCheck: (images: string[], refresh: boolean, checkId: string, options?: InvokeOptions) => __TAURI_INVOKE<TagCheckResult[]>("cmd_registry_tags_check", { images, refresh, checkId }, options),
+	cmdRegistryTagsCheck: (images: string[], refresh: boolean, checkId: string, auto: boolean, options?: InvokeOptions) => __TAURI_INVOKE<TagCheckResult[]>("cmd_registry_tags_check", { images, refresh, checkId, auto }, options),
 	/**
 	 *  What a check of `images` would ask (distinct images, capped) and which
-	 *  of its hosts the user has not allowed yet. Asks nothing.
+	 *  of its hosts the user has not allowed yet. Asks nothing. With `auto`
+	 *  set and automatic checks off, an empty plan.
 	 */
-	cmdRegistryTagsPlan: (images: string[], options?: InvokeOptions) => __TAURI_INVOKE<TagCheckPlan>("cmd_registry_tags_plan", { images }, options),
+	cmdRegistryTagsPlan: (images: string[], auto: boolean, options?: InvokeOptions) => __TAURI_INVOKE<TagCheckPlan>("cmd_registry_tags_plan", { images, auto }, options),
 	/**
 	 *  The containers and images of a workload's pod template, for its panel
 	 *  (from the cluster only: no registry is asked).
@@ -3488,6 +3491,11 @@ export type SettingsPatch_Deserialize = {
 	contexts?: { [key in string]: ContextSettings_Deserialize } | null,
 	kinds?: { [key in string]: KindSettings_Deserialize } | null,
 	windows?: string[] | null,
+	/**
+	 *  Source names to set (#682), by source path; an empty name goes
+	 *  back to the file name. Sources not named stay as they are.
+	 */
+	source_names?: { [key in string]: string } | null,
 	favourites?: string[] | null,
 	/**  The whole list of hidden context ids. */
 	hidden_contexts?: string[] | null,
@@ -3502,6 +3510,7 @@ export type SettingsPatch_Deserialize = {
 	searches?: SearchHistory_Deserialize | null,
 	kubectl_match?: boolean | null,
 	registry_tags?: boolean | null,
+	tag_check_on_open?: boolean | null,
 	/**  The whole list of collapsed sidebar sections (#383). */
 	collapsed_sections?: string[] | null,
 	/**  The whole list of sidebar sections with "More" open (#481). */
@@ -3532,6 +3541,11 @@ export type SettingsPatch_Serialize = {
 	contexts?: { [key in string]: ContextSettings_Serialize } | null,
 	kinds?: { [key in string]: KindSettings_Serialize } | null,
 	windows?: string[] | null,
+	/**
+	 *  Source names to set (#682), by source path; an empty name goes
+	 *  back to the file name. Sources not named stay as they are.
+	 */
+	source_names?: { [key in string]: string } | null,
 	favourites?: string[] | null,
 	/**  The whole list of hidden context ids. */
 	hidden_contexts?: string[] | null,
@@ -3546,6 +3560,7 @@ export type SettingsPatch_Serialize = {
 	searches?: SearchHistory_Serialize | null,
 	kubectl_match?: boolean | null,
 	registry_tags?: boolean | null,
+	tag_check_on_open?: boolean | null,
 	/**  The whole list of collapsed sidebar sections (#383). */
 	collapsed_sections?: string[] | null,
 	/**  The whole list of sidebar sections with "More" open (#481). */
@@ -3587,6 +3602,13 @@ export type Settings_Deserialize = {
 	 *  files included. Changed only through the catalog commands.
 	 */
 	kubeconfig_sources?: string[],
+	/**
+	 *  Names the user gave kubeconfig sources in the cluster tree (#682),
+	 *  by source path (`""`: the default kubeconfig). Shown instead of the
+	 *  file name; the path stays in the tooltip. Only nauvi's own label:
+	 *  the file is never changed.
+	 */
+	source_names?: { [key in string]: string },
 	/**
 	 *  Pinned context ids, in order: first in the context selector and the
 	 *  palette.
@@ -3645,6 +3667,14 @@ export type Settings_Deserialize = {
 	 *  click.
 	 */
 	registry_tags?: boolean,
+	/**
+	 *  "Check for updates when a list opens" (#685): opening a Pods,
+	 *  Deployments, StatefulSets or DaemonSets list, or changing its
+	 *  namespace or filter, checks the images shown, as the button does.
+	 *  Off by default; only used while `registry_tags` is on, never at
+	 *  start-up and never for a list that is not shown.
+	 */
+	tag_check_on_open?: boolean,
 	/**
 	 *  The sidebar sections the user collapsed (#383), by id (`workloads`,
 	 *  `network`, `helm`, `custom`...). Empty: every section open.
@@ -3724,6 +3754,13 @@ export type Settings_Serialize = {
 	 */
 	kubeconfig_sources: string[],
 	/**
+	 *  Names the user gave kubeconfig sources in the cluster tree (#682),
+	 *  by source path (`""`: the default kubeconfig). Shown instead of the
+	 *  file name; the path stays in the tooltip. Only nauvi's own label:
+	 *  the file is never changed.
+	 */
+	source_names: { [key in string]: string },
+	/**
 	 *  Pinned context ids, in order: first in the context selector and the
 	 *  palette.
 	 */
@@ -3781,6 +3818,14 @@ export type Settings_Serialize = {
 	 *  click.
 	 */
 	registry_tags: boolean,
+	/**
+	 *  "Check for updates when a list opens" (#685): opening a Pods,
+	 *  Deployments, StatefulSets or DaemonSets list, or changing its
+	 *  namespace or filter, checks the images shown, as the button does.
+	 *  Off by default; only used while `registry_tags` is on, never at
+	 *  start-up and never for a list that is not shown.
+	 */
+	tag_check_on_open: boolean,
 	/**
 	 *  The sidebar sections the user collapsed (#383), by id (`workloads`,
 	 *  `network`, `helm`, `custom`...). Empty: every section open.

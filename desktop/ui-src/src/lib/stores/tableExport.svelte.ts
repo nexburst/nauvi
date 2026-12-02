@@ -12,6 +12,8 @@ export interface TableExport {
   csv(): string;
   /** The shown (filtered) rows: "Check for updates" asks their images (#648). */
   visibleRows(): ResourceRow[];
+  /** A first batch of rows has arrived: an automatic check (#685) waits for it. */
+  synced(): boolean;
 }
 
 class Current {

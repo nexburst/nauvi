@@ -41,6 +41,8 @@ export function catalogHandlers(s: FakeState) {
       saveSettings(s, {
         ...cluster.settings,
         kubeconfig_sources: cluster.settings.kubeconfig_sources.filter((p) => p !== path),
+        // Added again later, it starts with its file name (#682).
+        source_names: Object.fromEntries(Object.entries(cluster.settings.source_names ?? {}).filter(([k]) => k !== path)),
       });
       return copy(cluster.catalog.sources);
     },

@@ -5,6 +5,7 @@ import {
   HOTBAR_MAX,
   inHotbar,
   itemLabel,
+  itemLabels,
   moveBefore,
   moveBy,
   shownItems,
@@ -34,6 +35,19 @@ describe("labels", () => {
   it("a set label wins over the made one", () => {
     expect(itemLabel(it_("a", "PRD"), "kind-x")).toBe("PRD");
     expect(itemLabel(it_("a", " "), "kind-x")).toBe("KX");
+  });
+});
+
+describe("itemLabels", () => {
+  it("numbers a made label another item already shows", () => {
+    const names: Record<string, string> = { a: "kind-nauvi-test", b: "kind-nauvi-test-qa", c: "kind-nauvi-tool", d: "x" };
+    const items = [it_("a"), it_("b"), it_("c"), it_("d", "KNT2"), it_("e", "ABCD")];
+    const got = itemLabels(items, (id) => names[id] ?? "abcd-bcd-cde-def");
+    expect(["a", "b", "c", "d", "e"].map((id) => got.get(id))).toEqual(["KNT", "KNT3", "KNT4", "KNT2", "ABCD"]);
+    // At most four characters.
+    const long = [it_("x", "ABCD"), it_("y")];
+    expect(itemLabels(long, () => "abcd-bcd-cde-def").get("y")).toBe("ABC");
+    expect(itemLabels([it_("p"), it_("q")], () => "solo").get("q")).toBe("SO2");
   });
 });
 
