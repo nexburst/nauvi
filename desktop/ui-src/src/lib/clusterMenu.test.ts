@@ -78,6 +78,20 @@ describe("clusterMenuItems", () => {
   });
 });
 
+describe("the hotbar item (#683)", () => {
+  it("adds or removes, and runs the action", () => {
+    const hotbar = vi.fn();
+    const items = (inHotbar: boolean) => clusterMenuItems(facts({ inHotbar }), { ...actions, hotbar });
+    expect(items(false).find((i) => i.id === "hotbar-add")?.label).toBe("Add to hotbar");
+    const remove = items(true).find((i) => i.id === "hotbar-remove");
+    expect(remove?.label).toBe("Remove from hotbar");
+    remove?.run();
+    expect(hotbar).toHaveBeenCalledOnce();
+    // Without the action (another menu), no item.
+    expect(labels({}).some((l) => l.includes("hotbar"))).toBe(false);
+  });
+});
+
 describe("colorMenuItems", () => {
   it("names every colour and checks the current one", () => {
     const pick = vi.fn();

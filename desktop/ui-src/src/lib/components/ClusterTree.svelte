@@ -32,6 +32,7 @@
   import { askRemoveFromKubeconfig, askRename, copyContextName, setColor } from "../stores/clusterMenu.svelte";
   import { hideProblem, unhide } from "../stores/hidden.svelte";
   import { openClusterSettings } from "../stores/catalog.svelte";
+  import { isInHotbar, toggleHotbar } from "../stores/hotbar.svelte";
 
   // Every kubeconfig context, by source (ADR 0007). Nothing is asked of a
   // cluster until its node is expanded or selected.
@@ -82,7 +83,7 @@
     const n = nodeOf(id);
     const isVisible = id === visible;
     const items = clusterMenuItems(
-      { id, visible: isVisible, state: n.state, hidden: isHidden(id), hideProblem: hideProblem(id) },
+      { id, visible: isVisible, state: n.state, hidden: isHidden(id), hideProblem: hideProblem(id), inHotbar: isInHotbar(id) },
       {
         connect: () => void (isExpanded(id) ? connectNode(id) : toggleNode(id)),
         disconnect: () => void disconnectCluster(id),
@@ -95,6 +96,7 @@
         hide: () => void askHide(id),
         unhide: () => unhide(id),
         removeFromKubeconfig: () => void askRemoveFromKubeconfig(id),
+        hotbar: () => toggleHotbar(id),
       },
     );
     menu = { ...at, title: label(id), items };

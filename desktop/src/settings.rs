@@ -16,7 +16,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+pub(crate) mod hotbar;
 pub(crate) mod image_security;
+pub(crate) use hotbar::HotbarItem;
 pub(crate) use image_security::{ImageSecurityMode, ImageSecuritySettings};
 
 /// The format written now. Bump it and add a step to `migrate` when a field
@@ -274,6 +276,10 @@ pub(crate) struct Settings {
     /// pod (the palette stays on Ctrl+P outside macOS) and Shift+L opens
     /// a pod's previous logs. Off by default.
     pub(crate) k9s_keys: bool,
+    /// The cluster hotbar (#683): pinned clusters, in order, each with
+    /// its own short label. A bad entry is skipped on load.
+    #[serde(deserialize_with = "hotbar::lenient")]
+    pub(crate) hotbar: Vec<HotbarItem>,
 }
 
 /// The starts that show the tips strip on a first run (#485).
@@ -421,6 +427,7 @@ impl Default for Settings {
             tips_left: 0,
             image_security: ImageSecuritySettings::default(),
             k9s_keys: false,
+            hotbar: Vec::new(),
         }
     }
 }
@@ -534,6 +541,9 @@ pub(crate) struct SettingsPatch {
     pub(crate) image_security: Option<ImageSecuritySettings>,
     #[specta(optional)]
     pub(crate) k9s_keys: Option<bool>,
+    /// The whole hotbar (#683).
+    #[specta(optional)]
+    pub(crate) hotbar: Option<Vec<HotbarItem>>,
 }
 
 impl Settings {
@@ -622,6 +632,9 @@ impl Settings {
         }
         if let Some(v) = patch.k9s_keys {
             self.k9s_keys = v;
+        }
+        if let Some(v) = patch.hotbar {
+            self.hotbar = hotbar::normalized(v);
         }
         for (id, mut ctx) in patch.contexts.unwrap_or_default() {
             // The mode has its own command (#338).

@@ -37,6 +37,7 @@ import { settings, zoomIn, zoomOut, zoomReset } from "./settings.svelte";
 import { unsaved } from "./unsaved.svelte";
 import { refresh } from "./app.svelte";
 import { goBack, goForward } from "./navigation.svelte";
+import { hotbarItems, pickHotbar } from "./hotbar.svelte";
 
 export const keyboard = $state({
   palette: false,
@@ -254,6 +255,10 @@ export function handleKey(e: KeyboardEvent) {
       if (view) done(e, () => setView(view));
       return;
     }
+    case "hotbar":
+      // Ctrl/Cmd+Alt+1…9 (#683): the digit's index, whatever the layout typed.
+      if (hotbarItems()[hit.index]) done(e, () => pickHotbar(hit.index + 1));
+      return;
     case "keepBerth":
       return done(e, () => toggleBerth(app.view));
     case "widen":

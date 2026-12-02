@@ -63,6 +63,8 @@ import HideClusterDialog from "./components/HideClusterDialog.svelte";
 import RemoveContextDialog from "./components/clusterMenu/RemoveContextDialog.svelte";
 import RenameClusterDialog from "./components/clusterMenu/RenameClusterDialog.svelte";
 import { removeDialog, renameDialog } from "./stores/clusterMenu.svelte";
+import HotbarLabelDialog from "./components/hotbar/HotbarLabelDialog.svelte";
+import { labelDialog } from "./stores/hotbar.svelte";
 import HealthCheck from "./components/HealthCheck.svelte";
 import HelmView from "./components/helm/HelmView.svelte";
 import MetricsInstallDialog from "./components/helm/MetricsInstallDialog.svelte";
@@ -203,6 +205,8 @@ export const DIALOGS: Slot[] = [
   // The cluster tree's menu (#681): Rename… and Remove from kubeconfig….
   slot(RenameClusterDialog, { when: () => renameDialog.id !== "", key: () => renameDialog.id }),
   slot(RemoveContextDialog, { when: () => removeDialog.id !== "", key: () => removeDialog.id }),
+  // The cluster hotbar (#683): Edit label….
+  slot(HotbarLabelDialog, { when: () => labelDialog.id !== "", key: () => labelDialog.id }),
 ];
 
 /** Event subscriptions, made before the first watch starts; each returns its unlisten. */

@@ -35,6 +35,7 @@ test("right-click opens the cluster's menu with its items", async ({
   await expect(menu(page).getByRole("menuitem")).toHaveText([
     "Connect",
     "Open in new window",
+    "Add to hotbar",
     "Rename…",
     "Appearance ›",
     "Cluster settings…",
