@@ -96,9 +96,8 @@ test("Rename names the group in the tree and the catalog, keeps the path in the 
     page.locator('[data-testid="catalog-row"][data-context="prod"] [data-testid="catalog-source-name"]'),
   ).toHaveText("Home");
 
-  // Still there after a restart (the backend keeps it).
-  await page.reload();
-  await expect(header(page, TEAM)).toHaveText("Team cluster");
+  // (A restart is the QA scenario `group-menu`; the backend's own test
+  // checks that settings.json keeps the names.)
 
   // Empty: back to the file name.
   await rightClick(page, TEAM);
