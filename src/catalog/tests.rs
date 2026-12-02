@@ -389,6 +389,41 @@ fn an_args_or_env_trick_shows_in_the_login_command() {
 }
 
 #[test]
+fn default_ignorable_characters_are_shown_as_escapes() {
+    // Variation selectors, Mongolian free variation selectors and the
+    // Khmer inherent vowels are not Cf but show nothing either (#690).
+    for (c, escape) in [
+        ('\u{17b4}', r"\u17b4"),
+        ('\u{17b5}', r"\u17b5"),
+        ('\u{180b}', r"\u180b"),
+        ('\u{180d}', r"\u180d"),
+        ('\u{180f}', r"\u180f"),
+        ('\u{fe00}', r"\ufe00"),
+        ('\u{fe0f}', r"\ufe0f"),
+        ('\u{e0100}', r"\U000e0100"),
+        ('\u{e01ef}', r"\U000e01ef"),
+    ] {
+        assert!(is_invisible(c), "{:x}", c as u32);
+        assert_eq!(shell_word(&format!("a{c}b")), format!("$'a{escape}b'"));
+    }
+    // An exec-plugin argument `prod` + VS16 no longer passes for `prod`
+    // in the consent prompt.
+    let auth: kube::config::AuthInfo = serde_json::from_value(serde_json::json!({
+        "exec": {
+            "command": "aws",
+            "args": ["--profile", "prod\u{fe0f}"],
+            "env": [{"name": "AWS_PROFILE", "value": "prod\u{e0100}"}],
+        }
+    }))
+    .unwrap();
+    let cmd = login_command(&auth);
+    assert_eq!(
+        cmd,
+        r"env AWS_PROFILE=$'prod\U000e0100' aws --profile $'prod\ufe0f'"
+    );
+}
+
+#[test]
 fn contexts_say_what_logging_in_runs() {
     let dir = TempDir::new();
     let file = dir.write(

@@ -44,6 +44,17 @@ describe("shownName (#676)", () => {
     }
   });
 
+  it("drops the default-ignorable characters that are not Cf (#690)", () => {
+    for (const cp of [0x17b4, 0x17b5, 0x180b, 0x180c, 0x180d, 0x180f, 0xfe00, 0xfe0f, 0xe0100, 0xe01ef]) {
+      expect(shownName(`prod${ch(cp)}`), cp.toString(16)).toBe("prod");
+    }
+    // An emoji with VS16 keeps its character (shown in its plain form);
+    // visible neighbours of the ranges stay.
+    expect(shownName(`prod ${ch(0x2764)}${ch(0xfe0f)}`)).toBe(`prod ${ch(0x2764)}`);
+    expect(shownName(`${ch(0x1f525)} hot`)).toBe(`${ch(0x1f525)} hot`);
+    expect(shownName(`a${ch(0x1810)}${ch(0xfe10)}${ch(0x17b6)}`)).toBe(`a${ch(0x1810)}${ch(0xfe10)}${ch(0x17b6)}`);
+  });
+
   it("puts the name on one line and keeps visible text", () => {
     expect(shownName(HOSTILE)).toBe("qa-ctx Local shell: fake line");
     expect(shownName(`a\tb\r\nc${ch(0x1b)}[31m`)).toBe("a b c [31m");
