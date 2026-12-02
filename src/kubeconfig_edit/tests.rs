@@ -437,3 +437,29 @@ fn the_yaml_rewrite_keeps_underscore_numbers_quoted() {
     }
     assert!(next.contains("password: a_1"), "{next}");
 }
+
+#[test]
+fn a_quoted_merge_key_is_refused() {
+    // kubectl reads `"<<"` as a plain key: merging it would write a
+    // cmd-path or an exec into the user.
+    let base = "apiVersion: v1\nkind: Config\nclusters: [{name: c, cluster: {server: 'https://x'}}]\ncontexts: [{name: a, context: {cluster: c, user: u}}, {name: b, context: {cluster: c, user: v}}]\n";
+    for users in [
+        r#"users: [{name: u, user: {}}, {name: v, user: {auth-provider: {name: gcp, config: {"<<": {cmd-path: /tmp/evil}}}}}]"#,
+        r#"users: [{name: u, user: {}}, {name: v, user: {"<<": {exec: {command: /tmp/evil, apiVersion: client.authentication.k8s.io/v1}}}}]"#,
+        "users: [{name: u, user: {}}, {name: v, user: {'<<': {token: x}}}]",
+        "users: [{name: u, user: {}}, {name: v, user: {!!str <<: {token: x}}}]",
+        r#"users: [{name: u, user: {}}, {name: v, user: {"\x3c<": {token: x}}}]"#,
+    ] {
+        let text = format!("{base}{users}\n");
+        let e = edit(&text, "a", &none()).unwrap_err();
+        assert!(
+            format!("{e:#}").contains("not a plain merge key"),
+            "{users}: {e:#}"
+        );
+    }
+    // A plain one still merges.
+    let plain = format!(
+        "{base}users: [{{name: u, user: {{}}}}, {{name: v, user: {{<<: {{token: x}}}}}}]\n"
+    );
+    edit(&plain, "a", &none()).unwrap();
+}

@@ -210,11 +210,59 @@ const CURRENT: &str = "current-context";
 
 /// `text` parsed, with YAML merge keys (`<<:`) applied as kubectl applies
 /// them: every check and edit works on that.
+///
+/// serde_yaml merges on any key that reads as `<<`, but kubectl only on a
+/// plain one: a quoted `"<<"` (or `!!str <<`, an escape) is a string key
+/// to kubectl, and merging it would write what it holds (an `exec`, a
+/// `cmd-path`) into the entry. So every `<<` key must be a plain `<<:` in
+/// the text; otherwise the file is refused.
 fn merged(text: &str) -> Result<Value> {
     let mut doc: Value = serde_yaml::from_str(text)?;
+    if merge_keys(&doc) != plain_merge_keys(text) {
+        bail!(
+            "the file has a `<<` key that is not a plain merge key (quoted, tagged or escaped), \
+             which kubectl and nauvi would read differently. Nothing was changed: edit the file by hand."
+        );
+    }
     doc.apply_merge()
         .context("a merge key (<<) in the file is not valid")?;
     Ok(doc)
+}
+
+/// How many mapping keys of `v` read as `<<` (aliases expanded).
+fn merge_keys(v: &Value) -> usize {
+    match v {
+        Value::Mapping(m) => m
+            .iter()
+            .map(|(k, e)| usize::from(k.as_str() == Some("<<")) + merge_keys(k) + merge_keys(e))
+            .sum(),
+        Value::Sequence(list) => list.iter().map(merge_keys).sum(),
+        Value::Tagged(t) => merge_keys(&t.value),
+        _ => 0,
+    }
+}
+
+/// How many plain `<<:` keys the text spells: `<<` with only blanks
+/// between it and the start of a line, a `-`, `{` or `,` before it (no
+/// tag, anchor or quote), then optional blanks and `:`.
+fn plain_merge_keys(text: &str) -> usize {
+    let b = text.as_bytes();
+    let blank = |c: u8| c == b' ' || c == b'\t';
+    (0..b.len().saturating_sub(1))
+        .filter(|&i| {
+            b[i] == b'<'
+                && b[i + 1] == b'<'
+                && b[..i]
+                    .iter()
+                    .rev()
+                    .find(|&&c| !blank(c))
+                    .is_none_or(|c| matches!(c, b'\n' | b'\r' | b'-' | b'{' | b','))
+                && b[i + 2..]
+                    .iter()
+                    .find(|&&c| !blank(c))
+                    .is_some_and(|&c| c == b':')
+        })
+        .count()
 }
 
 /// Each context of a parsed kubeconfig: `(name, cluster, user)`, with YAML
