@@ -162,7 +162,10 @@ describe("cluster hotbar", { timeout: 10 * 60_000 }, () => {
 
   it("drag and Alt+↓ reorder; Remove from hotbar from the item's menu", T, async () => {
     const { app } = s;
-    // Drag the third above the first.
+    // Drag the third above the first. What the page saw, for a failure.
+    await app.js(`window.__hotbarEvents = [];
+      for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel", "mousedown", "mouseup", "click", "dragstart", "lostpointercapture"])
+        document.addEventListener(t, (e) => window.__hotbarEvents.push(t + ":" + (e.target?.dataset?.cluster ?? e.target?.tagName) + ":" + Math.round(e.clientY) + (e.defaultPrevented ? ":p" : "")), true);`);
     const from = await app.find({ css: itemSel(NOWHERE) });
     const to = await app.find({ css: itemSel(CONTEXT) });
     const r = await to.getRect();
@@ -174,7 +177,12 @@ describe("cluster hotbar", { timeout: 10 * 60_000 }, () => {
       .move({ origin: to, x: 0, y: -Math.floor(r.height / 2) + 4, duration: 300 })
       .release()
       .perform();
-    await app.waitFor(async () => (await order(app))[0] === NOWHERE, { message: "dragged to the top" });
+    try {
+      await app.waitFor(async () => (await order(app))[0] === NOWHERE, { message: "dragged to the top" });
+    } catch (e) {
+      const seen = await app.js("return (window.__hotbarEvents || []).filter((x, i, a) => !x.startsWith('pointermove') || !a[i - 1]?.startsWith('pointermove')).join(' ')");
+      throw new Error(`${e.message}; events: ${seen}`);
+    }
     assert.deepEqual(await order(app), [NOWHERE, CONTEXT, ALIAS]);
 
     // Keyboard: Alt+↓ on the focused item.
