@@ -174,6 +174,12 @@
        a dialog but quicker (#619); no exit, so a pick is never kept
        waiting. Nothing under reduced motion (app.css). */
     animation: menu-in var(--dur-2) var(--ease-out);
+    /* A compositing layer of its own (#694). WebKitGTK paints the overlay
+       scrollbars of a scroller without one (the sidebar's) after the rest
+       of the page's layer, whatever the z-index, so they showed as a line
+       through a menu that crosses them; a layer of its own is drawn above
+       that. Without it the menu has one only while it animates in. */
+    will-change: transform;
   }
   @keyframes menu-in {
     from {
