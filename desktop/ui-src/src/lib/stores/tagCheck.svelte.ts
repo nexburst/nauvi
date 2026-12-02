@@ -87,39 +87,80 @@ export function showImageColumn(kind: ResourceKind) {
     updateKind(kind.id, { shown: [...shown, "image"] });
 }
 
+/** An automatic check's limits (#685): what this arming of the list
+ *  already tried, and how many more images it may send. */
+export interface AutoCheck {
+  tried: ReadonlySet<string>;
+  budget: number;
+}
+
+/** What an automatic check did: the images it offered the backend, and
+ *  whether the arming must stop (skipped images, a host not allowed, a
+ *  refusal or an error: running again would answer nothing new). */
+export interface AutoOutcome {
+  tried: string[];
+  sent: number;
+  stop: boolean;
+}
+
 /**
  * Check the images of `rows`: plan (distinct, capped), ask for consent
  * naming every host when one is not allowed yet, then ask the registries.
  *
  * `auto` is the check a list runs on its own when it opens (#685): it asks
- * only the images not answered in the last ten minutes, never prompts (a
- * host not allowed ends it without a word) and leaves the columns alone.
+ * only the images not answered in the last ten minutes nor tried in this
+ * arming, at most `auto.budget` of them, never prompts (a host not allowed
+ * ends it without a word) and leaves the columns alone. The backend
+ * refuses it (an empty plan) unless automatic checks are on in the
+ * current settings.
  */
-export async function checkRows(kind: ResourceKind, rows: readonly Row[], context: string, refresh = false, auto = false) {
-  if (tagChecks.busy) return;
+export async function checkRows(
+  kind: ResourceKind,
+  rows: readonly Row[],
+  context: string,
+  refresh = false,
+  auto: AutoCheck | null = null,
+): Promise<AutoOutcome> {
+  const outcome: AutoOutcome = { tried: [], sent: 0, stop: false };
+  if (tagChecks.busy) return outcome;
   const byRow = rows.map((row) => ({ row, keys: rowRefs(kind, row).map(imageKey) }));
   const images = [...new Set(byRow.flatMap((r) => r.keys))];
   if (images.length === 0) {
     if (!auto) setNote(kind.id, "No images to check in this view.");
-    return;
+    return outcome;
   }
-  const ask = auto ? notCached(images) : images;
+  const ask = auto ? notCached(images).filter((k) => !auto.tried.has(k)) : images;
   const cached = auto ? images.filter((k) => !ask.includes(k) && tagChecks.results.has(k)) : [];
+  outcome.tried = ask;
   tagChecks.busy = kind.id;
   try {
     let plan: TagCheckPlan = { images: [], skipped: 0, hosts: [], needs_consent: [] };
-    if (ask.length > 0) plan = await commands.cmdRegistryTagsPlan(ask);
+    if (ask.length > 0) plan = await commands.cmdRegistryTagsPlan(ask, !!auto);
+    if (auto) {
+      // One arming, one check's worth of images.
+      const over = Math.max(0, plan.images.length - auto.budget);
+      if (over > 0) plan = { ...plan, images: plan.images.slice(0, auto.budget), skipped: plan.skipped + over };
+      // Fewer planned than offered: skipped, or refused (turned off).
+      outcome.stop = plan.images.length + over < ask.length || plan.skipped > 0;
+      // A host not allowed, or refused by the backend: nothing is asked
+      // and the list says nothing.
+      if (plan.needs_consent.length > 0 || (ask.length > 0 && plan.images.length === 0)) {
+        outcome.stop = true;
+        return outcome;
+      }
+      outcome.sent = plan.images.length;
+    }
     if (plan.needs_consent.length > 0) {
-      if (auto) return;
       const answer = await new Promise<"once" | "always" | null>((resolve) => {
         tagChecks.consent = { kindId: kind.id, hosts: plan.hosts, run: resolve };
       });
       tagChecks.consent = null;
-      if (!answer) return;
+      if (!answer) return outcome;
       await allowHosts(plan.needs_consent, answer === "always");
     }
     if (!auto) showImageColumn(kind);
-    const asked = plan.images.length > 0 ? await askRegistries(plan.images, refresh) : [];
+    const asked = plan.images.length > 0 ? await askRegistries(plan.images, refresh, !!auto) : [];
+    if (auto && asked.length < plan.images.length) outcome.stop = true;
     for (const r of asked) answered(r);
     const results = new Map(tagChecks.results);
     for (const r of asked) results.set(imageKey(r.image), r);
@@ -142,18 +183,20 @@ export async function checkRows(kind: ResourceKind, rows: readonly Row[], contex
     tagChecks.workloads = all;
     setNote(kind.id, checkNote(out.length, out.filter((r) => r.error).length, plan.skipped));
   } catch (e) {
+    outcome.stop = true;
     setNote(kind.id, `Could not check: ${e}`);
   } finally {
     tagChecks.busy = "";
     tagChecks.progress = null;
   }
+  return outcome;
 }
 
 /**
  * `cmdRegistryTagsCheck`, with `tagChecks.progress` and the badges updated
  * as each image is answered (its `registry-tags-progress` events).
  */
-async function askRegistries(images: string[], refresh: boolean): Promise<TagCheckResult[]> {
+async function askRegistries(images: string[], refresh: boolean, auto: boolean): Promise<TagCheckResult[]> {
   const checkId = `${Date.now()}-${++checkSeq}`;
   const pending = new Set(images);
   tagChecks.progress = { done: 0, total: images.length, waiting: waitingOn(pending) };
@@ -168,7 +211,7 @@ async function askRegistries(images: string[], refresh: boolean): Promise<TagChe
     answered(p.result);
   });
   try {
-    return await commands.cmdRegistryTagsCheck(images, refresh, checkId);
+    return await commands.cmdRegistryTagsCheck(images, refresh, checkId, auto);
   } finally {
     unlisten();
   }

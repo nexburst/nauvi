@@ -608,6 +608,12 @@ impl Settings {
         if let Some(v) = patch.tag_check_on_open {
             self.tag_check_on_open = v;
         }
+        // Automatic checks need "Always allow registry look-ups" (#685):
+        // turning that off clears them too, so turning it back on (or
+        // "Always allow" in a prompt) does not quietly bring them back.
+        if !self.registry_tags {
+            self.tag_check_on_open = false;
+        }
         if let Some(v) = patch.collapsed_sections {
             self.collapsed_sections = unique_ids(v);
         }
@@ -869,6 +875,38 @@ mod tests {
         assert_eq!(s.contexts["kind"].view, "v1/pods");
         assert!(s.contexts["kind"].namespaces.is_empty());
         assert!(!s.contexts["kind"].hide_metrics);
+    }
+
+    #[test]
+    fn turning_registry_look_ups_off_clears_the_automatic_check() {
+        let mut s = Settings::default();
+        s.apply(SettingsPatch {
+            registry_tags: Some(true),
+            tag_check_on_open: Some(true),
+            ..Default::default()
+        });
+        assert!(s.registry_tags && s.tag_check_on_open);
+        s.apply(SettingsPatch {
+            registry_tags: Some(false),
+            ..Default::default()
+        });
+        assert!(!s.tag_check_on_open);
+        // "Always allow" again leaves it off.
+        s.apply(SettingsPatch {
+            registry_tags: Some(true),
+            ..Default::default()
+        });
+        assert!(s.registry_tags && !s.tag_check_on_open);
+        // Without look-ups allowed it cannot be turned on.
+        s.apply(SettingsPatch {
+            registry_tags: Some(false),
+            ..Default::default()
+        });
+        s.apply(SettingsPatch {
+            tag_check_on_open: Some(true),
+            ..Default::default()
+        });
+        assert!(!s.tag_check_on_open);
     }
 
     #[test]

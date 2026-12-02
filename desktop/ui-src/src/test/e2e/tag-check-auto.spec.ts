@@ -57,6 +57,11 @@ test("the setting is off by default and needs Always allow registry look-ups", a
   await section.getByRole("checkbox", { name: "Always allow registry look-ups" }).uncheck();
   await expect(auto).toBeDisabled();
   await expect(auto).not.toBeChecked();
+  // ...and cleared: turning Always allow back on leaves it off.
+  await section.getByRole("checkbox", { name: "Always allow registry look-ups" }).check();
+  await expect(auto).toBeEnabled();
+  await expect(auto).not.toBeChecked();
+  await expect.poll(() => page.evaluate(() => window.__fake.cluster.settings.tag_check_on_open)).toBe(false);
 });
 
 test("opening Pods shows the badges without a click; reopening within ten minutes asks nothing", async ({ page }) => {
@@ -183,4 +188,79 @@ test("with Always allow off, opening a list asks nothing", async ({ page }) => {
   expect(await fake.calls("cmdRegistryTagsPlan")).toHaveLength(0);
   await expect(page.getByTestId("tag-consent")).toHaveCount(0);
   await expect(checkButton(page)).toBeVisible();
+});
+
+test("the backend refuses an automatic check when the setting is off there", async ({ page }) => {
+  // This window still has it on; another window turned it off since.
+  const fake = await openApp(page, autoOn);
+  await fake.setCluster((cluster) => {
+    cluster.settings = { ...cluster.settings, tag_check_on_open: false };
+  }, null);
+  await openKind(page, "Pods");
+  await expect(row(page, "web-1")).toBeVisible();
+  await settle(page);
+  // Asked once, marked automatic, answered with an empty plan; nothing
+  // checked, and the refusal is not tried again.
+  const plans = await fake.calls("cmdRegistryTagsPlan");
+  expect(plans).toHaveLength(1);
+  expect(plans[0].auto).toBe(true);
+  await settle(page);
+  expect(await fake.calls("cmdRegistryTagsPlan")).toHaveLength(1);
+  expect(await fake.calls("cmdRegistryTagsCheck")).toHaveLength(0);
+  await expect(page.getByTestId("tag-badge")).toHaveCount(0);
+
+  // A click is not automatic: it is planned and checked.
+  await checkButton(page).click();
+  await expect(badge(page, "web-1")).toBeVisible();
+  expect((await fake.lastCall("cmdRegistryTagsPlan")).auto).toBe(false);
+  expect((await fake.lastCall("cmdRegistryTagsCheck")).auto).toBe(false);
+});
+
+test("one opening checks at most 50 images, once, however many the list has", async ({ page }) => {
+  const fake = await openApp(page, (cluster) => {
+    cluster.settings = { ...cluster.settings, registry_tags: true, tag_check_on_open: true };
+    cluster.settings.kinds["v1/pods"] = { sort_key: "", sort_desc: false, hidden: [], shown: ["image"], widths: {}, order: [], custom: [] };
+    cluster.registryTagsStepMs = 1;
+    const kind = cluster.kinds.find((k) => k.id === "v1/pods")!;
+    const at = kind.columns.findIndex((c) => c.kind === "image");
+    const db = cluster.rows["v1/pods"].find((r) => r.name === "db-0")!;
+    // 1,000 pods, each with its own image.
+    cluster.rows["v1/pods"] = Array.from({ length: 1000 }, (_, i) => {
+      const cells = [...db.cells];
+      cells[0] = `app-${i}`;
+      cells[at] = `app${i}:1.0\ndocker.io/library/app${i}:1.0`;
+      return { ...db, key: `demo/app-${i}`, name: `app-${i}`, cells };
+    });
+  });
+  await openKind(page, "Pods");
+  await expect(row(page, "app-0")).toBeVisible();
+  await expect.poll(async () => (await fake.calls("cmdRegistryTagsCheck")).length).toBe(1);
+  // Past the tail and several waits: no further run.
+  await page.waitForTimeout(4500);
+  expect(await fake.calls("cmdRegistryTagsPlan")).toHaveLength(1);
+  const checks = await fake.calls("cmdRegistryTagsCheck");
+  expect(checks).toHaveLength(1);
+  expect((checks[0].images as string[]).length).toBeLessThanOrEqual(50);
+  expect(fake.errors).toEqual([]);
+});
+
+test("a list that opens with no images is disarmed: a pod added later is not checked", async ({ page }) => {
+  const fake = await openApp(page, (cluster) => {
+    cluster.settings = { ...cluster.settings, registry_tags: true, tag_check_on_open: true };
+    cluster.settings.kinds["v1/pods"] = { sort_key: "", sort_desc: false, hidden: [], shown: ["image"], widths: {}, order: [], custom: [] };
+    (window as unknown as { __spare: unknown }).__spare = cluster.rows["v1/pods"].filter((r) => r.name === "db-0");
+    cluster.rows["v1/pods"] = [];
+  });
+  await openKind(page, "Pods");
+  await expect.poll(async () => (await fake.calls("cmdWatchStart")).length).toBeGreaterThan(0);
+  await expect(rows(page)).toHaveCount(0);
+  // Longer than the tail (3 s) after the list showed it has no images.
+  await page.waitForTimeout(3500);
+  await page.evaluate(() =>
+    window.__fake.emitWatchBatch({ applied: (window as unknown as { __spare: import("../../lib/bindings").ResourceRow[] }).__spare }),
+  );
+  await expect(row(page, "db-0")).toBeVisible();
+  await settle(page);
+  expect(await fake.calls("cmdRegistryTagsPlan")).toHaveLength(0);
+  expect(await fake.calls("cmdRegistryTagsCheck")).toHaveLength(0);
 });

@@ -47,7 +47,7 @@
     error = "";
     report = null;
     try {
-      const plan = await commands.cmdRegistryTagsPlan([image]);
+      const plan = await commands.cmdRegistryTagsPlan([image], false);
       if (id !== seq) return;
       if (plan.needs_consent.length > 0) {
         loading = false;

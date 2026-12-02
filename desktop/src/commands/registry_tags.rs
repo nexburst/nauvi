@@ -8,7 +8,7 @@
 //! (`TagCache`). See `nauvi::registry_tags` for the host checks and the
 //! limits of a check.
 
-use crate::settings::SettingsStore;
+use crate::settings::{Settings, SettingsStore};
 use crate::state::{Cluster, WindowEmitter};
 use nauvi::registry_tags::{
     check_images, image_host, plan_check, pod_template_owner, shown_registry, workload_images,
@@ -96,15 +96,33 @@ pub(crate) async fn cmd_workload_images(
     Ok(workload_images(&value))
 }
 
+/// Whether a check may run: always for a click; for an automatic one
+/// (`auto`, "Check for updates when a list opens", #685) only while both
+/// "Always allow registry look-ups" and that setting are on now. Each
+/// window loads the settings once, so another window's list may still
+/// think they are on: the backend has the last word.
+fn may_check(settings: &Settings, auto: bool) -> bool {
+    !auto || (settings.registry_tags && settings.tag_check_on_open)
+}
+
 /// What a check of `images` would ask (distinct images, capped) and which
-/// of its hosts the user has not allowed yet. Asks nothing.
+/// of its hosts the user has not allowed yet. Asks nothing. With `auto`
+/// set and automatic checks off, an empty plan.
 #[tauri::command]
 #[specta::specta]
 pub(crate) fn cmd_registry_tags_plan(
     settings: State<'_, Arc<SettingsStore>>,
     images: Vec<String>,
+    auto: bool,
 ) -> TagCheckPlan {
-    plan_check(&images, allowed(settings.get().registry_tags))
+    plan_for(&settings.get(), &images, auto)
+}
+
+fn plan_for(settings: &Settings, images: &[String], auto: bool) -> TagCheckPlan {
+    if !may_check(settings, auto) {
+        return TagCheckPlan::default();
+    }
+    plan_check(images, allowed(settings.registry_tags))
 }
 
 /// "Allow" in the prompt: `hosts` may be asked until the app quits.
@@ -136,7 +154,9 @@ pub(crate) struct RegistryTagsProgress {
 /// "Check for updates" on a list: the newer tags of each distinct image of
 /// `images` (at most `MAX_IMAGES`, `CONCURRENCY` at a time). Hosts not
 /// allowed are not asked; their rows say so. Each answer is also sent as a
-/// `RegistryTagsProgress` event named `check_id` as it comes.
+/// `RegistryTagsProgress` event named `check_id` as it comes. With `auto`
+/// set and automatic checks off (#685), nothing is asked and the answer
+/// is empty.
 #[tauri::command]
 #[specta::specta]
 pub(crate) async fn cmd_registry_tags_check(
@@ -145,8 +165,14 @@ pub(crate) async fn cmd_registry_tags_check(
     images: Vec<String>,
     refresh: bool,
     check_id: String,
+    auto: bool,
 ) -> Result<Vec<TagCheckResult>, String> {
-    let setting = settings.get().registry_tags;
+    let current = settings.get();
+    if !may_check(&current, auto) {
+        tracing::info!("automatic tag check refused: it is turned off");
+        return Ok(Vec::new());
+    }
+    let setting = current.registry_tags;
     let out = WindowEmitter::new(window.app_handle().clone(), window.label().to_string());
     let progress = |done: usize, total: usize, result: &TagCheckResult| {
         out.emit(RegistryTagsProgress {
@@ -178,4 +204,44 @@ pub(crate) async fn cmd_pod_template_owner(
     pod_template_owner(&client, &namespace, &pod)
         .await
         .map_err(|e| nauvi::error_text(&e))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn settings(registry_tags: bool, tag_check_on_open: bool) -> Settings {
+        Settings {
+            registry_tags,
+            tag_check_on_open,
+            ..Settings::default()
+        }
+    }
+
+    #[test]
+    fn automatic_checks_are_refused_unless_both_settings_are_on() {
+        let images = vec!["nginx:1.27".to_string(), "redis:7".to_string()];
+        for (tags, on_open) in [(false, false), (false, true), (true, false)] {
+            let s = settings(tags, on_open);
+            assert!(!may_check(&s, true), "{tags} {on_open}");
+            let plan = plan_for(&s, &images, true);
+            assert!(plan.images.is_empty() && plan.hosts.is_empty());
+            assert!(plan.needs_consent.is_empty() && plan.skipped == 0);
+        }
+        let s = settings(true, true);
+        assert!(may_check(&s, true));
+        assert_eq!(plan_for(&s, &images, true).images.len(), 2);
+    }
+
+    #[test]
+    fn a_click_is_planned_whatever_the_automatic_setting() {
+        let images = vec!["nginx:1.27".to_string()];
+        let s = settings(true, false);
+        assert!(may_check(&s, false));
+        assert_eq!(plan_for(&s, &images, false).images.len(), 1);
+        // Without look-ups allowed the plan names the host to ask about.
+        let plan = plan_for(&settings(false, false), &images, false);
+        assert_eq!(plan.images.len(), 1);
+        assert!(!plan.needs_consent.is_empty());
+    }
 }

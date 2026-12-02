@@ -212,6 +212,8 @@ export function applyPatch(settings: Settings, patch: SettingsPatch): Settings {
   if (patch.kubectl_match != null) next.kubectl_match = patch.kubectl_match;
   if (patch.registry_tags != null) next.registry_tags = patch.registry_tags;
   if (patch.tag_check_on_open != null) next.tag_check_on_open = patch.tag_check_on_open;
+  // As the backend: automatic checks need registry look-ups (#685).
+  if (!next.registry_tags) next.tag_check_on_open = false;
   if (patch.collapsed_sections != null)
     next.collapsed_sections = [...new Set(patch.collapsed_sections.filter(Boolean))];
   if (patch.open_more_sections != null)

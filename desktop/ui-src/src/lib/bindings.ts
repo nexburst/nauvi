@@ -576,14 +576,17 @@ export const commands = {
 	 *  "Check for updates" on a list: the newer tags of each distinct image of
 	 *  `images` (at most `MAX_IMAGES`, `CONCURRENCY` at a time). Hosts not
 	 *  allowed are not asked; their rows say so. Each answer is also sent as a
-	 *  `RegistryTagsProgress` event named `check_id` as it comes.
+	 *  `RegistryTagsProgress` event named `check_id` as it comes. With `auto`
+	 *  set and automatic checks off (#685), nothing is asked and the answer
+	 *  is empty.
 	 */
-	cmdRegistryTagsCheck: (images: string[], refresh: boolean, checkId: string, options?: InvokeOptions) => __TAURI_INVOKE<TagCheckResult[]>("cmd_registry_tags_check", { images, refresh, checkId }, options),
+	cmdRegistryTagsCheck: (images: string[], refresh: boolean, checkId: string, auto: boolean, options?: InvokeOptions) => __TAURI_INVOKE<TagCheckResult[]>("cmd_registry_tags_check", { images, refresh, checkId, auto }, options),
 	/**
 	 *  What a check of `images` would ask (distinct images, capped) and which
-	 *  of its hosts the user has not allowed yet. Asks nothing.
+	 *  of its hosts the user has not allowed yet. Asks nothing. With `auto`
+	 *  set and automatic checks off, an empty plan.
 	 */
-	cmdRegistryTagsPlan: (images: string[], options?: InvokeOptions) => __TAURI_INVOKE<TagCheckPlan>("cmd_registry_tags_plan", { images }, options),
+	cmdRegistryTagsPlan: (images: string[], auto: boolean, options?: InvokeOptions) => __TAURI_INVOKE<TagCheckPlan>("cmd_registry_tags_plan", { images, auto }, options),
 	/**
 	 *  The containers and images of a workload's pod template, for its panel
 	 *  (from the cluster only: no registry is asked).

@@ -714,4 +714,37 @@ describe("available tags (#539)", { timeout: 15 * 60_000, skip: SKIP }, () => {
     await app.shot("auto check pods dark");
     await setTheme(app, "light");
   });
+
+  it("turning Always allow off clears the automatic check, and back on leaves it off (#685)", T, async () => {
+    const { app } = s;
+    await app.js("document.activeElement?.blur()");
+    await app.driver.actions().keyDown(Key.CONTROL).sendKeys(",").keyUp(Key.CONTROL).perform();
+    await app.find(byTestId("settings"));
+    await app.js(
+      `Array.from(document.querySelectorAll('[data-testid="settings"] [role="tab"]')).find((t) => t.textContent.trim() === "Clusters")?.click()`,
+    );
+    await app.js(`document.querySelector('[data-testid="registry-tags-settings"]').scrollIntoView({ block: "center" })`);
+    const always = await app.find(By.css("#set-registry-tags"));
+    const auto = await app.find(By.css("#set-tag-check-on-open"));
+    assert.equal(await auto.isSelected(), true, "on from the step before");
+    await always.click();
+    await app.waitFor(async () => profile.settings()?.tag_check_on_open === false || null, { message: "tag_check_on_open cleared" });
+    await always.click();
+    await app.waitFor(async () => profile.settings()?.registry_tags === true || null, { message: "registry_tags on again" });
+    assert.equal(await auto.isEnabled(), true);
+    assert.equal(await auto.isSelected(), false, "not turned back on");
+    await app.shot("auto check cleared");
+    await (await app.find(By.xpath("//*[@data-testid='settings']//button[normalize-space()='Close']"))).click();
+    // A new image, and a list opened: nothing is asked without a click.
+    kubectl(["-n", ns, "run", "qa-auto2", `--image=${authority}/qa/third:1.0`, "--restart=Never"]);
+    const before = registryRequests().length;
+    await app.nav("Deployments");
+    await app.nav("Pods");
+    await app.waitFor(async () => (await app.rows()).some((r) => r.includes("qa-auto2")) || null, {
+      timeout: 30_000,
+      message: "the new pod",
+    });
+    await new Promise((r) => setTimeout(r, 2000));
+    assert.equal(registryRequests().length, before, "nothing asked with the setting off");
+  });
 });
