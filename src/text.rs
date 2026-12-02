@@ -61,14 +61,30 @@ pub fn is_hidden(c: char) -> bool {
 /// isolates, zero-width space and joiners, word joiner, invisible
 /// operators, byte order mark, soft hyphen, tag characters, prepended
 /// concatenation marks…), plus the combining grapheme joiner, the Hangul
-/// fillers and the whole tag block. `INVISIBLE` in
+/// fillers, the whole tag block and the default-ignorable characters that
+/// are not Cf (#690: Khmer inherent vowels, Mongolian free variation
+/// selectors, variation selectors: an emoji's VS16 too, so a red heart
+/// with VS16 shows as the plain U+2764), and the unassigned
+/// default-ignorable code points fonts draw as nothing (U+2065,
+/// U+FFF0-FFF8, U+E0000-E0FFF). `INVISIBLE` in
 /// `desktop/ui-src/src/lib/shownName.ts` is the same set; both are checked
 /// against `src/text_hidden.txt`.
 fn is_invisible_format(c: char) -> bool {
     use unicode_general_category::{get_general_category, GeneralCategory};
     matches!(
         c,
-        '\u{034F}' | '\u{115F}' | '\u{1160}' | '\u{3164}' | '\u{FFA0}' | '\u{E0000}'..='\u{E007F}'
+        '\u{034F}'
+            | '\u{115F}'
+            | '\u{1160}'
+            | '\u{17B4}'..='\u{17B5}'
+            | '\u{180B}'..='\u{180D}'
+            | '\u{180F}'
+            | '\u{2065}'
+            | '\u{3164}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FFA0}'
+            | '\u{FFF0}'..='\u{FFF8}'
+            | '\u{E0000}'..='\u{E0FFF}'
     ) || get_general_category(c) == GeneralCategory::Format
 }
 
@@ -161,10 +177,25 @@ mod tests {
             '\u{3164}',
             '\u{FFFB}',
             '\u{E0041}',
+            '\u{17B4}',
+            '\u{17B5}',
+            '\u{180B}',
+            '\u{180F}',
+            '\u{FE0F}',
+            '\u{E0100}',
+            '\u{E01EF}',
+            '\u{2065}',
+            '\u{FFF0}',
+            '\u{FFF8}',
+            '\u{E0080}',
+            '\u{E0200}',
+            '\u{E0FFF}',
         ] {
             assert!(is_hidden(c), "{:x}", c as u32);
         }
-        for c in ['a', 'é', 'ж', '中', ' ', '-', '\u{2010}'] {
+        for c in [
+            'a', 'é', 'ж', '中', ' ', '-', '\u{2010}', '\u{1810}', '\u{FE10}', '\u{2764}',
+        ] {
             assert!(!is_hidden(c), "{c}");
         }
     }
