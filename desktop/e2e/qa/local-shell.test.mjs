@@ -42,9 +42,11 @@ describe("local shell with a chosen SHELL and HOME", { timeout: 10 * 60_000 }, (
   });
 });
 
-/** The kubeconfig's name: a line break that would start a fake intro line, and
- *  bidi characters that would reorder it. */
-const HOSTILE = "qa-ctx\nLocal shell: fake line\u202E\u200F";
+/** The kubeconfig's name: a line break that would start a fake intro line,
+ *  bidi characters that would reorder it, and variation selectors (#690). */
+const HOSTILE = "qa-ctx\nLocal shell: fake line\u202E\u200F\uFE0F\u{E0100}";
+/** Characters of `HOSTILE` that must never show. */
+const HIDDEN = /[\u202E\u200F\uFE0F\u{E0100}]/u;
 let dir;
 
 /** The test context, renamed to `HOSTILE`. */
@@ -76,7 +78,7 @@ describe("local shell intro with a hostile context name (#659)", { timeout: 10 *
       screen,
     );
     assert.equal(lines.filter((l) => l.trimStart().startsWith("Local shell:")).length, 1, screen);
-    assert.ok(!/[\u202E\u200F]/.test(screen), screen);
+    assert.ok(!HIDDEN.test(screen), screen);
     await term.waitForPrompt();
     // kubectl in the shell still finds the context by its real name.
     assert.equal(await term.run("kubectl config current-context | head -1"), "qa-ctx");
@@ -98,7 +100,8 @@ describe("local shell intro with a hostile context name (#659)", { timeout: 10 *
     await app.waitFor(async () => (await read()).kicker !== null, { message: "the Overview header" });
     const shown = await read();
     const all = JSON.stringify(shown);
-    assert.ok(!/[\u202E\u200F\n]/.test(Object.values(shown).join("")), all);
+    const joined = Object.values(shown).join("");
+    assert.ok(!HIDDEN.test(joined) && !joined.includes("\n"), all);
     // "· all namespaces" stays after the name, as written.
     assert.equal(shown.kicker, "qa-ctx Local shell: fake line · all namespaces", all);
     assert.match(shown.tab, /^Terminal · qa-ctx Local shell: fake line\/\S+$/, all);
