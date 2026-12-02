@@ -107,7 +107,7 @@ other text field.
 | Key | What it does |
 | --- | --- |
 | `Shift+F10` or the menu key | Open the [menu](clusters.md#the-cluster-menu) of the focused cluster or [group header](clusters.md#the-group-menu), or of a hotbar item |
-| `↑` / `↓` on the hotbar | Move between its items |
+| `↑` / `↓`, `Home` / `End` on the hotbar | Move between its items (`Tab` reaches the hotbar once) |
 | `Alt+↑` / `Alt+↓` on the hotbar | Move the focused item up or down |
 
 ## In the sidebar filter

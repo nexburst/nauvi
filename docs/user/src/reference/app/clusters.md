@@ -116,7 +116,8 @@ you pinned to it, so you can switch with one click.
 - Right-click an item (or `Shift+F10`) for **Switch to this cluster**,
   **Edit label…**, **Move up**, **Move down** and **Remove from hotbar**.
   The label is made from the cluster's name (its initials) and has at most
-  4 characters.
+  4 characters. When two made labels are the same, the second gets a number
+  (`KNT`, `KNT2`). A label you typed is shown as you typed it.
 - The bar is hidden while it is empty. Clusters that are hidden or no
   longer in your kubeconfig are not shown on it.
 
