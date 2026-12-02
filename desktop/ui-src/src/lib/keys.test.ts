@@ -61,6 +61,23 @@ describe("bindingFor", () => {
     expect(command(press("3"))).toBe("berth");
   });
 
+  it("switches to a hotbar cluster with Ctrl+Alt+1…9, ⌥⌘1…9 on macOS (#683)", () => {
+    const hit = bindingFor(press("4", { ctrlKey: true, altKey: true, code: "Digit4" }), false);
+    expect(hit?.binding.command).toBe("hotbar");
+    expect(hit?.index).toBe(3);
+    // Option+1 types ¡ on macOS; AZERTY types & without Shift: by the key.
+    expect(bindingFor(press("¡", { metaKey: true, altKey: true, code: "Digit1" }), true)?.index).toBe(0);
+    expect(bindingFor(press("&", { ctrlKey: true, altKey: true, code: "Digit1" }), false)?.index).toBe(0);
+    // Ctrl+1 stays the detail panel's tab, Alt+1 alone nothing.
+    expect(command(press("1", { ctrlKey: true, code: "Digit1" }))).toBe("detailTab");
+    expect(command(press("1", { altKey: true, code: "Digit1" }))).toBe(null);
+    const all = KEYMAP.flatMap((b) => b.keys.map((k) => ({ b: b.command, k })));
+    const clash = all.filter(({ b, k }) => b !== "hotbar" && k.mod && k.alt && /^[1-9]$/.test(k.key));
+    expect(clash).toEqual([]);
+    expect(formatBinding(KEYMAP.find((b) => b.command === "hotbar")!, false)).toEqual(["Ctrl+Alt+1…9"]);
+    expect(formatBinding(KEYMAP.find((b) => b.command === "hotbar")!, true)).toEqual(["⌥⌘1…9"]);
+  });
+
   it("zooms with Mod+= (or Mod++), Mod+- and Mod+0 (#207)", () => {
     expect(command(press("=", { ctrlKey: true }))).toBe("zoomIn");
     expect(command(press("+", { ctrlKey: true, shiftKey: true }))).toBe("zoomIn");

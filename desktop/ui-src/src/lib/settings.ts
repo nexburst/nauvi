@@ -3,6 +3,7 @@
 
 import type {
   ContextInfo,
+  HotbarItem_Serialize as HotbarItem,
   ContextSettings_Serialize,
   ImageSecuritySettings_Serialize as ImageSecuritySettings,
   KindSettings_Serialize,
@@ -86,6 +87,8 @@ export interface SettingsPatch {
   image_security?: ImageSecuritySettings;
   /** The k9s keys that clash with nauvi's own (#575). */
   k9s_keys?: boolean;
+  /** The cluster hotbar, the whole list (#683). */
+  hotbar?: HotbarItem[];
 }
 
 /** What the app uses until the backend answers (and if it never does). */
@@ -142,6 +145,7 @@ export function defaultSettings(): Settings {
       kev_download: false,
     },
     k9s_keys: false,
+    hotbar: [],
   };
 }
 
@@ -229,6 +233,7 @@ export function applyPatch(settings: Settings, patch: SettingsPatch): Settings {
   if (patch.k9s_keys != null) next.k9s_keys = patch.k9s_keys;
   if (patch.tips_left != null) next.tips_left = Math.max(0, Math.min(TIPS_SESSIONS, patch.tips_left));
   if (patch.image_security != null) next.image_security = patch.image_security;
+  if (patch.hotbar != null) next.hotbar = patch.hotbar;
   return next;
 }
 

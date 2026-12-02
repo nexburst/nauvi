@@ -56,6 +56,8 @@ export interface ClusterFacts {
   hidden: boolean;
   /** Why it cannot be hidden here (`""`: it can). */
   hideProblem: string;
+  /** Pinned to the cluster hotbar (#683). */
+  inHotbar?: boolean;
 }
 
 /** What the items do. */
@@ -70,6 +72,8 @@ export interface ClusterActions {
   hide(): void;
   unhide(): void;
   removeFromKubeconfig(): void;
+  /** Add to hotbar, or Remove from hotbar (#683). */
+  hotbar?(): void;
 }
 
 /** The items of cluster `c`'s menu. */
@@ -106,6 +110,15 @@ export function clusterMenuItems(
       group: "connection",
       run: act.openWindow,
     },
+  );
+  if (act.hotbar)
+    items.push({
+      id: c.inHotbar ? "hotbar-remove" : "hotbar-add",
+      label: c.inHotbar ? "Remove from hotbar" : "Add to hotbar",
+      group: "connection",
+      run: act.hotbar,
+    });
+  items.push(
     { id: "rename", label: "Rename…", group: "edit", run: act.rename },
     {
       id: "appearance",

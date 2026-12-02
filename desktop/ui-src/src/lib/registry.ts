@@ -67,6 +67,8 @@ import HideGroupDialog from "./components/groupMenu/HideGroupDialog.svelte";
 import RemoveSourceDialog from "./components/groupMenu/RemoveSourceDialog.svelte";
 import RenameGroupDialog from "./components/groupMenu/RenameGroupDialog.svelte";
 import { hideGroupDialog, removeSourceDialog, renameGroupDialog } from "./stores/groupMenu.svelte";
+import HotbarLabelDialog from "./components/hotbar/HotbarLabelDialog.svelte";
+import { labelDialog } from "./stores/hotbar.svelte";
 import HealthCheck from "./components/HealthCheck.svelte";
 import HelmView from "./components/helm/HelmView.svelte";
 import MetricsInstallDialog from "./components/helm/MetricsInstallDialog.svelte";
@@ -211,6 +213,8 @@ export const DIALOGS: Slot[] = [
   slot(RenameGroupDialog, { when: () => renameGroupDialog.source !== null, key: () => renameGroupDialog.source }),
   slot(HideGroupDialog, { when: () => hideGroupDialog.source !== null }),
   slot(RemoveSourceDialog, { when: () => removeSourceDialog.source !== null, key: () => removeSourceDialog.source }),
+  // The cluster hotbar (#683): Edit label….
+  slot(HotbarLabelDialog, { when: () => labelDialog.id !== "", key: () => labelDialog.id }),
 ];
 
 /** Event subscriptions, made before the first watch starts; each returns its unlisten. */

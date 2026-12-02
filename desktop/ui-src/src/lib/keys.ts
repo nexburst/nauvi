@@ -36,6 +36,7 @@ export type Command =
   | "chart"
   | "berth"
   | "keepBerth"
+  | "hotbar"
   | "widen"
   | "newLocalShell"
   | "refresh"
@@ -132,6 +133,15 @@ export const KEYMAP: Binding[] = [
     group: "General",
   },
   { command: "keepBerth", keys: [{ key: "p" }], label: "Pin this view, or unpin it", group: "General" },
+  // The cluster hotbar (#683). By the physical key too: Option+1 types ¡
+  // on macOS, and AZERTY needs Shift for its digits.
+  {
+    command: "hotbar",
+    keys: Array.from({ length: 9 }, (_, i) => ({ key: String(i + 1), mod: true, alt: true, code: `Digit${i + 1}` })),
+    display: ["Mod+Alt+1…9"],
+    label: "Switch to a cluster on the hotbar",
+    group: "General",
+  },
   { command: "widen", keys: [{ key: "w" }], label: "Give the object the whole sheet, or the table back", group: "Detail panel" },
   {
     command: "focusFilter",
@@ -427,7 +437,12 @@ export function formatKey(k: Key, mac: boolean): string {
 /** Every way to press `b`, for the help overlay (none: off with this setting). */
 export function formatBinding(b: Binding, mac: boolean, k9s = false): string[] {
   if (b.display) {
-    return b.display.map((d) => d.replace("Mod+", mac ? "⌘" : "Ctrl+").replace("Shift+", mac ? "⇧" : "Shift+"));
+    return b.display.map((d) =>
+      d
+        .replace("Mod+Alt+", mac ? "⌥⌘" : "Ctrl+Alt+")
+        .replace("Mod+", mac ? "⌘" : "Ctrl+")
+        .replace("Shift+", mac ? "⇧" : "Shift+"),
+    );
   }
   // `?` is typed with Shift anyway; lower-case letters read better as typed.
   // In KEYMAP's order on every platform: ⌃` before ⌘J, as in VS Code (#592).

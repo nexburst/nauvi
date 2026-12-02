@@ -3,6 +3,7 @@
   import Header from "./lib/components/Header.svelte";
   import Sidebar from "./lib/components/Sidebar.svelte";
   import Berths from "./lib/components/Berths.svelte";
+  import Hotbar from "./lib/components/hotbar/Hotbar.svelte";
   import { chart, closeChart } from "./lib/stores/chart.svelte";
   import Footer from "./lib/components/Footer.svelte";
   import Toolbar from "./lib/components/Toolbar.svelte";
@@ -65,6 +66,7 @@
 
 <Header />
 <div class="main" class:hidden={dock.maximized}>
+  <Hotbar />
   <Berths />
   <div class="stage" class:wide={chart.wide}>
   <Sidebar />
