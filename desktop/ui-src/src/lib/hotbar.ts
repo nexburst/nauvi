@@ -2,7 +2,7 @@
 // edge of the window, for one-click switching. The list is in the settings
 // (`hotbar` in settings.rs); this is its pure logic.
 
-import type { HotbarItem } from "./bindings";
+import type { HotbarItem_Serialize as HotbarItem } from "./bindings";
 import { shownName } from "./shownName";
 
 export type { HotbarItem };

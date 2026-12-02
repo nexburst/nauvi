@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { FakeCluster } from "../fixtures/cluster";
-import { openApp } from "./helpers";
+import { openApp, openKind } from "./helpers";
 
 // The cluster hotbar (#683): pin from the cluster menu, switch by click or
 // Ctrl+Alt+digit, reorder by drag or Alt+↑/↓, relabel, unpin; kept in the
@@ -10,6 +10,7 @@ import { openApp } from "./helpers";
 const node = (page: Page, id: string) => page.locator(`[data-testid="cluster-node"][data-cluster="${id}"]`);
 const bar = (page: Page) => page.getByTestId("hotbar");
 const items = (page: Page) => bar(page).getByTestId("hotbar-item");
+const labels = (page: Page) => items(page).locator(".label");
 const hot = (page: Page, id: string) => bar(page).locator(`[data-cluster="${id}"]`);
 const menu = (page: Page) => page.getByTestId("context-menu");
 const menuItem = (page: Page, name: string) => menu(page).getByRole("menuitem", { name, exact: true });
@@ -41,7 +42,7 @@ test("pin from the cluster menu, switch by click and shortcut, unpin; hidden whe
     ],
   });
   // Short labels made from the names, the one shown marked, a state dot each.
-  await expect(items(page)).toHaveText(["1KD", "2PR", "3SEW"]);
+  await expect(labels(page)).toHaveText(["KD", "PR", "SEW"]);
   await expect(hot(page, "kind-dev")).toHaveAttribute("aria-current", "true");
   await expect(hot(page, "prod")).toHaveAttribute("data-state", "idle");
 
@@ -77,14 +78,9 @@ test("pin from the cluster menu, switch by click and shortcut, unpin; hidden whe
 });
 
 test("reorder by drag and by keyboard, edit a label; it all survives a restart", async ({ page }) => {
-  const fake = await openApp(page, (cluster) => {
-    threeClusters(cluster);
-    cluster.settings.hotbar = [
-      { context: "kind-dev", label: "" },
-      { context: "prod", label: "" },
-      { context: "staging-eu-west", label: "" },
-    ];
-  });
+  // Pinned through the menu: the fake keeps the settings across the reload.
+  const fake = await openApp(page, threeClusters);
+  for (const id of ["kind-dev", "prod", "staging-eu-west"]) await pin(page, id);
   expect(await order(page)).toEqual(["kind-dev", "prod", "staging-eu-west"]);
 
   // Drag the third above the first.
@@ -98,7 +94,9 @@ test("reorder by drag and by keyboard, edit a label; it all survives a restart",
   // The drag did not switch.
   await expect(node(page, "kind-dev")).toHaveAttribute("data-state", "visible");
 
-  // Keyboard: ↓ moves the focus, Alt+↓ moves the cluster and keeps the focus.
+  // Keyboard, with a table open (whose rows the arrows move otherwise):
+  // ↓ moves the focus, Alt+↓ moves the cluster and keeps the focus.
+  await openKind(page, "Pods");
   await hot(page, "staging-eu-west").focus();
   await page.keyboard.press("ArrowDown");
   await expect(hot(page, "kind-dev")).toBeFocused();
@@ -116,12 +114,12 @@ test("reorder by drag and by keyboard, edit a label; it all survives a restart",
   await dialog.getByLabel("Hotbar label").fill("DEV!!");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(hot(page, "kind-dev")).toHaveText("2DEV!");
+  await expect(hot(page, "kind-dev").locator(".label")).toHaveText("DEV!");
 
   // Restart: the same bar.
   await page.reload();
   await expect.poll(() => order(page)).toEqual(["staging-eu-west", "kind-dev", "prod"]);
-  await expect(hot(page, "kind-dev")).toHaveText("2DEV!");
+  await expect(hot(page, "kind-dev").locator(".label")).toHaveText("DEV!");
   expect(fake.errors).toEqual([]);
 });
 
@@ -129,7 +127,7 @@ test("a pinned context that is gone or hidden is not on the bar, and the shortcu
   page,
 }) => {
   await openApp(page, (cluster) => {
-    threeClusters(cluster);
+    cluster.contexts.push({ name: "staging-eu-west", current: false, namespace: null });
     cluster.settings.hotbar = [
       { context: "gone", label: "" },
       { context: "staging-eu-west", label: "" },
@@ -138,7 +136,7 @@ test("a pinned context that is gone or hidden is not on the bar, and the shortcu
     cluster.settings.hidden_contexts = ["staging-eu-west"];
   });
   expect(await order(page)).toEqual(["prod"]);
-  await expect(items(page)).toHaveText(["1PRD"]);
+  await expect(labels(page)).toHaveText(["PRD"]);
   await page.locator("body").click({ position: { x: 600, y: 400 } });
   await page.keyboard.press("Control+Alt+1");
   await expect(node(page, "prod")).toHaveAttribute("data-state", "visible");

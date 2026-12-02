@@ -2183,6 +2183,25 @@ export type HelpItem =
 /**  The docs' steps for opening a cluster, from the welcome screen (#485). */
 "get_started";
 
+/**  One cluster on the hotbar. */
+export type HotbarItem = HotbarItem_Serialize | HotbarItem_Deserialize;
+
+/**  One cluster on the hotbar. */
+export type HotbarItem_Deserialize = {
+	/**  The context id. */
+	context?: string,
+	/**  The label the user typed (`""`: made from the cluster's name). */
+	label?: string,
+};
+
+/**  One cluster on the hotbar. */
+export type HotbarItem_Serialize = {
+	/**  The context id. */
+	context: string,
+	/**  The label the user typed (`""`: made from the cluster's name). */
+	label: string,
+};
+
 /**  One ignore. */
 export type IgnoreRule = IgnoreRule_Serialize | IgnoreRule_Deserialize;
 
@@ -3495,6 +3514,8 @@ export type SettingsPatch_Deserialize = {
 	/**  The whole image security section (#534). */
 	image_security?: ImageSecuritySettings_Deserialize | null,
 	k9s_keys?: boolean | null,
+	/**  The whole hotbar (#683). */
+	hotbar?: HotbarItem_Deserialize[] | null,
 };
 
 /**
@@ -3537,6 +3558,8 @@ export type SettingsPatch_Serialize = {
 	/**  The whole image security section (#534). */
 	image_security?: ImageSecuritySettings_Serialize | null,
 	k9s_keys?: boolean | null,
+	/**  The whole hotbar (#683). */
+	hotbar?: HotbarItem_Serialize[] | null,
 };
 
 export type Settings_Deserialize = {
@@ -3668,6 +3691,11 @@ export type Settings_Deserialize = {
 	 *  a pod's previous logs. Off by default.
 	 */
 	k9s_keys?: boolean,
+	/**
+	 *  The cluster hotbar (#683): pinned clusters, in order, each with
+	 *  its own short label. A bad entry is skipped on load.
+	 */
+	hotbar?: HotbarItem_Deserialize[],
 };
 
 export type Settings_Serialize = {
@@ -3799,6 +3827,11 @@ export type Settings_Serialize = {
 	 *  a pod's previous logs. Off by default.
 	 */
 	k9s_keys: boolean,
+	/**
+	 *  The cluster hotbar (#683): pinned clusters, in order, each with
+	 *  its own short label. A bad entry is skipped on load.
+	 */
+	hotbar: HotbarItem_Serialize[],
 };
 
 /**

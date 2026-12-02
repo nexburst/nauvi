@@ -285,6 +285,8 @@ export function handleKey(e: KeyboardEvent) {
     case "rowUp":
     case "rowFirst":
     case "rowLast": {
+      // What moves its own focus with the arrows (the cluster hotbar, #683).
+      if (target?.closest("[data-own-arrows]")) return;
       const to = ({ rowDown: "next", rowUp: "prev", rowFirst: "first", rowLast: "last" } as const)[command];
       // Home/End in a (read-only) editor of the panel are its own: moving
       // the row would give the table the keys typed next (`d` opens a row).

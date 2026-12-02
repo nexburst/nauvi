@@ -3,7 +3,7 @@
 
 import type {
   ContextInfo,
-  HotbarItem,
+  HotbarItem_Serialize as HotbarItem,
   ContextSettings_Serialize,
   ImageSecuritySettings_Serialize as ImageSecuritySettings,
   KindSettings_Serialize,

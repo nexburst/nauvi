@@ -279,6 +279,7 @@ pub(crate) struct Settings {
     /// The cluster hotbar (#683): pinned clusters, in order, each with
     /// its own short label. A bad entry is skipped on load.
     #[serde(deserialize_with = "hotbar::lenient")]
+    #[specta(type = Vec<HotbarItem>)]
     pub(crate) hotbar: Vec<HotbarItem>,
 }
 

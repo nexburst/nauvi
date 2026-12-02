@@ -149,7 +149,7 @@
 </script>
 
 {#if items.length > 0}
-  <nav class="hotbar" aria-label="Cluster hotbar" data-testid="hotbar" bind:this={bar}>
+  <div class="hotbar" role="toolbar" aria-orientation="vertical" aria-label="Cluster hotbar" data-testid="hotbar" data-own-arrows bind:this={bar}>
     {#each items as item, i (item.context)}
       {@const id = item.context}
       {@const state = stateOf(id)}
@@ -184,7 +184,7 @@
       </button>
     {/each}
     <span class="sr-only" aria-live="polite">{announce}</span>
-  </nav>
+  </div>
 {/if}
 
 {#if menu}
