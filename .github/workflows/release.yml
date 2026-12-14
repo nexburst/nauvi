@@ -289,7 +289,7 @@ jobs:
             { echo "build=true"; echo "source_run="; echo "source_artifacts="; } >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.meta.outputs.dry_run == 'true'
         with:
           node-version-file: desktop/ui-src/.nvmrc
@@ -373,7 +373,7 @@ jobs:
         run: scripts/release/source-run.sh check "$SOURCE_RUN"
 
       # No npm cache: nothing a cache could hold should run next to the key.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: desktop/ui-src/.nvmrc
 
@@ -599,7 +599,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: desktop/ui-src/.nvmrc
 
