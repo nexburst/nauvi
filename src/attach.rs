@@ -7,10 +7,11 @@
 //! which usually ends it.
 
 use crate::actions::{api_error, describe_status};
+use crate::api::Api;
 use crate::debug::attach_container;
 use anyhow::{bail, Context, Result};
 use k8s_openapi::api::core::v1::Pod;
-use kube::api::{Api, AttachedProcess};
+use kube::api::AttachedProcess;
 use kube::Client;
 
 /// `kubectl`'s annotation naming the container commands default to.

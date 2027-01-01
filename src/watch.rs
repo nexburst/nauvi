@@ -10,6 +10,7 @@
 //! into at most one [`Batch`] per interval, which is what a UI wants instead
 //! of one event per object.
 
+use crate::api::Api;
 use crate::liveness::{guard_client, Guarded, Prober};
 use crate::resources::{make_row, ResourceKind, ResourceRow};
 use crate::{namespace_info, node_info, pod_info, NamespaceInfo, NodeInfo, PodInfo};
@@ -19,7 +20,7 @@ use k8s_openapi::api::core::v1::{Namespace, Node, Pod};
 use kube::api::DynamicObject;
 use kube::runtime::reflector::Store;
 use kube::runtime::watcher::{self, Event};
-use kube::{Api, Client, Resource};
+use kube::{Client, Resource};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -414,7 +415,7 @@ where
     guard_client(prober, move || {
         let (api, config) = (api.clone(), config.clone());
         crate::reconnect::restart_on_error(
-            move || watcher::watcher(api.clone(), config.clone()).boxed(),
+            move || api.watcher(config.clone()),
             crate::reconnect::RetryBackoff::default(),
         )
         .boxed()

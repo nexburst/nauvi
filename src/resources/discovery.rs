@@ -2,13 +2,14 @@
 
 use super::columns::{columns_for, spec_for, PrinterColumn, KINDS};
 use super::*;
+use crate::api::Api;
 use anyhow::Result;
 use futures::StreamExt;
 use k8s_openapi::api::authorization::v1::{
     ResourceAttributes, SelfSubjectAccessReview, SelfSubjectAccessReviewSpec,
 };
 use k8s_openapi::apiextensions_apiserver::pkg::apis::apiextensions::v1::CustomResourceDefinition;
-use kube::api::{Api, ListParams};
+use kube::api::ListParams;
 use kube::Client;
 use std::collections::{HashMap, HashSet};
 

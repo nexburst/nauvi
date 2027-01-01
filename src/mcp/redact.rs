@@ -30,10 +30,19 @@ pub fn safe_value(r: &ResourceRef, obj: DynamicObject) -> Result<Value> {
 /// Redact Secret values (by `kind`, so it also holds for a Secret inside a
 /// `List`) and the last-applied annotation of any object.
 pub fn redact_value(v: &mut Value) {
+    redact_in(v, false);
+}
+
+/// [`redact_value`] of an item of a list: the items of a `SecretList` need
+/// not say their kind.
+fn redact_in(v: &mut Value, of_secrets: bool) {
+    let kind = v.get("kind").and_then(Value::as_str).unwrap_or_default();
+    let secret = kind == "Secret" || (of_secrets && kind.is_empty());
+    let secrets = secret || kind == "SecretList";
     if let Some(items) = v.get_mut("items").and_then(Value::as_array_mut) {
-        items.iter_mut().for_each(redact_value);
+        items.iter_mut().for_each(|i| redact_in(i, secrets));
     }
-    if v.get("kind").and_then(Value::as_str) == Some("Secret") {
+    if secret {
         // Before the values go: they are how a copy is recognised.
         let copies = resources::secret_copy_keys(v);
         if let Some(a) = v
@@ -156,6 +165,32 @@ mod tests {
         });
         redact_value(&mut v);
         assert_eq!(v["items"][0]["data"]["k"], REDACTED);
+    }
+
+    #[test]
+    fn the_items_of_a_secret_list_are_redacted_without_a_kind() {
+        let list = json!({
+            "kind": "SecretList",
+            "apiVersion": "v1",
+            "metadata": { "resourceVersion": "7" },
+            "items": [{
+                "metadata": { "name": "creds", "annotations": { LAST_APPLIED: "{c2VjcmV0}" } },
+                "data": { "k": "c2VjcmV0" },
+                "stringData": { "p": "c2VjcmV0" }
+            }]
+        });
+        let mut v = list.clone();
+        redact_value(&mut v);
+        assert!(!v.to_string().contains("c2VjcmV0"), "{v}");
+        assert_eq!(v["items"][0]["data"]["k"], REDACTED);
+        assert_eq!(v["items"][0]["metadata"]["name"], "creds");
+        // Whatever kind was asked for.
+        let v = safe_value(&rref("Namespace", "namespaces"), obj(list)).unwrap();
+        assert!(!v.to_string().contains("c2VjcmV0"), "{v}");
+        // Another list's items are not Secrets.
+        let mut v = json!({ "kind": "ConfigMapList", "items": [{ "data": { "k": "v" } }] });
+        redact_value(&mut v);
+        assert_eq!(v["items"][0]["data"]["k"], "v");
     }
 
     #[test]

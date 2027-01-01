@@ -12,12 +12,13 @@
 //! list that hangs on an API server that stopped answering shows as
 //! Reconnecting too.
 
+use crate::api::Api;
 use crate::liveness::{guard_client, Guarded, Prober};
 use crate::watch::{Keyed, Update, WatchState};
 use futures::stream::{self, BoxStream};
 use futures::StreamExt;
 use kube::api::{ListParams, ObjectList};
-use kube::{Api, Resource};
+use kube::Resource;
 use serde::de::DeserializeOwned;
 use std::collections::HashMap;
 use std::fmt::Debug;

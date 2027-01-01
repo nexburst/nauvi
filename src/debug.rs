@@ -7,9 +7,10 @@
 //! until the pod is deleted. Its process ends when the shell exits.
 
 use crate::actions::{api_error, describe_status, random_suffix};
+use crate::api::Api;
 use anyhow::{bail, Context, Result};
 use k8s_openapi::api::core::v1::{ContainerState, ContainerStatus, EphemeralContainer, Pod};
-use kube::api::{Api, AttachParams, AttachedProcess, Patch, PatchParams};
+use kube::api::{AttachParams, AttachedProcess, Patch, PatchParams};
 use kube::Client;
 use std::time::Duration;
 

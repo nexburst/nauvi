@@ -18,9 +18,10 @@
 
 use super::mask::mask_args;
 use crate::actions::{api_error, describe_error};
+use crate::api::Api;
 use anyhow::{bail, Context as _, Result};
 use k8s_openapi::api::core::v1::{ConfigMap, EnvFromSource, EnvVar, Pod, Secret};
-use kube::{Api, Client};
+use kube::Client;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 

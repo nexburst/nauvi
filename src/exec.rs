@@ -1,9 +1,10 @@
 //! Running commands and interactive shells in pods.
 
+use crate::api::Api;
 use anyhow::Result;
 use k8s_openapi::api::core::v1::Pod;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::Status;
-use kube::api::{Api, AttachParams, AttachedProcess};
+use kube::api::{AttachParams, AttachedProcess};
 use kube::Client;
 use std::future::Future;
 use std::time::Duration;

@@ -4,6 +4,7 @@
 //! reduced (`keep`) as it is parsed, so only what a listing shows stays in
 //! memory.
 
+use crate::object_name::{check_name, check_namespace};
 use kube::api::ListParams;
 use kube::Client;
 use serde::de::DeserializeOwned;
@@ -43,12 +44,21 @@ pub(crate) struct Paged<U> {
     pub(crate) more: bool,
 }
 
-/// `/apis/<group>/<version>[/namespaces/<ns>]/<plural>`.
-pub(crate) fn url_path(group: &str, version: &str, plural: &str, ns: Option<&str>) -> String {
-    match ns {
-        Some(ns) => format!("/apis/{group}/{version}/namespaces/{ns}/{plural}"),
+/// `/apis/<group>/<version>[/namespaces/<ns>]/<plural>`; an error if `ns`
+/// cannot be in a path.
+pub(crate) fn url_path(
+    group: &str,
+    version: &str,
+    plural: &str,
+    ns: Option<&str>,
+) -> kube::Result<String> {
+    Ok(match ns {
+        Some(ns) => {
+            check_namespace(ns)?;
+            format!("/apis/{group}/{version}/namespaces/{ns}/{plural}")
+        }
         None => format!("/apis/{group}/{version}/{plural}"),
-    }
+    })
 }
 
 /// Most pages one listing asks for beyond what `cap` needs: a server that
@@ -156,6 +166,7 @@ pub(crate) async fn get<T: DeserializeOwned>(
     path: &str,
     name: &str,
 ) -> kube::Result<T> {
+    check_name(name)?;
     let req = kube::core::Request::new(path)
         .get(name, &Default::default())
         .map_err(kube::Error::BuildRequest)?;

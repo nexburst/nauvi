@@ -16,11 +16,12 @@ use super::paged::{self, url_path};
 use super::report::{api_error, check_namespace, check_object_name, is_forbidden};
 use super::trivy_operator::{self as trivy, clean, secs, Access};
 use super::{Severity, SeverityCounts, VulnsState};
+use crate::api::Api;
 use crate::resources::{can_list, ResourceKind};
 use anyhow::Result;
 use k8s_openapi::api::apps::v1::ReplicaSet;
 use k8s_openapi::api::batch::v1::Job;
-use kube::api::{Api, ListParams};
+use kube::api::ListParams;
 use kube::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
@@ -517,7 +518,7 @@ async fn read(client: &Client, served: bool, namespaces: &[String]) -> Result<Co
             cut = true;
             break;
         }
-        let path = url_path(GROUP, VERSION, PLURAL, scope.as_deref());
+        let path = url_path(GROUP, VERSION, PLURAL, scope.as_deref())?;
         let page = match paged::list_paged(client, &path, left, None, |r| Some(lite_row(r))).await {
             Ok(p) => p,
             Err(e) if is_forbidden(&e) => {
@@ -568,7 +569,7 @@ async fn read(client: &Client, served: bool, namespaces: &[String]) -> Result<Co
 pub async fn config_detail(client: &Client, row: WorkloadConfig) -> Result<ConfigDetail> {
     check_namespace(&row.report_namespace)?;
     check_object_name(&row.report_name)?;
-    let path = url_path(GROUP, VERSION, PLURAL, Some(&row.report_namespace));
+    let path = url_path(GROUP, VERSION, PLURAL, Some(&row.report_namespace))?;
     let raw: Raw<FullBody> = paged::get(client, &path, &row.report_name)
         .await
         .map_err(|e| api_error(&format!("ConfigAuditReport {}", row.report_name), e))?;
@@ -689,7 +690,7 @@ mod tests {
     #[test]
     fn list_paths() {
         assert_eq!(
-            url_path(GROUP, VERSION, PLURAL, Some("shop")),
+            url_path(GROUP, VERSION, PLURAL, Some("shop")).unwrap(),
             "/apis/aquasecurity.github.io/v1alpha1/namespaces/shop/configauditreports"
         );
     }

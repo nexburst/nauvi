@@ -9,6 +9,7 @@
 
 use super::summary::{self, NodeSummary, PodSummary};
 use super::{EventInfo, Overview, RecentEvents};
+use crate::api::Api;
 use crate::liveness::Prober;
 use crate::watch::{watch_summaries, Update, WatchState};
 use crate::{get_node_usage_total, is_forbidden};
@@ -16,7 +17,7 @@ use futures::stream::{self, BoxStream, SelectAll};
 use futures::StreamExt;
 use k8s_openapi::api::core::v1::{Event, Namespace, Node, Pod};
 use kube::runtime::watcher;
-use kube::{Api, Client};
+use kube::Client;
 use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
 

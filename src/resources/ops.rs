@@ -1,8 +1,9 @@
 //! Generic operations on `DynamicObject`: list, get, YAML get/apply, delete.
 
 use super::*;
+use crate::api::Api;
 use anyhow::{bail, Context, Result};
-use kube::api::{Api, DeleteParams, DynamicObject, ListParams, Patch, PatchParams};
+use kube::api::{DeleteParams, DynamicObject, ListParams, Patch, PatchParams};
 use kube::Client;
 use serde::Serialize;
 use serde_json::Value;
@@ -70,6 +71,42 @@ use super::secret_copy::secret_copy_keys;
 #[cfg(test)]
 use super::secret_copy::LAST_APPLIED;
 
+/// Whether the server answered with a Secret: by the object's own kind, so
+/// it holds whatever kind was asked for.
+pub(super) fn returned_secret(v: &Value) -> bool {
+    kind_of(v) == Some("Secret")
+}
+
+/// The `kind` of a core/v1 object; `None` for another group's.
+fn kind_of(v: &Value) -> Option<&str> {
+    match v.get("apiVersion").and_then(Value::as_str) {
+        None | Some("v1") => v.get("kind").and_then(Value::as_str),
+        Some(_) => None,
+    }
+}
+
+/// Call `f` on each Secret in an answer of the server: `v` itself, or the
+/// items of a list. The items of a `SecretList` need not say their kind.
+fn for_each_secret(v: &mut Value, f: &mut dyn FnMut(&mut Value)) {
+    let secrets = matches!(kind_of(v), Some("SecretList" | "Secret"));
+    for item in v
+        .get_mut("items")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        let kind = item.get("kind").and_then(Value::as_str);
+        if secrets && kind.unwrap_or_default().is_empty() {
+            f(item);
+        } else {
+            for_each_secret(item, f);
+        }
+    }
+    if returned_secret(v) {
+        f(v);
+    }
+}
+
 /// Replace every Secret value (and the annotations that copy them,
 /// [`secret_copy_keys`]) with [`REDACTED`].
 fn redact_secret(v: &mut Value) {
@@ -113,8 +150,8 @@ pub async fn get_resource_yaml(
 }
 
 /// An object as JSON for output: without `managedFields`, with `apiVersion`
-/// and `kind` filled in (lists leave them out), and Secret values replaced
-/// by [`REDACTED`] unless `reveal` is set.
+/// and `kind` filled in (lists leave them out), and the values of any Secret
+/// in it replaced by [`REDACTED`], unless `reveal` is set and `r` is Secret.
 pub fn object_value(r: &ResourceRef, mut obj: DynamicObject, reveal: bool) -> Result<Value> {
     obj.metadata.managed_fields = None;
     let mut value = serde_json::to_value(&obj)?;
@@ -125,8 +162,13 @@ pub fn object_value(r: &ResourceRef, mut obj: DynamicObject, reveal: bool) -> Re
         map.entry("kind")
             .or_insert_with(|| Value::String(ar.kind.clone()));
     }
+    // By what the server returned, not only by what was asked for; `reveal`
+    // is for the Secret that was asked for.
     if is_secret(r) && !reveal {
         redact_secret(&mut value);
+    }
+    if !(is_secret(r) && reveal) {
+        for_each_secret(&mut value, &mut redact_secret);
     }
     Ok(value)
 }
@@ -615,6 +657,58 @@ mod tests {
         assert_eq!(v["metadata"]["annotations"]["keep"], "me");
         assert!(contains_redaction(&v));
         assert!(!contains_redaction(&json!({"data": {"a": "Yg=="}})));
+    }
+
+    /// `object_value` of `answer`, asked for as `kind`.
+    fn shown(kind: &str, plural: &str, answer: Value, reveal: bool) -> String {
+        let r = super::super::test_support::rref("", kind, plural, true);
+        object_value(&r, serde_json::from_value(answer).unwrap(), reveal)
+            .unwrap()
+            .to_string()
+    }
+
+    #[test]
+    fn a_returned_secret_is_hidden_whatever_was_asked_for() {
+        let item = json!({
+            "metadata": { "name": "creds", "annotations": { LAST_APPLIED: "{c2VjcmV0}" } },
+            "data": { "password": "c2VjcmV0" }
+        });
+        let mut secret = item.clone();
+        secret["apiVersion"] = "v1".into();
+        secret["kind"] = "Secret".into();
+        let list =
+            json!({ "apiVersion": "v1", "kind": "SecretList", "metadata": {}, "items": [item] });
+        let of_kinds =
+            json!({ "apiVersion": "v1", "kind": "List", "metadata": {}, "items": [secret] });
+        for answer in [&secret, &list, &of_kinds] {
+            for reveal in [false, true] {
+                let text = shown("Namespace", "namespaces", answer.clone(), reveal);
+                assert!(!text.contains("c2VjcmV0"), "{text}");
+                assert!(text.contains(REDACTED) && text.contains("creds"), "{text}");
+            }
+            let text = shown("Secret", "secrets", answer.clone(), false);
+            assert!(!text.contains("c2VjcmV0"), "{text}");
+        }
+        // A Secret that was asked for can be revealed.
+        assert!(shown("Secret", "secrets", secret, true).contains("c2VjcmV0"));
+    }
+
+    #[test]
+    fn other_kinds_are_shown_as_returned() {
+        let cm = json!({
+            "apiVersion": "v1", "kind": "ConfigMap",
+            "metadata": { "name": "c" }, "data": { "k": "plain" }
+        });
+        assert!(shown("ConfigMap", "configmaps", cm, false).contains("plain"));
+        // A custom resource that is also called Secret is not a core Secret.
+        let custom = json!({
+            "apiVersion": "example.com/v1", "kind": "Secret",
+            "metadata": { "name": "c" }, "data": { "k": "plain" }
+        });
+        assert!(shown("Secret", "secrets", custom.clone(), true).contains("plain"));
+        let mut v = custom;
+        for_each_secret(&mut v, &mut redact_secret);
+        assert_eq!(v["data"]["k"], "plain");
     }
 
     #[test]

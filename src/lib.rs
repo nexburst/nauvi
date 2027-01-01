@@ -25,6 +25,7 @@ mod workload_usage;
 
 pub mod action_access;
 pub mod actions;
+pub mod api;
 pub mod applications;
 pub mod ask_ai;
 pub mod ask_ai_skill;
@@ -50,6 +51,7 @@ pub mod liveness;
 #[cfg(feature = "mcp")]
 pub mod mcp;
 pub mod node_shell;
+pub mod object_name;
 pub mod owner;
 pub mod poll;
 pub mod problems;

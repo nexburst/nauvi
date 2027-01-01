@@ -11,6 +11,7 @@
 //! port's data and 1 for its error text. The first message on each channel
 //! is the port number (2 bytes, little endian).
 
+use crate::object_name::{check_name, check_namespace};
 use futures::{SinkExt, StreamExt};
 use k8s_openapi::api::core::v1::Pod;
 use kube::Client;
@@ -47,6 +48,8 @@ impl Tunnel {
         pod: &str,
         port: u16,
     ) -> kube::Result<Self> {
+        check_namespace(namespace)?;
+        check_name(pod)?;
         let path = <Pod as kube::Resource>::url_path(&(), Some(namespace));
         let request = kube::core::Request::new(path)
             .portforward(pod, &[port])
@@ -204,6 +207,26 @@ mod tests {
         let mut v = vec![channel];
         v.extend_from_slice(body);
         Message::binary(v)
+    }
+
+    #[tokio::test]
+    async fn a_bad_name_opens_nothing() {
+        let svc = tower::service_fn(|req: http::Request<kube::client::Body>| async move {
+            Err::<http::Response<kube::client::Body>, tower::BoxError>(
+                format!("sent {}", req.uri()).into(),
+            )
+        });
+        let client = Client::new(svc, "default");
+        for (ns, pod) in [("demo", "web/exec?x="), ("demo", ""), ("a/b", "web")] {
+            let err = Tunnel::open(&client, ns, pod, 80).await.err().unwrap();
+            let text = crate::errors::chain_text(&err);
+            assert!(text.contains(" name") && !text.contains("sent"), "{text}");
+        }
+        let err = Tunnel::open(&client, "demo", "web", 80)
+            .await
+            .err()
+            .unwrap();
+        assert!(err.to_string().contains("/pods/web/portforward"), "{err}");
     }
 
     #[tokio::test]

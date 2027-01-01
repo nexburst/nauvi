@@ -4,10 +4,12 @@
 //! ends; [`leftover_node_shells`] finds any a crash left behind.
 
 use crate::actions::{api_error, describe_status, random_suffix};
+use crate::api::Api;
 use crate::debug::wait_container;
+use crate::object_name::check_name;
 use anyhow::{Context, Result};
 use k8s_openapi::api::core::v1::{Node, Pod};
-use kube::api::{Api, AttachParams, AttachedProcess, DeleteParams, ListParams, PostParams};
+use kube::api::{AttachParams, AttachedProcess, DeleteParams, ListParams, PostParams};
 use kube::Client;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -134,6 +136,7 @@ pub async fn create_node_shell(
     image: &str,
     progress: impl FnMut(&str),
 ) -> Result<()> {
+    check_name(node)?;
     // A pod bound to a missing node would wait forever.
     let nodes: Api<Node> = Api::all(client.clone());
     // (Users who may not read nodes skip the check.)

@@ -7,12 +7,13 @@
 //! recreated with the same name (a new UID) gets a new session (#399).
 
 use super::spec::{ForwardKind, ForwardTarget, RemotePort};
+use crate::api::Api;
 use crate::workload_selector;
 use anyhow::{bail, Context, Result};
 use k8s_openapi::api::core::v1::{Pod, Service, ServicePort};
 use k8s_openapi::api::discovery::v1::EndpointSlice;
 use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
-use kube::api::{Api, ListParams};
+use kube::api::ListParams;
 use kube::Client;
 
 /// A pod port to connect a local connection to.
@@ -143,18 +144,18 @@ impl Resolver {
             Self::Pod { name, .. } => {
                 let api: Api<Pod> = Api::namespaced(client.clone(), namespace);
                 let config = watcher::Config::default().fields(&format!("metadata.name={name}"));
-                Some(watcher(api, config).default_backoff().map(map).boxed())
+                Some(api.watcher(config).default_backoff().map(map).boxed())
             }
             Self::Service { name, .. } => {
                 let api: Api<EndpointSlice> = Api::namespaced(client.clone(), namespace);
                 let config = watcher::Config::default()
                     .labels(&format!("kubernetes.io/service-name={name}"));
-                Some(watcher(api, config).default_backoff().map(map).boxed())
+                Some(api.watcher(config).default_backoff().map(map).boxed())
             }
             Self::Workload { selector, .. } => {
                 let api: Api<Pod> = Api::namespaced(client.clone(), namespace);
                 let config = watcher::Config::default().labels(selector);
-                Some(watcher(api, config).default_backoff().map(map).boxed())
+                Some(api.watcher(config).default_backoff().map(map).boxed())
             }
         }
     }

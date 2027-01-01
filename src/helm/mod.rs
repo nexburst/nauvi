@@ -32,11 +32,12 @@ pub use repo::{
     HelmChartDetails, HelmChartVersion, HelmRepo, HelmRepoUpdate,
 };
 
+use crate::api::Api;
 use crate::is_forbidden;
 use anyhow::{bail, Context, Result};
 use futures::{stream, StreamExt};
 use k8s_openapi::api::core::v1::{ConfigMap, Secret};
-use kube::api::{Api, ListParams, ObjectMeta};
+use kube::api::{ListParams, ObjectMeta};
 use kube::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

@@ -9,13 +9,15 @@
 //! Everything the cluster is asked to do goes through the generic layer in
 //! [`crate::resources`]. Results reach the UI through the live watch.
 
+use crate::api::Api;
+use crate::object_name::check_name;
 use crate::resources::{self, dyn_api, ResourceKind, ResourceRef};
 use anyhow::{bail, Context, Result};
 use futures::StreamExt;
 use k8s_openapi::api::batch::v1::{CronJob, Job};
 use k8s_openapi::api::core::v1::Pod;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::OwnerReference;
-use kube::api::{Api, DeleteParams, EvictParams, ListParams, Patch, PatchParams, PostParams};
+use kube::api::{DeleteParams, EvictParams, ListParams, Patch, PatchParams, PostParams};
 use kube::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -788,7 +790,10 @@ where
 /// Split `kind/name` (`deploy/web`, `cronjob/nightly`).
 pub fn parse_target(s: &str) -> Result<(&str, &str)> {
     match s.split_once('/') {
-        Some((k, n)) if !k.is_empty() && !n.is_empty() => Ok((k, n)),
+        Some((k, n)) if !k.is_empty() && !n.is_empty() => {
+            check_name(n)?;
+            Ok((k, n))
+        }
         _ => bail!("expected <kind>/<name>, got '{s}'"),
     }
 }

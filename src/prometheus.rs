@@ -10,10 +10,11 @@
 //! [`SeriesView`], the same shape as the metrics-server history, so the
 //! charts draw either.
 
+use crate::api::Api;
 use crate::{is_forbidden, ContainerSeries, SeriesView, UsageSample};
 use anyhow::{anyhow, Context, Result};
 use k8s_openapi::api::core::v1::Service;
-use kube::api::{Api, ListParams};
+use kube::api::ListParams;
 use kube::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -521,6 +522,8 @@ pub async fn query_range(
     end: u64,
     step: u64,
 ) -> Result<Vec<PromSeries>> {
+    crate::object_name::check_namespace(&target.namespace)?;
+    crate::object_name::check_name(&target.name)?;
     let path = query_range_path(target, query, start, end, step);
     let req = http::Request::get(path)
         .body(Vec::new())

@@ -6,7 +6,7 @@
 //! time ([`reveal_data_value`]), and never appear in an error message
 //! ([`scrub`]): the UI forwards errors to the app log.
 
-use super::ops::{is_secret, object_api, FIELD_MANAGER};
+use super::ops::{is_secret, object_api, returned_secret, FIELD_MANAGER};
 use super::*;
 use anyhow::{bail, Result};
 use base64::Engine as _;
@@ -169,10 +169,9 @@ pub async fn get_data_entries(
     name: &str,
 ) -> Result<DataEntries> {
     let secret = check_kind(r)?;
-    Ok(entries_of(
-        secret,
-        &get_value(client, r, namespace, name).await?,
-    ))
+    let value = get_value(client, r, namespace, name).await?;
+    // Also by what the server returned, whatever was asked for.
+    Ok(entries_of(secret || returned_secret(&value), &value))
 }
 
 /// The value of one key of a Secret: text if it is UTF-8, else base64.

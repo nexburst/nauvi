@@ -8,6 +8,7 @@
 
 use super::triage::Mark;
 use super::{Severity, SeverityCounts, Vulnerability, Workload};
+use crate::object_name::{check_name, check_namespace};
 use crate::resources::{can_list, ResourceKind};
 use kube::api::ListParams;
 use kube::Client;
@@ -446,11 +447,14 @@ pub fn parse_report(json: &[u8]) -> serde_json::Result<FullReport> {
     serde_json::from_slice::<Raw<FullVuln>>(json).map(full_report)
 }
 
-fn url_path(namespace: Option<&str>) -> String {
-    match namespace {
-        Some(ns) => format!("/apis/{GROUP}/{VERSION}/namespaces/{ns}/{PLURAL}"),
+fn url_path(namespace: Option<&str>) -> kube::Result<String> {
+    Ok(match namespace {
+        Some(ns) => {
+            check_namespace(ns)?;
+            format!("/apis/{GROUP}/{VERSION}/namespaces/{ns}/{PLURAL}")
+        }
         None => format!("/apis/{GROUP}/{VERSION}/{PLURAL}"),
-    }
+    })
 }
 
 async fn request<T: DeserializeOwned>(
@@ -488,7 +492,7 @@ pub async fn list_summaries_marking(
     wants: &(dyn Fn(&str) -> bool + Sync),
 ) -> kube::Result<Listed> {
     let cap = cap.max(1);
-    let path = url_path(namespace);
+    let path = url_path(namespace)?;
     let mut out = Listed::default();
     let mut token = String::new();
     loop {
@@ -524,7 +528,8 @@ pub async fn list_summaries_marking(
 
 /// One full report.
 pub async fn get_report(client: &Client, namespace: &str, name: &str) -> kube::Result<FullReport> {
-    let req = kube::core::Request::new(url_path(Some(namespace))).get(name, &Default::default());
+    check_name(name)?;
+    let req = kube::core::Request::new(url_path(Some(namespace))?).get(name, &Default::default());
     let raw: Raw<FullVuln> = request(client, req).await?;
     Ok(full_report(raw))
 }
@@ -773,11 +778,11 @@ mod tests {
     #[test]
     fn list_paths() {
         assert_eq!(
-            url_path(Some("shop")),
+            url_path(Some("shop")).unwrap(),
             "/apis/aquasecurity.github.io/v1alpha1/namespaces/shop/vulnerabilityreports"
         );
         assert_eq!(
-            url_path(None),
+            url_path(None).unwrap(),
             "/apis/aquasecurity.github.io/v1alpha1/vulnerabilityreports"
         );
     }

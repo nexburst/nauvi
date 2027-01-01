@@ -4,6 +4,8 @@
 //! `NAUVI_TEST_CONTEXT` (default `kind-nauvi-test`).
 
 mod common;
+#[path = "common/fake_api.rs"]
+mod fake_api;
 
 use std::process::{Command, Output};
 
@@ -89,6 +91,76 @@ fn exec_help_documents_the_exit_code() {
     assert!(
         help.contains("Exits with the command's exit code"),
         "{help}"
+    );
+}
+
+/// Run against `api`: whether it succeeded, and its stdout and stderr.
+fn on_fake(api: &fake_api::FakeApi, args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_nauvi"))
+        .arg("--kubeconfig")
+        .arg(&api.kubeconfig)
+        .args(args)
+        .output()
+        .expect("run nauvi");
+    let text = String::from_utf8_lossy(&out.stdout) + String::from_utf8_lossy(&out.stderr);
+    (out.status.success(), text.into_owned())
+}
+
+#[test]
+fn a_name_that_is_not_one_path_segment_is_refused() {
+    let api = fake_api::FakeApi::start();
+    for name in [
+        "demo/secrets",
+        "demo/secrets/creds",
+        "demo%2Fsecrets",
+        "..",
+        "demo?x=1",
+        "",
+    ] {
+        let target = format!("namespace/{name}");
+        for args in [
+            &["yaml", &target][..],
+            &["get", "namespace", name, "-o", "yaml"],
+            &["get", "namespace", name, "-o", "yaml", "--reveal"],
+            &["describe", "namespace", name],
+            &["delete", &target],
+        ] {
+            let (ok, text) = on_fake(&api, args);
+            let sent = api.take_requests();
+            assert!(!ok && sent.is_empty(), "{args:?}: {sent:?}\n{text}");
+            assert!(!text.contains(fake_api::VALUE), "{args:?}: {text}");
+            let want = match name {
+                "" => text.contains("expected <kind>/<name>") || text.contains("name is empty"),
+                _ => text.contains("is not a valid object name: it cannot "),
+            };
+            assert!(want, "{args:?}: {text}");
+        }
+    }
+    let (ok, text) = on_fake(&api, &["get", "secrets", "-n", "demo/secrets/creds"]);
+    assert!(!ok && api.take_requests().is_empty(), "{text}");
+    assert!(text.contains("is not a valid namespace name"), "{text}");
+}
+
+#[test]
+fn legitimate_names_and_reveal_still_work() {
+    let api = fake_api::FakeApi::start();
+    let (ok, text) = on_fake(&api, &["yaml", "clusterrole/system:node"]);
+    assert!(ok && text.contains("name: system:node"), "{text}");
+    let secret = ["yaml", "secret/creds", "-n", "demo"];
+    let (ok, text) = on_fake(&api, &secret);
+    assert!(ok && !text.contains(fake_api::VALUE), "{text}");
+    let (ok, text) = on_fake(&api, &[&secret[..], &["--reveal"]].concat());
+    assert!(ok && text.contains(fake_api::VALUE), "{text}");
+    let (ok, text) = on_fake(&api, &["delete", "secret/creds", "-n", "demo"]);
+    assert!(ok, "{text}");
+    assert_eq!(
+        api.take_requests(),
+        [
+            "GET /apis/rbac.authorization.k8s.io/v1/clusterroles/system:node",
+            "GET /api/v1/namespaces/demo/secrets/creds",
+            "GET /api/v1/namespaces/demo/secrets/creds",
+            "DELETE /api/v1/namespaces/demo/secrets/creds",
+        ]
     );
 }
 
