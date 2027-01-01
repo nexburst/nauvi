@@ -40,7 +40,7 @@ export function needsDialog(action: ActionDef, targets: ActionTarget[]): boolean
 }
 
 /** Scaling to 0 stops the workload, so it reads as destructive. */
-export function isDestructive(action: ActionDef, replicas: number): boolean {
+export function isDestructive(action: ActionDef, replicas: number | null): boolean {
   return action.destructive || (action.id === "scale" && replicas === 0);
 }
 
@@ -73,7 +73,7 @@ export interface Copy {
 }
 
 /** The wording of the confirmation: names the kind, the count and the effect. */
-export function confirmCopy(action: ActionDef, kind: string, count: number, replicas: number, name = ""): Copy {
+export function confirmCopy(action: ActionDef, kind: string, count: number, replicas: number | null, name = ""): Copy {
   const noun = count === 1 ? kind : `${count} ${kind}s`;
   const verb = VERB[action.id];
   switch (action.id) {
@@ -115,7 +115,7 @@ export function confirmCopy(action: ActionDef, kind: string, count: number, repl
         title: `Scale ${noun}`,
         lead: "Set the number of replicas of:",
         warning: replicas === 0 ? "Scaling to 0 stops every pod of this workload until it is scaled up again." : "",
-        button: replicas === 0 ? "Scale to 0" : `Scale to ${replicas}`,
+        button: replicas === null ? "Scale" : `Scale to ${replicas}`,
       };
     default:
       return { title: `${verb} ${noun}`, lead: `${verb}:`, warning: "", button: verb };
@@ -166,11 +166,12 @@ export function deleteLead(controllers: readonly ControllerInfo[], kind: string)
   return `${owned} of them ${have} an owner that may create a replacement; the other ${rest} are deleted permanently.`;
 }
 
-/** "3/5" in a workload's ready column: the desired count is the second number. */
-export function replicasFromRow(row: Row | undefined, columnKeys: string[]): number {
+/** "3/5" in a workload's ready column: the desired count is the second
+ *  number. `null` when the row does not say (a ReplicaSet's does not). */
+export function replicasFromRow(row: Row | undefined, columnKeys: string[]): number | null {
   const i = columnKeys.indexOf("ready");
   const m = i >= 0 ? /^(\d+)\/(\d+)$/.exec(row?.cells[i] ?? "") : null;
-  return m ? Number(m[2]) : 1;
+  return m ? Number(m[2]) : null;
 }
 
 /** One progress line of a drain, in plain words. */

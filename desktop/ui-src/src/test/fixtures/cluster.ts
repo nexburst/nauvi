@@ -297,6 +297,7 @@ export function detail(
     conditions: [],
     secret_keys: [],
     events: [],
+    replicas: -1,
     pod: NO_POD,
     ...more,
   };

@@ -21,8 +21,8 @@ export interface ActionRequest {
   kind: ResourceKind;
   targets: ActionTarget[];
   action: ActionDef;
-  /** Current value of the replicas field (scale). */
-  replicas: number;
+  /** Current value of the replicas field (scale); `null` while it is empty. */
+  replicas: number | null;
   /** What the user typed to confirm (force delete). */
   typed: string;
   /** The cluster it was asked on (#349): it runs there, never on whatever
@@ -100,12 +100,14 @@ export function kindOfResource(r: ResourceRef): ResourceKind | undefined {
  * destructive actions, actions with input and bulk actions, runs the rest
  * right away.
  */
-/** `confirm`: ask even for an action that otherwise runs at once (a key is easier to hit than a menu). */
+/** `replicas`: how many the workload has, for scale; `null` when the caller
+ *  does not know, and they are read from the cluster.
+ *  `confirm`: ask even for an action that otherwise runs at once (a key is easier to hit than a menu). */
 export function requestAction(
   kind: ResourceKind,
   targets: ActionTarget[],
   action: ActionDef,
-  replicas = 1,
+  replicas: number | null = null,
   confirm = false,
 ) {
   if (targets.length === 0) return;
@@ -137,8 +139,25 @@ export function requestAction(
     actionUi.failures = [];
     actionUi.deleted = 0;
     actionUi.drain = null;
+    if (action.input === "replicas" && replicas === null) void readReplicas();
   } else {
     void execute(req, false);
+  }
+}
+
+/** Start the open scale dialog at what the workload has now. Until then its
+ *  field is empty and cannot be confirmed: never a made-up number, which
+ *  Enter would scale to. What the user typed meanwhile stays. */
+async function readReplicas() {
+  const req = actionUi.request;
+  if (!req) return;
+  const t = req.targets[0];
+  try {
+    const d = await api(req.cluster).cmdGetResourceDetail(req.kind.resource, t.namespace, t.name);
+    if (actionUi.request === req && req.replicas === null && d.replicas >= 0) req.replicas = d.replicas;
+  } catch (e) {
+    if (actionUi.request === req && req.replicas === null)
+      actionUi.error = `The current number of replicas could not be read: ${String(e)}`;
   }
 }
 
@@ -154,7 +173,7 @@ export function closeDialog() {
 /** The dialog's confirm button is enabled. */
 export function canConfirm(req: ActionRequest): boolean {
   if (actionUi.busy) return false;
-  if (req.action.input === "replicas" && !(Number.isInteger(req.replicas) && req.replicas >= 0)) return false;
+  if (req.action.input === "replicas" && (req.replicas === null || !Number.isInteger(req.replicas) || req.replicas < 0)) return false;
   if (req.action.type_to_confirm && req.typed !== req.targets[0].name) return false;
   return true;
 }

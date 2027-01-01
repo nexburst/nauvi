@@ -113,6 +113,64 @@ test("scale starts at the current replicas and warns at 0", async ({ page }) => 
   expect(await fake.lastCall("cmdRunAction")).toMatchObject({ name: "api", action: "scale", replicas: 0 });
 });
 
+test("scale from the detail panel starts at the current replicas", async ({ page }) => {
+  const fake = await openApp(page);
+  await openKind(page, "Deployments");
+  await row(page, "api").click();
+  await page.getByRole("toolbar", { name: "Actions" }).getByRole("button", { name: "Scale…" }).click();
+  const replicas = dialog(page).getByRole("spinbutton", { name: "Replicas" });
+  await expect(replicas).toHaveValue("3");
+  // Enter without a change keeps them.
+  await replicas.press("Enter");
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await fake.lastCall("cmdRunAction")).toMatchObject({ name: "api", action: "scale", replicas: 3 });
+});
+
+test("scale offers no number until the current replicas are read", async ({ page }) => {
+  const fake = await openApp(page);
+  await openKind(page, "Deployments");
+  await row(page, "api").click();
+  const scale = page.getByRole("toolbar", { name: "Actions" }).getByRole("button", { name: "Scale…" });
+  await expect(scale).toBeVisible();
+  const replicas = dialog(page).getByRole("spinbutton", { name: "Replicas" });
+  const hold = () =>
+    page.evaluate(() => {
+      window.__detailGate = new Promise((r) => ((window as unknown as { __open: unknown }).__open = r));
+    });
+  const answer = () => page.evaluate(() => (window as unknown as { __open: (v: null) => void }).__open(null));
+
+  await hold();
+  await scale.click();
+  await expect(replicas).toHaveValue("");
+  await expect(dialog(page).getByTestId("action-confirm")).toHaveText("Scale");
+  await expect(dialog(page).getByTestId("action-confirm")).toBeDisabled();
+  await replicas.press("Enter");
+  expect(await fake.calls("cmdRunAction")).toEqual([]);
+  await answer();
+  await expect(replicas).toHaveValue("3");
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+
+  // What was typed before the answer stays.
+  await hold();
+  await scale.click();
+  await replicas.fill("7");
+  const read = (await fake.calls("cmdGetResourceDetail")).length;
+  expect(read).toBeGreaterThan(0);
+  await answer();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await expect(replicas).toHaveValue("7");
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+
+  // They cannot be read: it says so, and a number can still be typed.
+  await fake.failNext("cmdGetResourceDetail", "deployments.apps is forbidden");
+  await scale.click();
+  await expect(dialog(page).getByRole("alert")).toContainText("could not be read: deployments.apps is forbidden");
+  await expect(replicas).toHaveValue("");
+  await expect(dialog(page).getByTestId("action-confirm")).toBeDisabled();
+  await replicas.fill("2");
+  await expect(dialog(page).getByRole("button", { name: "Scale to 2" })).toBeEnabled();
+});
+
 test("a harmless action runs without a dialog", async ({ page }) => {
   const fake = await openApp(page);
   await openKind(page, "Nodes");

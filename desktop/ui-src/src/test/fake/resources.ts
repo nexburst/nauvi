@@ -1,10 +1,26 @@
 // Details, related objects, YAML, delete and apply (`commands/resources.rs`).
+//
+// A test can hold `cmd_get_resource_detail` answers back: set
+// `window.__detailGate` to a promise, and they come once it settles.
 
 import type { ApplyResult, DataEntries, ResourceKind, ResourceRef, ResourceRow } from "../../lib/bindings";
 import { detail, makeRow, NO_POD } from "../fixtures/cluster";
 import { NO_RELATED } from "../fixtures/related";
 import { addRow, findRow, removeRow, rowKey, rowsOf } from "./state";
 import type { AreaHandlers, FakeState } from "./state";
+
+declare global {
+  interface Window {
+    __detailGate?: Promise<unknown>;
+  }
+}
+
+/** `spec.replicas` of a workload whose Ready cell is "1/3"; -1 for others. */
+function replicasOf(kind: ResourceKind, row: ResourceRow): number {
+  const ready = row.cells[kind.columns.findIndex((c) => c.key === "ready")] ?? "";
+  const scales = kind.actions.some((a) => a.id === "scale");
+  return scales && ready.includes("/") ? Number(ready.split("/")[1]) : -1;
+}
 
 function detailOf(s: FakeState, resource: ResourceRef, namespace: string, name: string) {
   const { kind, row } = findRow(s, resource, namespace, name);
@@ -14,6 +30,7 @@ function detailOf(s: FakeState, resource: ResourceRef, namespace: string, name: 
     uid: `uid-${row.key}`,
     created: row.created,
     secret_keys: kind.resource.kind === "Secret" ? [{ key: "password", bytes: 7 }] : [],
+    replicas: replicasOf(kind, row),
     pod: NO_POD,
   });
 }
@@ -125,7 +142,10 @@ function dataEntries(s: FakeState, resource: ResourceRef, namespace: string, nam
 export function resourcesHandlers(s: FakeState) {
   const { cluster } = s;
   return {
-    cmdGetResourceDetail: (resource, namespace, name) => detailOf(s, resource, namespace, name),
+    cmdGetResourceDetail: async (resource, namespace, name) => {
+      await window.__detailGate;
+      return detailOf(s, resource, namespace, name);
+    },
     cmdGetRelated: (resource, namespace, name) => {
       const { kind, row } = findRow(s, resource, namespace, name);
       // A copy, like real IPC: tests change the fixture in place.

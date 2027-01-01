@@ -18,6 +18,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import { By, Key } from "selenium-webdriver";
 import { byTestId } from "../lib/app.mjs";
 import { deleteNamespace, kubectl, podNames, tempNamespace } from "../lib/cluster.mjs";
+import { panelAction } from "../lib/panels.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
 import {
   actionBarLabels,
@@ -192,6 +193,18 @@ describe("area 2: resource actions", { timeout: 20 * 60_000 }, () => {
       message: "Ready 3/3 in the table",
     });
     await app.shot("scaled-to-3");
+
+    // The detail panel's Scale starts at them too, not at 1.
+    await (await app.find(app.row("qa-dep", ns))).click();
+    await panelAction(app, "scale");
+    const shown = await app.waitFor(
+      async () => (await (await app.find(byTestId("action-replicas"))).getAttribute("value")) || null,
+      { message: "the current replicas in the panel's Scale dialog" },
+    );
+    assert.equal(shown, "3", "the panel's dialog starts at the current replicas");
+    await app.shot("scale-from-the-panel");
+    await (await dialogButton(app, "Cancel")).click();
+    await waitActionDialogClosed(app);
 
     await contextMenu(app, "qa-dep", ns);
     await menuItem(app, "Scale…");

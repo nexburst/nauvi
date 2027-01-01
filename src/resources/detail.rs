@@ -104,6 +104,11 @@ pub fn detail_of(
     } else {
         Vec::new()
     };
+    let replicas = value
+        .pointer("/spec/replicas")
+        .and_then(Value::as_i64)
+        .and_then(|n| i32::try_from(n).ok())
+        .unwrap_or(-1);
     let pod = if r.is("", "Pod") {
         // The typed pod needs its identity, which a list item may lack.
         value["apiVersion"] = "v1".into();
@@ -127,6 +132,7 @@ pub fn detail_of(
         conditions,
         secret_keys,
         events,
+        replicas,
         pod,
     })
 }
@@ -200,6 +206,24 @@ mod tests {
             }
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn the_replicas_are_the_ones_asked_for() {
+        let deploy = |v: Value| {
+            let obj = serde_json::from_value(v).unwrap();
+            let r = rref("apps", "Deployment", "deployments", true);
+            detail_of(&r, &obj, vec![]).unwrap().replicas
+        };
+        // What is asked for, not what is ready.
+        let mut v = serde_json::json!({
+            "metadata": { "name": "web" }, "spec": { "replicas": 5 }, "status": { "readyReplicas": 2 }
+        });
+        assert_eq!(deploy(v.clone()), 5);
+        v["spec"]["replicas"] = 0.into();
+        assert_eq!(deploy(v.clone()), 0);
+        v["spec"] = serde_json::json!({});
+        assert_eq!(deploy(v), -1);
     }
 
     #[test]
