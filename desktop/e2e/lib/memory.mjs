@@ -71,10 +71,30 @@ export function measure(root) {
 }
 
 /**
- * The biggest mappings of `pid` by RSS, grouped by backing file (anonymous
- * memory by permissions): where the memory is, for #353. kB.
+ * Mesa's software rasterizer, which draws on a machine without a GPU: its
+ * driver, and the LLVM (with Z3) it compiles shaders with. Their size is
+ * the distribution's, not the app's: when Ubuntu went from Mesa 26.0 to
+ * 26.2, the idle total rose by about 10 MB.
  */
+const SOFTWARE_RENDERER = /^(libgallium|libLLVM|libz3)\b/;
+
+/** RSS and PSS (kB) of Mesa's software rasterizer in the processes `pids`. */
+export function softwareRenderer(pids) {
+  const maps = pids.flatMap((pid) => mappings(pid)).filter((m) => SOFTWARE_RENDERER.test(m.name));
+  const sum = (key) => maps.reduce((n, m) => n + m[key], 0);
+  return { rss: sum("rss"), pss: sum("pss") };
+}
+
+/** The biggest `n` of [`mappings`] of `pid`: where the memory is, for #353. */
 export function topMappings(pid, n = 12) {
+  return mappings(pid).slice(0, n);
+}
+
+/**
+ * The mappings of `pid`, biggest RSS first, grouped by backing file
+ * (anonymous memory by permissions). kB.
+ */
+function mappings(pid) {
   let text;
   try {
     text = readFileSync(`/proc/${pid}/smaps`, "utf8");
@@ -96,5 +116,5 @@ export function topMappings(pid, n = 12) {
     const field = line.match(/^(Rss|Pss):\s+(\d+) kB/);
     if (field && cur) cur[field[1].toLowerCase()] += Number(field[2]);
   }
-  return [...groups.values()].sort((a, b) => b.rss - a.rss).slice(0, n);
+  return [...groups.values()].sort((a, b) => b.rss - a.rss);
 }

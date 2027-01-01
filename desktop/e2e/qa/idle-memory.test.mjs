@@ -23,7 +23,7 @@ import { describe, it } from "node:test";
 import { By } from "selenium-webdriver";
 import { ARTIFACTS } from "../lib/app.mjs";
 import { appPid } from "../lib/dock.mjs";
-import { measure, topMappings } from "../lib/memory.mjs";
+import { measure, softwareRenderer, topMappings } from "../lib/memory.mjs";
 import { appSession, waitLive } from "../lib/qa.mjs";
 
 const IDLE_MS = Number(process.env.IDLE_SECONDS || 30) * 1000;
@@ -38,12 +38,15 @@ const skip = process.platform !== "linux" ? "reads /proc (Linux only)" : false;
 const mb = (k) => (k / 1024).toFixed(0);
 
 /**
- * Release build on the qa.yml runner (no GPU), MB: what #353 measured
- * after its second round (core 138 MB RSS, core + WebKitWebProcess 338 MB
- * RSS, all 238 MB PSS) plus 15%. Lower them when a change makes the app
+ * Release build on the qa.yml runner (no GPU), MB. `coreRss` is what #353
+ * measured after its second round (138 MB) plus 15%. The other two leave
+ * out Mesa's software rasterizer (`softwareRenderer`), which grows with the
+ * runner's packages and not with the app: v0.5.0 takes 302-306 MB (core +
+ * WebKitWebProcess RSS) and 230-235 MB (all, PSS) without it, whichever
+ * Mesa is there; plus about 7%. Lower them when a change makes the app
  * smaller.
  */
-const BUDGET = { coreRss: 159, coreAndWebRss: 389, totalPss: 274 };
+const BUDGET = { coreRss: 159, coreAndWebRss: 327, totalPss: 250 };
 
 /** Counters from the page: what the UI holds (WebKit has no performance.memory). */
 async function pageCounters(app) {
@@ -79,6 +82,8 @@ function markdown(r) {
     line("WebKitNetworkProcess", r.network),
     line("Other (helpers)", r.other),
     line("All", r.total),
+    `| Of it, Mesa's software rasterizer | | ${mb(r.renderer.rss)} MB | ${mb(r.renderer.pss)} MB |`,
+    `| **All, without it** | | ${mb(r.total.rss - r.renderer.rss)} MB | ${mb(r.total.pss - r.renderer.pss)} MB |`,
     "",
     "RSS counts shared libraries once per process; PSS shares them out.",
     "",
@@ -103,7 +108,11 @@ describe("idle memory on the Overview", { skip, timeout: 5 * 60_000 }, () => {
       if (i < 2) await sleep(1000);
     }
     samples.sort((a, b) => a.coreAndWeb.rss - b.coreAndWeb.rss);
-    const r = { ...samples[1], build: RELEASE ? "release" : "debug", idleSeconds: IDLE_MS / 1000 };
+    const renderer = softwareRenderer(samples[1].processes.map((p) => p.pid));
+    const rendererCoreAndWeb = softwareRenderer(
+      samples[1].processes.filter((p) => p.pid === pid || p.comm.startsWith("WebKitWebProc")).map((p) => p.pid),
+    );
+    const r = { ...samples[1], renderer, rendererCoreAndWeb, build: RELEASE ? "release" : "debug", idleSeconds: IDLE_MS / 1000 };
     console.log(JSON.stringify(r, null, 2));
     assert.ok(r.core.rss > 0, "read the core's RSS");
     assert.ok(r.web.count > 0, `a WebKitWebProcess under the app: ${JSON.stringify(r.processes)}`);
@@ -123,8 +132,12 @@ describe("idle memory on the Overview", { skip, timeout: 5 * 60_000 }, () => {
     if (RELEASE && process.env.QA_MEMORY_BUDGET !== "off") {
       const over = [
         ["core RSS", r.core.rss, BUDGET.coreRss],
-        ["core + WebKitWebProcess RSS", r.coreAndWeb.rss, BUDGET.coreAndWebRss],
-        ["total PSS", r.total.pss, BUDGET.totalPss],
+        [
+          "core + WebKitWebProcess RSS without the software rasterizer",
+          r.coreAndWeb.rss - r.rendererCoreAndWeb.rss,
+          BUDGET.coreAndWebRss,
+        ],
+        ["total PSS without the software rasterizer", r.total.pss - r.renderer.pss, BUDGET.totalPss],
       ].filter(([, kb, budget]) => kb / 1024 > budget);
       assert.deepEqual(
         over.map(([what, kb, budget]) => `${what} ${mb(kb)} MB > ${budget} MB`),

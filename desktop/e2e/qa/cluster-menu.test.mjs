@@ -154,6 +154,7 @@ describe("cluster menu", { timeout: 12 * 60_000 }, () => {
       [
         "Connect",
         "Open in new window",
+        "Add to hotbar",
         "Rename…",
         "Appearance ›",
         "Cluster settings…",

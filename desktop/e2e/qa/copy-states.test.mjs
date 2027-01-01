@@ -9,7 +9,7 @@
 //   sidebar has one entry labelled "Overview" (the other is "Workloads
 //   overview")
 // - a cluster in the tree that is not the one shown and does not answer:
-//   its node's error has no backticks
+//   its node says why and that nauvi retries (#680), without backticks
 // - a first run on the unreachable cluster: the welcome says it cannot
 //   reach it, not that it is connected
 
@@ -23,7 +23,7 @@ import { By } from "selenium-webdriver";
 import { byTestId, CONTEXT } from "../lib/app.mjs";
 import { appSession, unreachableKubeconfig, waitLive } from "../lib/qa.mjs";
 import { setTheme } from "../lib/theme.mjs";
-import { collapseCluster, expandCluster, treeNode, waitNodeState } from "../lib/tree.mjs";
+import { collapseCluster, expandCluster, nodeState, treeNode } from "../lib/tree.mjs";
 import { resizeWindow } from "../lib/window.mjs";
 
 const T = { timeout: 180_000 };
@@ -146,20 +146,26 @@ describe("a cluster in the tree that is not shown and does not answer (#618)", {
   after(() => rmSync(kc.dir, { recursive: true, force: true }));
   const s = appSession("copy-states-tree", { kubeconfig: kc.path });
 
-  it("its node says why, its names as code, no backticks", T, async () => {
+  it("its node says why and that nauvi retries, no backticks", T, async () => {
     const { app } = s;
     await resizeWindow(app, 1280, 800);
     await waitLive(app);
     await expandCluster(app, "qa-unreachable");
-    await waitNodeState(app, "qa-unreachable", "failed", 90_000);
-    const error = await app.js(
-      `return document.querySelector(arguments[0] + ' [data-testid="cluster-node-error"]')?.innerText ?? ""`,
-      treeNode("qa-unreachable"),
+    // It stays "connecting" while nauvi retries (#680), with the reason.
+    const note = await app.waitFor(
+      async () =>
+        (await app.js(
+          `return document.querySelector(arguments[0] + ' [data-testid="connect-note"]')?.innerText ?? ""`,
+          treeNode("qa-unreachable"),
+        )) || null,
+      { timeout: 90_000, message: "the reason in qa-unreachable's node" },
     );
-    console.log(`node error: ${error}`);
-    assert.match(error, /Cannot reach the cluster for qa-unreachable/);
+    console.log(`node note: ${note}`);
+    assert.match(note, /Cannot reach 127\.0\.0\.1:1: connection refused\./);
+    assert.match(note, /Retrying \(attempt \d+\)…/);
+    assert.equal(await nodeState(app, "qa-unreachable"), "connecting");
     assert.doesNotMatch(await app.js("return document.querySelector('nav').innerText"), /`/, "no backticks in the tree");
-    // The shown cluster folded, so the failed node and its error are in view.
+    // The shown cluster folded, so the other node and its reason are in view.
     await collapseCluster(app, CONTEXT);
     await app.js(
       `document.querySelector(arguments[0]).scrollIntoView({ block: "center" }); document.scrollingElement.scrollTop = 0;`,

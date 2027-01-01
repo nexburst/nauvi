@@ -295,11 +295,14 @@ describe("area 1: an unreachable cluster", { timeout: 5 * 60_000 }, () => {
 
   it("shows the red status and the banner, and retries", { timeout: 240_000 }, async () => {
     const { app } = s;
-    const banner = await app.find(By.css('[role="alert"]'), { timeout: 60_000 });
-    const text = await app.js("return arguments[0].innerText", banner);
+    // The banner gives way to the view's out-of-reach state (#618), so its
+    // element may be gone by the time it is read: read what shows instead.
+    const text = await app.waitFor(
+      async () => ((await app.statusState()) === "error" && (await bannerText(app))) || null,
+      { timeout: 60_000, message: "the red status and the reason" },
+    );
     console.log(`banner: ${text}; status: ${await app.statusText()}`);
     assert.match(text, /reach|connect/i);
-    assert.equal(await app.statusState(), "error");
     // #462: the tree's dot follows the header (red, not green), and the
     // view under the banner says so instead of staying blank.
     const dot = await app.js(
