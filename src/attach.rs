@@ -7,10 +7,11 @@
 //! which usually ends it.
 
 use crate::actions::{api_error, describe_status};
+use crate::api::Api;
 use crate::debug::attach_container;
 use anyhow::{bail, Context, Result};
 use k8s_openapi::api::core::v1::Pod;
-use kube::api::{Api, AttachedProcess};
+use kube::api::AttachedProcess;
 use kube::Client;
 
 /// `kubectl`'s annotation naming the container commands default to.
@@ -90,7 +91,7 @@ pub fn attach_target(pod: &Pod, requested: Option<&str>) -> Result<AttachTarget>
         })
         .find(|s| s.name == name)
         .and_then(|s| s.state.as_ref());
-    if !state.is_some_and(|s| s.running.is_some()) {
+    if state.is_none_or(|s| s.running.is_none()) {
         let why = state
             .and_then(|s| {
                 s.waiting

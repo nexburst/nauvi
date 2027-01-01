@@ -243,8 +243,8 @@ pub async fn cli_attach(
 ) -> Result<()> {
     let describe =
         |e: anyhow::Error| anyhow!("pod/{namespace}/{pod}: {}", describe_attach_error(&e));
-    let p: kube::Api<k8s_openapi::api::core::v1::Pod> =
-        kube::Api::namespaced(client.clone(), namespace);
+    let p: crate::api::Api<k8s_openapi::api::core::v1::Pod> =
+        crate::api::Api::namespaced(client.clone(), namespace);
     let found = p.get(pod).await.map_err(|e| describe(e.into()))?;
     let target = attach_target(&found, container).map_err(describe)?;
     let tty = target.tty && use_tty();

@@ -12,8 +12,9 @@ use std::time::Duration;
 
 use anyhow::{ensure, Context, Result};
 use k8s_openapi::api::core::v1::{Event, Namespace};
-use kube::api::{Api, DeleteParams, ListParams, PostParams};
+use kube::api::{DeleteParams, ListParams, PostParams};
 use kube::Client;
+use nauvi::api::Api;
 use nauvi::bounded_list::list_bounded;
 use nauvi::client_for_context;
 

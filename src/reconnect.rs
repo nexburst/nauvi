@@ -213,6 +213,8 @@ fn is_connection_error(err: &(dyn StdError + 'static)) -> bool {
     while let Some(e) = cur {
         match e.downcast_ref::<kube::Error>() {
             Some(kube::Error::Auth(_)) => return false,
+            // No request was sent.
+            Some(k) if crate::object_name::is_bad_name(k) => return false,
             Some(
                 kube::Error::HyperError(_) | kube::Error::Service(_) | kube::Error::ReadEvents(_),
             ) => connection = true,

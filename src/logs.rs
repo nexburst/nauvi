@@ -1,9 +1,10 @@
 //! Reading and streaming pod logs, and batching log lines.
 
+use crate::api::Api;
 use anyhow::Result;
 use futures::{AsyncBufReadExt, TryStreamExt};
 use k8s_openapi::api::core::v1::Pod;
-use kube::api::{Api, LogParams};
+use kube::api::LogParams;
 use kube::Client;
 
 /// Options shared by the CLI and the desktop app for reading pod logs.

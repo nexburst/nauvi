@@ -7,6 +7,7 @@
 //! when a pod changes) live in the pure [`Tracker`]; [`stream_workload_logs`]
 //! only executes them.
 
+use crate::api::Api;
 use crate::liveness::Prober;
 use crate::watch::{watch_pod_named, watch_pods_selected, Update};
 use crate::{batch_lines, get_pod_logs, stream_pod_logs_follow, LogOptions};
@@ -18,7 +19,7 @@ use k8s_openapi::api::core::v1::Pod;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::LabelSelector;
 use kube::api::ListParams;
 use kube::runtime::reflector::{ObjectRef, Store};
-use kube::{Api, Client};
+use kube::Client;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::io::IsTerminal;

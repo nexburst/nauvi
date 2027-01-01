@@ -5,6 +5,7 @@
 use super::limits::{self, clamp};
 use super::list_table::list_table;
 use super::redact::{redact_annotations, safe_value};
+use crate::api::Api;
 use crate::bounded_list::list_bounded;
 use crate::resources::{self, align_columns};
 use crate::{
@@ -13,7 +14,7 @@ use crate::{
 };
 use anyhow::{bail, Result};
 use k8s_openapi::api::core::v1::{Event, Pod};
-use kube::api::{Api, ListParams, LogParams};
+use kube::api::{ListParams, LogParams};
 use kube::Client;
 use serde::Deserialize;
 

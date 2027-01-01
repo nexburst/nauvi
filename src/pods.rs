@@ -1,10 +1,11 @@
 //! Pod, namespace and node summaries and pod YAML. Pod details are a
 //! [`resources::ResourceDetail`] with its `pod` section.
 
+use crate::api::Api;
 use crate::{age_of, created_secs, resources};
 use anyhow::Result;
 use k8s_openapi::api::core::v1::{Namespace, Node, Pod};
-use kube::api::{Api, ListParams};
+use kube::api::ListParams;
 use kube::Client;
 use serde::Serialize;
 

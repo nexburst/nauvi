@@ -7,6 +7,7 @@
 //! there the pods are matched by the names the workload gives them
 //! ([`pod_name_pattern`]), which also covers pods replaced by a rollout.
 
+use crate::api::Api;
 use crate::prometheus::{query_usage, quote, range_step, rate_window};
 use crate::usage_history::{SeriesView, UsageSample, MIN_SPACING_MS};
 use crate::usage_reference::{pod_reference, UsageReference};
@@ -14,7 +15,7 @@ use crate::workload_logs::{workload_selector, WorkloadKind};
 use crate::{PrometheusTarget, UsageRange};
 use anyhow::Result;
 use k8s_openapi::api::core::v1::Pod;
-use kube::api::{Api, ListParams};
+use kube::api::ListParams;
 use kube::Client;
 use serde_json::Value;
 use std::collections::BTreeSet;

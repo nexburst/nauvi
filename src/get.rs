@@ -1,6 +1,7 @@
 //! `nauvi get` and `nauvi yaml`: list or fetch objects of any kind
 //! and print them as a table, YAML, JSON or `kind/name` lines.
 
+use crate::object_name::check_name;
 use crate::resources::{self, ResourceKind, ResourceRef};
 use anyhow::{bail, Context, Result};
 use kube::api::{DynamicObject, ListParams};
@@ -42,12 +43,16 @@ pub fn split_target<'a>(
     first: &'a str,
     second: Option<&'a str>,
 ) -> Result<(&'a str, Option<&'a str>)> {
-    match (first.split_once('/'), second) {
+    let (kind, name) = match (first.split_once('/'), second) {
         (Some(_), Some(_)) => bail!("give either <kind>/<name> or <kind> <name>, not both"),
-        (Some((k, n)), None) if !k.is_empty() && !n.is_empty() => Ok((k, Some(n))),
+        (Some((k, n)), None) if !k.is_empty() && !n.is_empty() => (k, Some(n)),
         (Some(_), None) => bail!("expected <kind>/<name>, got '{first}'"),
-        (None, name) => Ok((first, name)),
+        (None, name) => (first, name),
+    };
+    if let Some(name) = name {
+        check_name(name)?;
     }
+    Ok((kind, name))
 }
 
 /// Find a kind (plural, kind, short name or `plural.group`) among what the

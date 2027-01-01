@@ -124,7 +124,8 @@ impl ObjectLink {
         if !self.namespace.is_empty() && !is_label(&self.namespace) {
             return Err(format!("`{}` is not a namespace name", self.namespace));
         }
-        if !(table && self.name.is_empty()) && !is_object_name(&self.name) {
+        let is_table = table && self.name.is_empty();
+        if !is_table && !is_object_name(&self.name) {
             return Err(format!("`{}` is not an object name", self.name));
         }
         Ok(())

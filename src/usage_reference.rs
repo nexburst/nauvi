@@ -1,10 +1,11 @@
 //! Reference lines for usage charts: a pod's requests and limits, a node's
 //! allocatable.
 
+use crate::api::Api;
 use crate::{parse_cpu_quantity, parse_memory_quantity};
 use anyhow::Result;
 use k8s_openapi::api::core::v1::{Node, Pod};
-use kube::api::Api;
+
 use kube::Client;
 use serde::Serialize;
 use serde_json::Value;

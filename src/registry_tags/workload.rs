@@ -9,13 +9,14 @@
 //! ReplicaSet without a Deployment does not replace the pods it runs.
 //! These get a plain refusal instead ([`refusal`]).
 
+use crate::api::Api;
 use crate::owner::pod_owner;
 use anyhow::Context as _;
 use k8s_openapi::api::apps::v1::ReplicaSet;
 use k8s_openapi::api::batch::v1::Job;
 use k8s_openapi::api::core::v1::Pod;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::{ObjectMeta, OwnerReference};
-use kube::{Api, Client};
+use kube::Client;
 use serde::Serialize;
 
 /// The object to edit: `group` is `""` for core and the built-in groups

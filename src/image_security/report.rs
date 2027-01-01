@@ -9,11 +9,12 @@ use super::{
     FixGroup, ImageDetail, ImageVulns, ScanSource, Severity, SeverityCounts, Vulnerability,
     VulnsArgs, VulnsState, VulnsSummary, Workload,
 };
+use crate::api::Api;
 use crate::bounded_list::list_bounded;
 use crate::resources::{can_list, ResourceKind};
 use anyhow::{bail, Result};
 use k8s_openapi::api::core::v1::Pod;
-use kube::api::{Api, ListParams};
+use kube::api::ListParams;
 use kube::Client;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 

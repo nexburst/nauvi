@@ -7,11 +7,12 @@
 use super::detail::{detail_of, summarize_events};
 use super::ops::dyn_api;
 use super::{ResourceDetail, ResourceRef};
+use crate::api::Api;
 use crate::liveness::Guarded;
 use crate::watch::guarded_watcher;
 use futures::StreamExt;
 use k8s_openapi::api::core::v1::Event as CoreEvent;
-use kube::api::{Api, DynamicObject};
+use kube::api::DynamicObject;
 use kube::runtime::reflector::{self, Store};
 use kube::runtime::watcher::{self, Event};
 use kube::Client;

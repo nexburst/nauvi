@@ -22,6 +22,7 @@ use super::resolve::Backend;
 use super::session::Session;
 use super::tunnel::{Tunnel, BUFFER, PING_EVERY};
 use super::warm::{self, Warmer, IN_USE};
+use crate::object_name::{check_name, check_namespace};
 use futures::{SinkExt, StreamExt};
 use k8s_openapi::api::core::v1::Pod;
 use kube::client::Body;
@@ -260,6 +261,8 @@ async fn upgrade(
     pod: &str,
     transport: Transport,
 ) -> Result<Session, String> {
+    check_namespace(namespace).map_err(|e| e.to_string())?;
+    check_name(pod).map_err(|e| e.to_string())?;
     let path = format!(
         "{}/{pod}/portforward",
         <Pod as kube::Resource>::url_path(&(), Some(namespace))
@@ -347,15 +350,14 @@ where
         let (mut from_session, mut to_session) = tokio::io::split(theirs);
         let down = async {
             while let Some(Ok(msg)) = source.next().await {
-                match msg {
-                    Message::Binary(b) => {
-                        if to_session.write_all(&b).await.is_err() {
-                            break;
-                        }
-                    }
+                let data = match msg {
+                    Message::Binary(b) => b,
                     Message::Close(_) => break,
                     // Pings (tungstenite queues the pong) and pongs.
-                    _ => {}
+                    _ => continue,
+                };
+                if to_session.write_all(&data).await.is_err() {
+                    break;
                 }
             }
             let _ = to_session.shutdown().await;
@@ -395,6 +397,22 @@ mod tests {
             Err::<http::Response<Body>, tower::BoxError>("offline".into())
         });
         Client::new(svc, "default")
+    }
+
+    #[tokio::test]
+    async fn a_bad_name_is_not_upgraded() {
+        let client = offline_client();
+        for transport in [Transport::WebSocket, Transport::Spdy] {
+            for (ns, pod) in [("demo", "web/exec"), ("demo", ""), ("a%2Fb", "web")] {
+                let err = upgrade(&client, ns, pod, transport).await.err().unwrap();
+                assert!(err.contains(" name") && !err.contains("offline"), "{err}");
+            }
+            let err = upgrade(&client, "demo", "web", transport)
+                .await
+                .err()
+                .unwrap();
+            assert!(err.contains("offline"), "{err}");
+        }
     }
 
     fn backend(pod: &str, uid: &str) -> Backend {

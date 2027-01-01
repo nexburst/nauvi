@@ -4,14 +4,15 @@
 use super::columns::age_text;
 use super::jsonpath::{array_at, first_of, path_str};
 use super::mask_json::mask_json;
-use super::ops::is_secret;
+use super::ops::{is_secret, returned_secret};
 use super::pod_detail::pod_extras;
 use super::secret_copy::{secret_copy_keys, LAST_APPLIED};
 use super::*;
+use crate::api::Api;
 use crate::{age_of_secs, created_secs};
 use anyhow::Result;
 use k8s_openapi::api::core::v1::{Event, Pod};
-use kube::api::{Api, DynamicObject, ListParams};
+use kube::api::{DynamicObject, ListParams};
 use kube::Client;
 use serde_json::Value;
 
@@ -41,7 +42,9 @@ pub fn detail_of(
     let created = created_secs(&meta.creation_timestamp);
 
     let mut annotations = meta.annotations.clone().unwrap_or_default();
-    if is_secret(r) {
+    // Also by what the server returned, whatever was asked for.
+    let secret = is_secret(r) || returned_secret(&value);
+    if secret {
         // last-applied, kapp's original and the like repeat the Secret's
         // values: hidden like the values themselves.
         for k in secret_copy_keys(&value) {
@@ -83,7 +86,7 @@ pub fn detail_of(
             }
         })
         .collect();
-    let secret_keys = if is_secret(r) {
+    let secret_keys = if secret {
         value
             .pointer("/data")
             .and_then(Value::as_object)
@@ -217,6 +220,13 @@ mod tests {
     fn a_secrets_last_applied_stays_redacted() {
         let obj = with_last_applied("Secret", serde_json::json!({ "data": { "k": "dg==" } }));
         let d = detail_of(&rref("", "Secret", "secrets", true), &obj, vec![]).unwrap();
+        assert_eq!(d.annotations[LAST_APPLIED], REDACTED);
+    }
+
+    #[test]
+    fn a_returned_secret_is_hidden_whatever_was_asked_for() {
+        let obj = with_last_applied("Secret", serde_json::json!({ "data": { "k": "dg==" } }));
+        let d = detail_of(&rref("", "ConfigMap", "configmaps", true), &obj, vec![]).unwrap();
         assert_eq!(d.annotations[LAST_APPLIED], REDACTED);
     }
 

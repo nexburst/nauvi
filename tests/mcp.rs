@@ -7,6 +7,8 @@
 //! namespace.
 
 mod common;
+#[path = "common/fake_api.rs"]
+mod fake_api;
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -262,6 +264,60 @@ fn unknown_methods_get_a_json_rpc_error() {
     s.initialize();
     let reply = s.request("no/such/method", json!({}));
     assert!(reply["error"]["code"].is_i64(), "{reply}");
+}
+
+#[test]
+fn a_name_that_is_not_one_path_segment_is_refused() {
+    let api = fake_api::FakeApi::start();
+    let config = api.kubeconfig.to_str().unwrap();
+    let mut s = Server::start(&["--kubeconfig", config, "mcp", "--allow-writes"]);
+    s.initialize();
+    for name in [
+        "demo/secrets",
+        "demo/secrets/creds",
+        "demo%2Fsecrets",
+        "..",
+        "demo?x=1",
+        "",
+    ] {
+        for tool in ["get", "describe", "delete", "restart"] {
+            let (err, text) = s.call(tool, json!({ "kind": "namespace", "name": name }));
+            let sent = api.take_requests();
+            assert!(err && sent.is_empty(), "{tool} {name:?}: {sent:?}\n{text}");
+            assert!(!text.contains(fake_api::VALUE), "{tool} {name:?}: {text}");
+            assert!(text.contains("name"), "{tool} {name:?}: {text}");
+        }
+        let (err, text) = s.call(
+            "logs",
+            json!({ "target": format!("pod/{name}"), "namespace": "demo" }),
+        );
+        assert!(err && api.take_requests().is_empty(), "{name:?}: {text}");
+    }
+    let (err, text) = s.call(
+        "list",
+        json!({ "kind": "secrets", "namespace": "demo/secrets/creds" }),
+    );
+    assert!(err && api.take_requests().is_empty(), "{text}");
+    assert!(text.contains("is not a valid namespace name"), "{text}");
+}
+
+#[test]
+fn legitimate_names_work_and_secrets_stay_redacted() {
+    let api = fake_api::FakeApi::start();
+    let config = api.kubeconfig.to_str().unwrap();
+    let mut s = Server::start(&["--kubeconfig", config, "mcp"]);
+    s.initialize();
+    let role = s.ok(
+        "get",
+        json!({ "kind": "clusterrole", "name": "system:node" }),
+    );
+    assert!(role.contains("name: system:node"), "{role}");
+    let secret = s.ok(
+        "get",
+        json!({ "kind": "secret", "name": "creds", "namespace": "demo" }),
+    );
+    assert!(secret.contains("password: <redacted>"), "{secret}");
+    assert!(!secret.contains(fake_api::VALUE), "{secret}");
 }
 
 // ---------------------------------------------------------------------------

@@ -1,8 +1,9 @@
 //! Kubernetes quantities and the metrics API (metrics.k8s.io).
 
+use crate::api::Api;
 use anyhow::Result;
 use k8s_openapi::api::core::v1::Node;
-use kube::api::{Api, ApiResource, DynamicObject, ListParams};
+use kube::api::{ApiResource, DynamicObject, ListParams};
 use kube::core::GroupVersionKind;
 use kube::Client;
 use serde::Serialize;

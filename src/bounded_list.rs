@@ -2,7 +2,8 @@
 //! with `continue` until the caller's cap, so a big cluster never sends (and
 //! nauvi never holds) more objects than a caller will use.
 
-use kube::api::{Api, ListParams};
+use crate::api::Api;
+use kube::api::ListParams;
 use kube::Resource;
 use serde::de::DeserializeOwned;
 use std::fmt::Debug;

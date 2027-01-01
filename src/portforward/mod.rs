@@ -36,10 +36,10 @@ pub use spec::{ForwardKind, ForwardTarget, LocalPort, PortSpec, RemotePort};
 pub use tunnel::PING_EVERY;
 
 use crate::actions::describe_error;
+use crate::api::Api;
 use anyhow::{bail, Context, Result};
 use cache::Backends;
 use k8s_openapi::api::core::v1::Service;
-use kube::api::Api;
 use kube::Client;
 use mux::Mux;
 use resolve::Resolver;

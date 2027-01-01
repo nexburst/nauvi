@@ -193,6 +193,13 @@ fn own_text(e: &(dyn StdError + 'static)) -> String {
             hide_values(&p.without_snippet().to_string())
         );
     }
+    // The refused name says it all; kube adds "ServiceError".
+    if let Some(kube::Error::Service(_)) = e
+        .downcast_ref::<kube::Error>()
+        .filter(|k| crate::object_name::is_bad_name(k))
+    {
+        return String::new();
+    }
     let text = e.to_string();
     let Some(source) = e.source() else {
         return text;

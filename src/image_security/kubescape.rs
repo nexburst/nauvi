@@ -206,7 +206,7 @@ pub async fn list_summaries(
     namespace: Option<&str>,
     cap: usize,
 ) -> kube::Result<super::trivy_operator::Listed> {
-    let path = url_path(GROUP, VERSION, PLURAL, namespace);
+    let path = url_path(GROUP, VERSION, PLURAL, namespace)?;
     let page = paged::list_paged(client, &path, cap, Some(FULL_SPEC), summarize).await?;
     Ok(super::trivy_operator::Listed {
         reports: page.items,
@@ -343,7 +343,7 @@ pub async fn get_manifest(
     namespace: &str,
     name: &str,
 ) -> kube::Result<(Vec<Vulnerability>, bool)> {
-    let path = url_path(GROUP, VERSION, MANIFESTS, Some(namespace));
+    let path = url_path(GROUP, VERSION, MANIFESTS, Some(namespace))?;
     paged::get(client, &path, name).await.map(vulnerabilities)
 }
 
