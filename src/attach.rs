@@ -91,7 +91,7 @@ pub fn attach_target(pod: &Pod, requested: Option<&str>) -> Result<AttachTarget>
         })
         .find(|s| s.name == name)
         .and_then(|s| s.state.as_ref());
-    if !state.is_some_and(|s| s.running.is_some()) {
+    if state.is_none_or(|s| s.running.is_none()) {
         let why = state
             .and_then(|s| {
                 s.waiting

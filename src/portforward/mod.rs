@@ -40,7 +40,6 @@ use crate::api::Api;
 use anyhow::{bail, Context, Result};
 use cache::Backends;
 use k8s_openapi::api::core::v1::Service;
-
 use kube::Client;
 use mux::Mux;
 use resolve::Resolver;

@@ -350,15 +350,14 @@ where
         let (mut from_session, mut to_session) = tokio::io::split(theirs);
         let down = async {
             while let Some(Ok(msg)) = source.next().await {
-                match msg {
-                    Message::Binary(b) => {
-                        if to_session.write_all(&b).await.is_err() {
-                            break;
-                        }
-                    }
+                let data = match msg {
+                    Message::Binary(b) => b,
                     Message::Close(_) => break,
                     // Pings (tungstenite queues the pong) and pongs.
-                    _ => {}
+                    _ => continue,
+                };
+                if to_session.write_all(&data).await.is_err() {
+                    break;
                 }
             }
             let _ = to_session.shutdown().await;
