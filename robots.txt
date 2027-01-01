@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://nexburst.github.io/nauvi/sitemap.xml

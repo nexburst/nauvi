@@ -1,0 +1,122 @@
+/*
+  Micro-interaction layer for the nauvi landing page: buttons, arrow reveal,
+  clean underlined links, sliding tab indicator, and hero entrance.
+  Hover moves live under (hover: hover) and (pointer: fine).
+  Under prefers-reduced-motion colours and states still update without travel.
+*/
+
+:root {
+  --m-in: 150ms;
+  --m-out: 120ms;
+  --m-press: 90ms;
+  --m-panel: 200ms;
+  --m-close: 120ms;
+  --m-slide: 240ms;
+  --m-ease: var(--ease, cubic-bezier(.2, .8, .2, 1));
+  --m-ease-io: cubic-bezier(.65, 0, .35, 1);
+  --m-ease-enter: cubic-bezier(.22, 1, .36, 1);
+}
+
+/* ---------------------------------------------------------------- buttons */
+html:not([data-motion="off"]) .btn {
+  position: relative;
+  transition: background-color var(--m-out) var(--m-ease), color var(--m-out) var(--m-ease),
+              border-color var(--m-out) var(--m-ease), box-shadow var(--m-out) var(--m-ease),
+              transform var(--m-press) var(--m-ease);
+}
+html:not([data-motion="off"]) .btn--primary:hover {
+  background: color-mix(in oklab, var(--action) 86%, var(--bg));
+}
+html:not([data-motion="off"]) .btn--secondary:hover {
+  background: color-mix(in oklab, var(--bg) 92%, var(--ink));
+  border-color: color-mix(in oklab, var(--ink) 38%, transparent);
+}
+html:not([data-motion="off"]) .btn:hover {
+  transition-duration: var(--m-in), var(--m-in), var(--m-in), var(--m-in), var(--m-press);
+}
+html:not([data-motion="off"]) .btn:active { transform: translateY(1px) scale(.985); }
+
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-motion="off"]) .btn:hover { transform: translateY(-1px); }
+  html:not([data-motion="off"]) .btn:active { transform: translateY(1px) scale(.985); }
+}
+
+/* arrow stem reveal on hover and keyboard focus */
+.m-arrow {
+  width: 12px; height: 12px; flex: none; overflow: visible; fill: none;
+  stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+.m-arrow__stem {
+  opacity: 0; transform: scaleX(.2); transform-origin: 1px 50%; transform-box: fill-box;
+  transition: opacity var(--m-out) var(--m-ease), transform var(--m-out) var(--m-ease);
+}
+.m-arrow__head { transition: transform var(--m-out) var(--m-ease); }
+:is(a, button):focus-visible > .m-arrow .m-arrow__stem { opacity: 1; transform: none; transition-duration: var(--m-in); }
+:is(a, button):focus-visible > .m-arrow .m-arrow__head { transform: translateX(3px); transition-duration: var(--m-in); }
+@media (hover: hover) and (pointer: fine) {
+  :is(a, button):hover > .m-arrow .m-arrow__stem { opacity: 1; transform: none; transition-duration: var(--m-in); }
+  :is(a, button):hover > .m-arrow .m-arrow__head { transform: translateX(3px); transition-duration: var(--m-in); }
+}
+
+/* ---------------------------------------------------------------- inline links */
+html:not([data-motion="off"]) p a:not([class]) {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in oklab, currentColor 48%, transparent);
+  transition: text-decoration-color var(--m-out) var(--m-ease), color var(--m-out) var(--m-ease);
+}
+html:not([data-motion="off"]) p a:not([class]):is(:hover, :focus-visible) {
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1.5px;
+  transition-duration: var(--m-in);
+}
+
+/* ---------------------------------------------------------------- mobile nav sheet */
+@media (max-width: 1023px) {
+  html:not([data-motion="off"]) .nav.is-open .nav__links {
+    transition: opacity var(--m-panel) var(--m-ease), transform var(--m-panel) var(--m-ease);
+  }
+  @starting-style {
+    html:not([data-motion="off"]) .nav.is-open .nav__links { opacity: 0; transform: translateY(-8px); }
+  }
+}
+
+/* ---------------------------------------------------------------- sliding tab indicator */
+html:not([data-motion="off"]) .tabs.m-has-ind { position: relative; isolation: isolate; }
+html:not([data-motion="off"]) .tabs.m-has-ind .tab { position: relative; z-index: 1; }
+html:not([data-motion="off"]) .tabs.m-has-ind .tab[aria-selected="true"] { background: transparent; border-color: transparent; }
+.m-tab-ind {
+  position: absolute; left: 0; top: 0; z-index: 0; width: var(--w, 0px); height: var(--h, 0px);
+  border-radius: var(--r-btn); background: var(--raised-2); pointer-events: none;
+  transform: translate(var(--x, 0px), var(--y, 0px)) scale(var(--sx, 1), var(--sy, 1));
+  transform-origin: 0 0;
+  transition: transform var(--m-slide) var(--m-ease-io);
+}
+.m-tab-ind.is-jump { transition: none; }
+html:not([data-motion="off"]) .tab {
+  transition: color var(--m-slide) var(--m-ease), border-color var(--m-out) var(--m-ease), background-color var(--m-out) var(--m-ease);
+}
+
+/* ---------------------------------------------------------------- hero entrance */
+@media screen and (prefers-reduced-motion: no-preference) {
+  html.m-enter:not(.m-enter-done, [data-motion="off"]) .hero[data-enter]:not([data-enter="off"], .is-entering, .is-entered)
+    :is(h1, h1 ~ *, :has(> h1) ~ *, :has(~ h1)):not([data-enter-media], .hero__bg, .hero__media, .hero__stage, .hero__art, .hero__window, .hero-visual, .ly-collage,
+         :has([data-enter-media], .hero__bg, .hero__media, .hero__stage, .hero__art, .hero__window, .hero-visual, .ly-collage)) { opacity: 0; }
+  html.m-enter.m-enter-done:not([data-motion="off"]) .hero[data-enter]:not([data-enter="off"], .is-entering, .is-entered)
+    :is(h1, h1 ~ *, :has(> h1) ~ *, :has(~ h1)) { transition: opacity 400ms var(--m-ease); }
+  html.m-enter:not([data-motion="off"]) .hero[data-enter]:not([data-enter="off"], .is-entered) { overflow: clip; }
+}
+.hero[data-enter] .m-w { display: inline-block; overflow: clip; vertical-align: top; padding-bottom: .12em; margin-bottom: -.12em; }
+.hero[data-enter] .m-w__in { display: inline-block; }
+
+/* ---------------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="off"]) .btn:is(:hover, :active),
+  :is(a, button):hover > .m-arrow :is(.m-arrow__head, .m-arrow__stem),
+  :is(a, button):focus-visible > .m-arrow :is(.m-arrow__head, .m-arrow__stem) { transform: none !important; }
+  .m-arrow__stem { opacity: 1; transform: none; }
+  .m-tab-ind { transition: none; }
+  html:not([data-motion="off"]) .btn--primary:active { background: color-mix(in oklab, var(--action) 74%, var(--bg)); }
+  html:not([data-motion="off"]) .btn--secondary:active { background: color-mix(in oklab, var(--bg) 86%, var(--ink)); }
+}
