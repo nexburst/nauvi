@@ -799,7 +799,7 @@
       const reason = (await deniedActions(kind.resource, row.namespace, ["restart"])).get("restart");
       if (token !== verbCheck || visibleCluster() !== asked) return;
       if (reason) setNotice(false, reason, { level: "warning" });
-      else requestAction(kind, [{ namespace: row.namespace, name: row.name }], action, 1, true);
+      else requestAction(kind, [{ namespace: row.namespace, name: row.name }], action, null, true);
       return;
     }
     const item = dockMenuFor(kind.resource, row.namespace, row.name).find((d) => d.label === (verb === "shell" ? "Shell" : "Logs"));

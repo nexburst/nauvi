@@ -332,6 +332,8 @@ pub struct ResourceDetail {
     /// Keys of a Secret's data (never the values).
     pub secret_keys: Vec<SecretKey>,
     pub events: Vec<RelatedEvent>,
+    /// `spec.replicas`, what Scale starts at; -1 for an object without it.
+    pub replicas: i32,
     /// The pod section: filled for pods, empty (default) for other kinds.
     /// Not an `Option`, which would split the TypeScript type in two.
     pub pod: PodExtras,

@@ -388,6 +388,7 @@ mod tests {
                 age: "2m".into(),
                 time: 0,
             }],
+            replicas: -1,
             pod: PodExtras {
                 phase: "Pending".into(),
                 qos_class: "Burstable".into(),

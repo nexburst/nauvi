@@ -133,9 +133,9 @@ describe("replicasFromRow", () => {
     expect(replicasFromRow(row("0/0"), ["name", "ready"])).toBe(0);
   });
   it("defaults to 1", () => {
-    expect(replicasFromRow(row("?"), ["name", "ready"])).toBe(1);
-    expect(replicasFromRow(row("2/5"), ["name"])).toBe(1);
-    expect(replicasFromRow(undefined, ["name", "ready"])).toBe(1);
+    expect(replicasFromRow(row("?"), ["name", "ready"])).toBeNull();
+    expect(replicasFromRow(row("2/5"), ["name"])).toBeNull();
+    expect(replicasFromRow(undefined, ["name", "ready"])).toBeNull();
   });
 });
 

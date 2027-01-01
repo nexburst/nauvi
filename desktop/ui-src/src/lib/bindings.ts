@@ -3247,6 +3247,8 @@ export type ResourceDetail = {
 	/**  Keys of a Secret's data (never the values). */
 	secret_keys: SecretKey[],
 	events: RelatedEvent[],
+	/**  `spec.replicas`, what Scale starts at; -1 for an object without it. */
+	replicas: number,
 	/**
 	 *  The pod section: filled for pods, empty (default) for other kinds.
 	 *  Not an `Option`, which would split the TypeScript type in two.

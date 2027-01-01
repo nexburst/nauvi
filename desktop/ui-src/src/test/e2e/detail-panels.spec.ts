@@ -247,6 +247,7 @@ test("the generic panel updates live and shows deletion too", async ({ page }) =
       conditions: [{ type: "Available", status: "False", reason: "MinimumReplicasUnavailable", message: "", age: "5s" }],
       secret_keys: [],
       events: [{ type: "Normal", reason: "ScalingReplicaSet", message: "Scaled up to 3", count: 1, age: "5s", time: 0 }],
+      replicas: 3,
       pod: {
         phase: "",
         reason: "",
