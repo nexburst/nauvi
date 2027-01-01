@@ -3,9 +3,10 @@ members = [".", "desktop"]
 resolver = "2"
 
 # The oldest Rust that builds the workspace (#388): kube 5.1 and
-# parking_lot 0.13 need 1.95. CI checks that this version still builds.
+# parking_lot 0.13 need 1.95, the next Tauri update (#710) 1.97. CI checks
+# that this version still builds.
 [workspace.package]
-rust-version = "1.95"
+rust-version = "1.97"
 
 [package]
 name = "nauvi"

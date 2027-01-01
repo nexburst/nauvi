@@ -196,7 +196,7 @@ async fn connect(
     // setting's CA file when the setting's proxy is used (a kubeconfig's
     // proxy-url gets the system's trust store only).
     let proxy_trust = match (&route, setting) {
-        (ProxyRoute::Setting(_), Some(s)) => s.trust().map_err(&explain)?,
+        (ProxyRoute::Setting(_), Some(s)) => s.trust().map_err(explain)?,
         _ => ProxyTrust::system(),
     };
     let exec = config.auth_info.exec.as_ref();
