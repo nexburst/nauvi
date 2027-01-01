@@ -73,13 +73,16 @@ const LOG_BUDGET = RELEASE
  * events: p95 40-125 ms, 27-75% lost). The limits leave room for slow
  * runners but fail what the old path did on one (59% lost). A pod's flood
  * goes at the cluster's pace (4.5 s where `kubectl logs` took 2.9 s), and
- * the page's CPU grows with the time drawn: its web CPU limit is higher
- * (4.4 s seen on that slow runner).
+ * the page's CPU grows with the time drawn: its web CPU limit is higher.
+ * Over 30 nights of v0.5.0 the same build took 0.9-6.7 s (pod) and 0.7-5.7 s
+ * (local) of web CPU: a third of the runners are 2 to 4 times slower. The
+ * limits are about 1.5x the slowest. What shows a drawing that got worse on
+ * any runner is the frame times and the share lost.
  */
 const TERM_BUDGET = RELEASE
-  ? { p95Frame: 100, blockedPct: 40, coreCpuS: 2, webCpuS: 4 }
+  ? { p95Frame: 100, blockedPct: 40, coreCpuS: 2, webCpuS: 9 }
   : { p95Frame: 300, blockedPct: 80, coreCpuS: 12, webCpuS: 15 };
-const POD_TERM_BUDGET = { ...TERM_BUDGET, webCpuS: RELEASE ? 6 : 20 };
+const POD_TERM_BUDGET = { ...TERM_BUDGET, webCpuS: RELEASE ? 10 : 20 };
 
 /**
  * `yes` in a local shell, faster than the screen can draw: past the
